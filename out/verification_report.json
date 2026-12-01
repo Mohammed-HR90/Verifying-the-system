@@ -1,0 +1,278 @@
+{
+  "engine": "formulas 1.3.4",
+  "calculation_seconds": 39.0,
+  "nodes": 24590,
+  "cells_captured": 23898,
+  "error_cells": 0,
+  "errors_sample": [],
+  "checks": [
+    {
+      "id": "V01",
+      "desc": "Minimum wage as of 2026-11-29",
+      "pass": true,
+      "expected": 7000,
+      "actual": 7000.0,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-NOSI_MIN_WAGE",
+      "desc": "Parameter NOSI_MIN_WAGE resolved",
+      "pass": true,
+      "expected": 2700,
+      "actual": 2700.0,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-NOSI_MAX_WAGE",
+      "desc": "Parameter NOSI_MAX_WAGE resolved",
+      "pass": true,
+      "expected": 16700,
+      "actual": 16700.0,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-NOSI_EE_RATE",
+      "desc": "Parameter NOSI_EE_RATE resolved",
+      "pass": true,
+      "expected": 0.11,
+      "actual": 0.11,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-NOSI_ER_RATE",
+      "desc": "Parameter NOSI_ER_RATE resolved",
+      "pass": true,
+      "expected": 0.1875,
+      "actual": 0.1875,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-TAX_PERSONAL_EXEMPTION",
+      "desc": "Parameter TAX_PERSONAL_EXEMPTION resolved",
+      "pass": true,
+      "expected": 20000,
+      "actual": 20000.0,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V02-INJURY_NOTICE_HOURS",
+      "desc": "Parameter INJURY_NOTICE_HOURS resolved",
+      "pass": true,
+      "expected": 48,
+      "actual": 48.0,
+      "method": "control snapshot"
+    },
+    {
+      "id": "V03-240000",
+      "desc": "Tax for net annual 240000",
+      "pass": true,
+      "expected": 38750.0,
+      "actual": 38750.0,
+      "method": "tax brackets (05_TAX)"
+    },
+    {
+      "id": "V03-650000",
+      "desc": "Tax for net annual 650000",
+      "pass": true,
+      "expected": 141250.0,
+      "actual": 141250.0,
+      "method": "tax brackets (05_TAX)"
+    },
+    {
+      "id": "V03-1500000",
+      "desc": "Tax for net annual 1500000",
+      "pass": true,
+      "expected": 382500.0,
+      "actual": 382500.0,
+      "method": "tax brackets (05_TAX)"
+    },
+    {
+      "id": "V04",
+      "desc": "Employee social insurance on every payroll row",
+      "pass": true,
+      "expected": 30,
+      "actual": 30,
+      "method": "11% capped"
+    },
+    {
+      "id": "V05",
+      "desc": "Income tax on every payroll row",
+      "pass": true,
+      "expected": 30,
+      "actual": 30,
+      "method": "tier brackets"
+    },
+    {
+      "id": "V06",
+      "desc": "Net = gross − deductions on every row",
+      "pass": true,
+      "expected": 30,
+      "actual": 30,
+      "method": "identity"
+    },
+    {
+      "id": "V07",
+      "desc": "Workbook self-tests",
+      "pass": true,
+      "expected": "20",
+      "actual": "20/20",
+      "method": "29_TEST_CERT"
+    },
+    {
+      "id": "V08",
+      "desc": "QA audit checks",
+      "pass": true,
+      "expected": "33",
+      "actual": "33/33 fail=[]",
+      "method": "28_QA_AUDIT"
+    },
+    {
+      "id": "V20",
+      "desc": "QA pass rate = 100% and quality score = 100, named cells below tblQA",
+      "pass": true,
+      "expected": "1.0 / 100 below the table",
+      "actual": "1.0 / 100.0 @ ('28_QA_AUDIT', 'D39') / ('28_QA_AUDIT', 'D40')",
+      "method": "named summary"
+    },
+    {
+      "id": "V21",
+      "desc": "Every in-sheet QA result is a live formula (nothing stamped over it)",
+      "pass": true,
+      "expected": 0,
+      "actual": 0,
+      "method": "static QA audit"
+    },
+    {
+      "id": "V09",
+      "desc": "Compliance register resolves",
+      "pass": true,
+      "expected": ">=14 valid",
+      "actual": "16 rows",
+      "method": "17_COMPLIANCE"
+    },
+    {
+      "id": "V10",
+      "desc": "No Excel error values anywhere",
+      "pass": true,
+      "expected": 0,
+      "actual": 0,
+      "method": "full recalc"
+    },
+    {
+      "id": "V11",
+      "desc": "ISO 30414 metrics computed",
+      "pass": true,
+      "expected": ">=25",
+      "actual": 30,
+      "method": "20_ISO30414"
+    },
+    {
+      "id": "V12",
+      "desc": "Leave entitlement for PWD = 45",
+      "pass": true,
+      "expected": 45,
+      "actual": 45.0,
+      "method": "Art. 124"
+    },
+    {
+      "id": "V13",
+      "desc": "Leave entitlement 10+ years = 30",
+      "pass": true,
+      "expected": 30,
+      "actual": 30.0,
+      "method": "Art. 124"
+    },
+    {
+      "id": "V14",
+      "desc": "EOSB 6 years × 40,000 = 240,000",
+      "pass": true,
+      "expected": 240000,
+      "actual": 240000.0,
+      "method": "Art. 154"
+    },
+    {
+      "id": "V15",
+      "desc": "Expat quota engine (2 expats / 30 staff, 10% cap = 3)",
+      "pass": true,
+      "expected": "2 / 3 / COMPLIANT",
+      "actual": "2.0 / 3.0 / COMPLIANT — مطابق",
+      "method": "10% quota"
+    },
+    {
+      "id": "V16",
+      "desc": "Every feature flag is consumed by a formula",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0,
+      "method": "03_TOGGLES consumption"
+    },
+    {
+      "id": "V17",
+      "desc": "Every sheet title follows the display mode",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0,
+      "method": "i18n layer"
+    },
+    {
+      "id": "V18",
+      "desc": "Every module calculation honours its flag",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0,
+      "method": "gate wiring"
+    },
+    {
+      "id": "V19",
+      "desc": "Every name used in a formula is defined",
+      "pass": true,
+      "expected": 0,
+      "actual": 0,
+      "method": "static name audit"
+    }
+  ],
+  "checks_passed": 28,
+  "checks_total": 28,
+  "payroll_rows": 30,
+  "payroll_sample": [
+    {
+      "emp": "EMP-001",
+      "gross": 64484.375,
+      "nosi": 1837.0,
+      "tax": 13703.33,
+      "net": 48911.8028125,
+      "exp_tax": 13703.33,
+      "exp_nosi": 1837.0,
+      "tax_ok": true,
+      "nosi_ok": true,
+      "net_ok": true,
+      "netcheck": "OK"
+    },
+    {
+      "emp": "EMP-002",
+      "gross": 44860.0,
+      "nosi": 1837.0,
+      "tax": 8234.79,
+      "net": 34765.78,
+      "exp_tax": 8234.79,
+      "exp_nosi": 1837.0,
+      "tax_ok": true,
+      "nosi_ok": true,
+      "net_ok": true,
+      "netcheck": "OK"
+    },
+    {
+      "emp": "EMP-003",
+      "gross": 19657.5,
+      "nosi": 1738.0,
+      "tax": 2396.33,
+      "net": 15513.341250000001,
+      "exp_tax": 2396.33,
+      "exp_nosi": 1738.0,
+      "tax_ok": true,
+      "nosi_ok": true,
+      "net_ok": true,
+      "netcheck": "OK"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Reproducible, not source: recreate with `python3 -m venv .venv`
+.venv/
+__pycache__/
+*.pyc
+
+# Throwaway diagnostic scripts kept out of the deliverable
+tmp/
+
+# Working copies written by verify_scenarios.py
+out/_scn_*.xlsx

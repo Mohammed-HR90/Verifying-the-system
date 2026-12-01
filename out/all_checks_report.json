@@ -1,0 +1,51 @@
+{
+  "checked_utc": "2026-12-01T21:37:03Z",
+  "seconds": 197.9,
+  "stages": [
+    {
+      "stage": "build",
+      "script": "src/build.py",
+      "exit": 0,
+      "seconds": 4.6,
+      "pass": true
+    },
+    {
+      "stage": "verify",
+      "script": "src/verify.py",
+      "exit": 0,
+      "seconds": 43.5,
+      "pass": true
+    },
+    {
+      "stage": "scenarios",
+      "script": "src/verify_scenarios.py",
+      "exit": 0,
+      "seconds": 98.8,
+      "pass": true
+    },
+    {
+      "stage": "gates",
+      "script": "src/verify_gates.py",
+      "exit": 0,
+      "seconds": 37.5,
+      "pass": true
+    },
+    {
+      "stage": "negative",
+      "script": "src/verify_negative.py",
+      "exit": 0,
+      "seconds": 5.1,
+      "pass": true
+    },
+    {
+      "stage": "libreoffice",
+      "script": "src/verify_libreoffice.py",
+      "exit": 0,
+      "seconds": 8.3,
+      "pass": true
+    }
+  ],
+  "passed": 6,
+  "total": 6,
+  "result": "PASS"
+}

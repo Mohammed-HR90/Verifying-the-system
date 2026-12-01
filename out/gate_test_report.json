@@ -1,0 +1,77 @@
+{
+  "seconds": 34.4,
+  "off": [
+    "MOD_PAYROLL",
+    "MOD_TRAINING",
+    "MOD_ISO30414",
+    "MOD_EOSB",
+    "MOD_WFP"
+  ],
+  "checks": [
+    {
+      "id": "G01",
+      "desc": "Dependent gate follows its parent (MOD_PAYROLL off)",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "id": "G02",
+      "desc": "Payroll switch stops overtime cost",
+      "pass": true,
+      "expected": "all 0",
+      "actual": 0
+    },
+    {
+      "id": "G03",
+      "desc": "Training metrics leave the cycle",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "id": "G04",
+      "desc": "Workforce-planning metrics leave the cycle",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "id": "G05",
+      "desc": "EOSB switch zeroes the benefit",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "id": "G06",
+      "desc": "Unrelated compliance control stays live",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "id": "G07",
+      "desc": "Payroll row reports its switch state",
+      "pass": true,
+      "expected": "contains OFF",
+      "actual": "PAYROLL OFF / الرواتب موقوفة"
+    },
+    {
+      "id": "G08",
+      "desc": "VIEW_MODE=EN switches every sheet title",
+      "pass": true,
+      "expected": "Monthly payroll engine…",
+      "actual": "Monthly payroll engine: no hard-coded st"
+    },
+    {
+      "id": "G09",
+      "desc": "VIEW_MODE=EN switches the payslip",
+      "pass": true,
+      "expected": "Payslip — …",
+      "actual": "Payslip — Ahmed Mostafa Abdelrahman"
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}

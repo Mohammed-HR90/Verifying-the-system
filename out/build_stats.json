@@ -1,0 +1,14 @@
+{
+  "version": "2026.1.0",
+  "built_utc": "2026-12-01T21:33:49Z",
+  "sheets": 33,
+  "tables": 38,
+  "validations": 25,
+  "conditional_formats": 39,
+  "defined_names": 347,
+  "formulas": 6143,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 315799
+}

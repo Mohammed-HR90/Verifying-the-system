@@ -63,6 +63,7 @@ def build():
     tests_ws, cert_cells = sheets_qa.sheet_tests(wb, reg)
     sheets_qa.sheet_changelog(wb, reg)
     sheets_qa.sheet_gaps(wb, reg)
+    sheets_ops.sheet_retro_pay(wb, reg)
     sheets_core.sheet_index(wb, reg)
 
     # -------- post-build wiring: gates, consumption map, extra QA -------
@@ -147,10 +148,10 @@ def build():
         25: bare_count, 26: 1 if has_vba else 0, 27: len(wb.worksheets),
     }
     expectations = {20: "> 10", 21: "> 20", 22: "> 30", 23: "> 100", 24: "> 1000",
-                    25: 0, 26: 0, 27: 33}
+                    25: 0, 26: 0, 27: 34}
     results = {20: tables > 10, 21: dvs > 20, 22: cfs > 30, 23: names > 100,
                24: len(formulas) > 1000, 25: bare_count == 0, 26: not has_vba,
-               27: len(wb.worksheets) == 33}
+               27: len(wb.worksheets) == 34}
     if set(deferred) != set(values):
         raise RuntimeError(f"QA evidence rows {sorted(deferred)} do not match {sorted(values)}")
     for idx, cellref in deferred.items():

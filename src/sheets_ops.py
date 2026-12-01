@@ -591,3 +591,108 @@ def sheet_docs(wb, reg):
                         "للأجانب تُستبدل شهادة التجنيد بجواز السفر وتصريح العمل والإقامة.")
     print_setup(ws)
     return ws
+
+
+# ------------------------------------------------------- 32 retro pay --------
+# (retro id, employee, due from, paid from, reason)
+RETRO_ROWS = [
+    ("RET-001", "EMP-001", date(2025, 11, 1), date(2026, 1, 1),
+     "زيادة مستحقة من نوفمبر وصُرفت في يناير | Due Nov, applied Jan"),
+    ("RET-002", "EMP-004", date(2025, 10, 15), date(2026, 1, 1),
+     "زيادة مستحقة من منتصف أكتوبر | Due mid-October"),
+    ("RET-003", "EMP-002", date(2025, 12, 1), date(2026, 1, 1),
+     "زيادة ديسمبر | December increment"),
+    ("RET-004", "EMP-003", date(2026, 3, 1), date(2026, 4, 1),
+     "لا يوجد إصدار أجر يبدأ في هذا التاريخ — حالة حراسة | no pay version on that date (guard)"),
+]
+
+
+def sheet_retro_pay(wb, reg):
+    """Retroactive pay: the difference between a change when it was due and when
+    it was actually paid, derived from the pay versions themselves."""
+    ws = wb.create_sheet("32_RETRO_PAY")
+    title(ws, "تسويات الأجر بأثر رجعي — فروق الإصدارات | Retroactive pay — version differences", 18)
+    subtitle(ws, 2, "لكل تعديل: التاريخ الذي كان يستحق منه (Due) والتاريخ الذي صُرف منه فعلاً (Paid). الفرق = (إصدار يبدأ في Paid − إصدار ينتهي في Paid−1) × المدة بين Due و Paid، وكسر الشهر بالأيام. | For each change: the date it was due and the date it was actually paid. The difference is the version starting at Paid minus the version ending at Paid−1, times the time between Due and Paid, with the partial month prorated by days.", 18, 52)
+    section(ws, 3, "سجل التسويات | Retro register", 18)
+    headers = ["كود / Retro ID", "الموظف / Emp", "الاسم / Name", "مستحق من / Due from",
+               "صُرف من / Paid from", "إصدار جديد / New ver", "إصدار سابق / Prior ver",
+               "فرق الأساسي / Δ basic", "فرق السكن / Δ housing", "فرق الانتقال / Δ transport",
+               "فرق البدلات / Δ other", "فرق المتغير / Δ variable", "فرق شهري / Δ monthly",
+               "أشهر / Months", "أيام كسر / Rem. days", "أيام الشهر / Month days",
+               "التسوية / Retro amount", "الحالة / Status"]
+    header_row(ws, 5, headers, [12, 11, 24, 12, 12, 11, 11, 13, 13, 13, 12, 12, 13, 9, 11, 11, 15, 30], 44)
+    r = 6
+    for rid, emp, due, paid, reason in RETRO_ROWS:
+        vals = {
+            1: rid, 2: emp, 4: due, 5: paid,
+            3: f'=IFERROR(INDEX(Employee_NameAR,MATCH($B{r},Employee_ID,0)),"")',
+            6: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Version)',
+            7: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Version)',
+            8: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Basic)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Basic)',
+            9: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_House)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_House)',
+            10: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Trans)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Trans)',
+            11: f'=IF(T_MOD_FRINGE_BENEFIT=1,SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Other)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Other),0)',
+            12: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Var)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Var)',
+            13: f"=H{r}+I{r}+J{r}+K{r}+L{r}",
+            14: f"=IF($E{r}>$D{r},(YEAR($E{r})-YEAR($D{r}))*12+MONTH($E{r})-MONTH($D{r}),0)",
+            15: (f"=MAX(0,$E{r}-DATE(YEAR($D{r}),MONTH($D{r})+N{r},"
+                 f"MIN(DAY($D{r}),DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0)))))"),
+            16: f"=DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0))",
+            17: f"=IF(T_MOD_RETRO_PAY=1,ROUND(M{r}*(N{r}+IF(P{r}>0,O{r}/P{r},0)),2),0)",
+            18: (f'=IF(T_MOD_PAYROLL=0,"PAYROLL OFF / الرواتب موقوفة",'
+                 f'IF(T_MOD_RETRO_PAY=0,"RETRO OFF / خارج الدورة",'
+                 f'IF(F{r}=0,"NO NEW VERSION / لا إصدار جديد",'
+                 f'IF(ABS(Q{r})<0.5,"NONE DUE / لا فروق","DUE / مستحق"))))'),
+        }
+        for ci in range(1, 19):
+            c = ws.cell(row=r, column=ci, value=vals.get(ci))
+            c.font = Font(name=FONT_NAME, size=8)
+            c.border = BOX
+            c.alignment = Alignment(vertical="center", wrap_text=(ci in (2, 3, 18)))
+            if ci in (1, 2, 4, 5):
+                c.fill = INPUT_FILL
+            if ci in (4, 5):
+                c.number_format = "yyyy-mm-dd"
+            if ci in (8, 9, 10, 11, 12, 13, 17):
+                c.number_format = "#,##0.00"
+        ws.cell(row=r, column=19, value=reason).font = Font(name=FONT_NAME, size=8, italic=True)
+        ws.cell(row=r, column=19).alignment = Alignment(wrap_text=True, vertical="center")
+        ws.column_dimensions[get_column_letter(19)].width = 40
+        r += 1
+    last = r - 1
+    make_table(ws, f"A5:R{last}", "tblRetro")
+    cf_formula(ws, f"Q6:Q{last}", f"Q6>0", GREEN)
+    cf_equal(ws, f"F6:F{last}", 0, AMBER)
+
+    r = last + 2
+    section(ws, r, "الملخص | Summary", 6)
+    r += 1
+    summary = [
+        ("إجمالي التسويات المستحقة / Total retro due", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Amount),0)', "EGP"),
+        ("عدد التسويات المستحقة / Adjustments owing", '=COUNTIF(Q6:Q' + str(last) + ',">0")', "count"),
+        ("تسويات بلا إصدار أجر / Rows without a pay version", '=COUNTIF(F6:F' + str(last) + ',0)', "count"),
+        ("بوابة التسويات / Retro gate", '=IF(T_MOD_RETRO_PAY=1,"IN CYCLE / داخل الدورة","DEFINED, OUT / معرّف خارج الدورة")', "mode"),
+        ("إجمالي الأجر الإجمالي الشهري / Payroll gross", "=SUM(Payroll_Gross)", "EGP"),
+        ("نسبة التسويات من الأجر / Retro as % of payroll", '=IFERROR(SUM(Retro_Amount)/SUM(Payroll_Gross),0)', "%"),
+    ]
+    for label, formula, unit in summary:
+        ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9)
+        c = ws.cell(row=r, column=4, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=5, value=unit).font = Font(name=FONT_NAME, size=8)
+        for cc in range(1, 6):
+            ws.cell(row=r, column=cc).border = BOX
+        r += 1
+    ws.cell(row=r - 2, column=4).number_format = "0.00%"
+    note(ws, r + 1, 18, "الحدود: المصنف لا يحتفظ بسجل كشوف رواتب مُصرَّفة، فالتسوية تُشتق من إصدارات الأجر نفسها (Due مقابل Paid) ولا تُقارن بما صُرف فعلاً في كل شهر. "
+                        "لا تُعاد هنا ضريبة أو تأمينات الفترة السابقة؛ تصحيح الإقرار الرسمي يبقى خارج المصنف. الحد الأدنى للأجر مفعول عبر 17_COMPLIANCE. | "
+                        "Limits: the workbook keeps no posted-payroll log, so a settlement is derived from the pay versions themselves (due vs paid) rather than from what was actually paid each month. "
+                        "Prior-period tax and social insurance are not recomputed here; correcting the official filing stays outside the workbook.")
+    reg.update({
+        "Retro_ID": f"'32_RETRO_PAY'!$A$6:$A${last}",
+        "Retro_Amount": f"'32_RETRO_PAY'!$Q$6:$Q${last}",
+    })
+    print_setup(ws)
+    return ws

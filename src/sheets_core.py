@@ -641,7 +641,7 @@ def sheet_ref(wb, reg):
 
 def sheet_index(wb, reg):
     ws = wb.create_sheet("99_INDEX")
-    title(ws, "فهرس التنقل — 33 ورقة عمل | Navigation index — 33 worksheets", 5)
+    title(ws, "فهرس التنقل — 34 ورقة عمل | Navigation index — 34 worksheets", 5)
     subtitle(ws, 2, "اضغط اسم الورقة للانتقال إليها. | Click a sheet name to jump to it.", 5)
     header_row(ws, 4, ["#", "الورقة / Sheet", "الطبقة / Layer", "الغرض / Purpose", "عدد الصفوف / Rows"], [6, 30, 14, 90, 14], 26)
     r = 5
@@ -686,6 +686,7 @@ def sheet_index(wb, reg):
             "29_TEST_CERT": "اختبارات التحقق والشهادة | Verification tests and certificate",
             "30_CHANGELOG": "سجل إصدارات المصنف | Workbook release history",
             "31_GAP_REGISTER": "سجل الفجوات وخطة الإغلاق | Gap register and closure plan",
+            "32_RETRO_PAY": "تسويات الأجر بأثر رجعي | Retroactive pay settlements",
         }.get(name, "")
         ws.cell(row=r, column=4, value=purpose)
         try:

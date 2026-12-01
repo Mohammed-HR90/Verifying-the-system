@@ -43,7 +43,7 @@ def sheet_qa(wb, reg):
         ("QA-25", "معادلات", "Workbook is formula-driven", 0, "> 1000", "structural", "أعد البناء", "Build"),
         ("QA-26", "ثوابت رقمية داخل محرك الرواتب", "No statutory number hard-coded in payroll/tax formulas", 0, 0, "structural", "انقل الرقم إلى 04_PARAMS", "No-hardcoding"),
         ("QA-27", "VBA / ماكرو", "No macro or VBA project in the file", 0, 0, "structural", "أزل الماكرو", "No-VBA"),
-        ("QA-28", "أوراق العمل", "All 33 sheets present", 0, 33, "structural", "أعد البناء", "Build"),
+        ("QA-28", "أوراق العمل", "All 34 sheets present", 0, 34, "structural", "أعد البناء", "Build"),
         ("QA-29", "نسب الامتثال", "Compliance index computed", '=IFERROR(COUNTIF(Compliance_Status,"COMPLIANT")/COUNTA(Compliance_Status),0)', "> 0", "threshold", "راجع الامتثال", "Compliance"),
     ]
     # The count is derived, never typed: the appended audit checks (QA-31+) are
@@ -285,8 +285,8 @@ def sheet_gaps(wb, reg):
          "طول المعادلات وصعوبة صيانتها.", "تحويل المنطق المتكرر إلى LAMBDA مسماة (TAX, NOSI, EOS_LOOKUP).", "Builder", "Open", "2027-Q1"),
         ("G-06", "وضع العرض الثلاثي مطبق على القاموس ولوحة التحكم والقسيمة والشهادة، بينما رؤوس الجداول ثنائية ثابتة.",
          "i18n", "Medium", "تبديل AR/EN لا يترجم رؤوس كل الجداول آلياً.", "استخدام رؤوس معادلات خارج جداول Excel أو ورقة عرض منفصلة لكل لغة.", "Builder", "Open", "2027-Q2"),
-        ("G-07", "لا يوجد محرك تسويات بأثر رجعي (retro pay) عند تعديل أجر ساري.", "Payroll", "High",
-         "الفروق التاريخية تُحسب يدوياً.", "إضافة ورقة Retro_Pay تقارن إصدارات الأجر وتولد الفروق.", "Payroll", "Open", "2027-Q1"),
+        ("G-07", "لا يوجد سجل رواتب مُصرَّف شهرياً؛ فروق الإصدارات تُحسب في 32_RETRO_PAY من 12_PAY_HISTORY (Due مقابل Paid) ولا تُقارن بما صُرف فعلاً.", "Payroll", "High",
+         "فروق أجر غير محصاة إن تأخر تطبيق التعديل.", "سجّل كل تعديل في 32_RETRO_PAY بتاريخ استحقاقه ودفعه؛ الإقفال الضريبي/التأميني المعدل يبقى خارج المصنف.", "Payroll", "Open", "2027-Q1"),
         ("G-08", "لا يوجد جدولة ورديات (shift scheduling) ولا تكامل مع أجهزة الحضور.", "Time", "Medium",
          "الإدخال اليومي يدوي.", "إضافة جدول ورديات واستيراد بصمة عبر CSV/PQ.", "HR Ops", "Open", "2027-Q2"),
         ("G-09", "مكافأة نهاية الخدمة لا تغطي العقد غير محدد المدة (لا نص قانوني مماثل) وتُترك لقرار قانوني/سياسة.", "Offboarding", "High",

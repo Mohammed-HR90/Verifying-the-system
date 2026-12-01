@@ -138,6 +138,7 @@ TOGGLES = [
     ("MOD_ETA_EXPORT", "تصدير نموذج الضرائب", "ETA payroll export", "Payroll", 1, "MOD_PAYROLL", 1, "Output", "ETA"),
     ("MOD_NOSI_EXPORT", "تصدير نموذج التأمينات", "NOSI form 2 export", "Payroll", 1, "MOD_PAYROLL", 1, "Output", "Law 148/2019"),
     ("MOD_GL_POSTING", "الترحيل المحاسبي", "GL posting", "Payroll", 1, "MOD_PAYROLL", 0, "Output", "IFRS"),
+    ("MOD_RETRO_PAY", "تسويات الأجر بأثر رجعي", "Retroactive pay adjustments", "Payroll", 1, "MOD_PAYROLL", 0, "Pay element", "Wage due date; company policy"),
 ]
 
 # ---------------------------------------------------- statutory parameters ---

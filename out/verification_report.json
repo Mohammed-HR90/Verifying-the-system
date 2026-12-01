@@ -1,6 +1,6 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 39.0,
+  "calculation_seconds": 48.7,
   "nodes": 24590,
   "cells_captured": 23898,
   "error_cells": 0,
@@ -143,6 +143,14 @@
       "method": "static QA audit"
     },
     {
+      "id": "V22",
+      "desc": "G-13: PII extract + protected copy hold the controls, working file stays open",
+      "pass": true,
+      "expected": "working open, PII 30 rows / 0 formulas, copy fully protected",
+      "actual": "working protected=0, PII 30 rows / 0 formulas, copy unprotected=0, loose formulas=0",
+      "method": "G-13 files"
+    },
+    {
       "id": "V09",
       "desc": "Compliance register resolves",
       "pass": true,
@@ -231,8 +239,8 @@
       "method": "static name audit"
     }
   ],
-  "checks_passed": 28,
-  "checks_total": 28,
+  "checks_passed": 29,
+  "checks_total": 29,
   "payroll_rows": 30,
   "payroll_sample": [
     {

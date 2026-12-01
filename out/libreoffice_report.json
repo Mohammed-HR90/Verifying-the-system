@@ -25,10 +25,10 @@
     "eosb_SEP-007": 240000
   },
   "pdf": "out/EG_HRIS_v2026.1.pdf",
-  "pdf_bytes": 6395546,
+  "pdf_bytes": 6396535,
   "lo_workbook": "out/EG_HRIS_v2026.1_LibreOffice_verified.xlsx",
-  "lo_workbook_bytes": 373504,
-  "recalc_seconds": 6.9,
-  "checked_utc": "2026-12-01T21:37:03Z",
+  "lo_workbook_bytes": 373838,
+  "recalc_seconds": 10.5,
+  "checked_utc": "2026-12-01T22:07:52Z",
   "result": "PASS"
 }

@@ -15,6 +15,7 @@ import openpyxl  # noqa: E402
 import formulas  # noqa: E402
 import spec  # noqa: E402
 import calc  # noqa: E402
+import export_pii  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out", "EG_HRIS_v2026.1.xlsx")
@@ -202,6 +203,30 @@ def main():
     placebo = stamped_results(book)
     check("V21", "Every in-sheet QA result is a live formula (nothing stamped over it)",
           not placebo, 0, placebo or 0, "static QA audit")
+
+    # 5d. G-13: personal data lives in its own protected file, the copy you hand
+    # out is protected, and the working file stays editable as before.
+    pii_ws = openpyxl.load_workbook(os.path.join(ROOT, "out", export_pii.PII_NAME)).worksheets[0]
+    pii_records = sum(1 for r in range(6, pii_ws.max_row + 1)
+                      if str(pii_ws[f"A{r}"].value or "").startswith("EMP-"))
+    pii_formulas = sum(1 for row in pii_ws.iter_rows() for c in row
+                       if isinstance(c.value, str) and c.value.startswith("="))
+    protected = openpyxl.load_workbook(os.path.join(ROOT, "out", export_pii.PROTECTED_NAME))
+    prot_open = [ws.title for ws in protected.worksheets if not ws.protection.sheet]
+    prot_loose = sum(1 for ws in protected.worksheets for row in ws.iter_rows() for c in row
+                     if isinstance(c.value, str) and c.value.startswith("=")
+                     and c.protection.locked is not True)
+    working_protected = [ws.title for ws in book.worksheets if ws.protection.sheet]
+    employees = book["09_EMPLOYEES"]
+    emp_rows = sum(1 for r in range(5, employees.max_row + 1)
+                   if str(employees[f"A{r}"].value or "").startswith("EMP-"))
+    check("V22", "G-13: PII extract + protected copy hold the controls, working file stays open",
+          (not working_protected and not prot_open and prot_loose == 0
+           and pii_ws.protection.sheet and pii_formulas == 0
+           and pii_records == emp_rows and emp_rows >= 30),
+          f"working open, PII {emp_rows} rows / 0 formulas, copy fully protected",
+          f"working protected={len(working_protected)}, PII {pii_records} rows / {pii_formulas} formulas, "
+          f"copy unprotected={len(prot_open)}, loose formulas={prot_loose}", "G-13 files")
 
     # 6. compliance statuses exist and are valid
     statuses = [get("17_COMPLIANCE", f"F{r}") for r in range(5, 22)]

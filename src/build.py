@@ -168,6 +168,16 @@ def build():
         tests_ws[cert_cells[k]].number_format = "0"
     wb.save(OUT)
 
+    # G-13: the workbook itself is untouched; these two derived files carry the
+    # controls a macro-free xlsx can actually enforce.
+    import export_pii
+    secret = os.environ.get("EG_HRIS_PROTECT_PASSWORD") or None
+    pii_path = export_pii.write_pii(wb, OUT_DIR, secret)
+    protected_path, protected_info = export_pii.write_protected(OUT, OUT_DIR, secret)
+    stats["pii_extract"] = os.path.basename(pii_path)
+    stats["protected_copy"] = os.path.basename(protected_path)
+    stats["protected_copy_cells"] = protected_info
+
     with open(os.path.join(OUT_DIR, "build_stats.json"), "w", encoding="utf-8") as fh:
         json.dump(stats, fh, ensure_ascii=False, indent=2)
     print(json.dumps(stats, ensure_ascii=False, indent=2))

@@ -242,6 +242,9 @@ def main():
         if not new or not prior:
             continue
         months = max(0, (paid.year - due.year) * 12 + paid.month - due.month) if paid > due else 0
+        # a due date on the 15th is only m months old once the 15th has passed
+        if paid.day < min(due.day, calendar.monthrange(paid.year, paid.month)[1]):
+            months = max(0, months - 1)
         y, m = divmod((due.year * 12 + due.month - 1) + months, 12)
         m += 1
         anchor = date(y, m, min(due.day, calendar.monthrange(y, m)[1]))

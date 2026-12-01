@@ -1,6 +1,6 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 41.4,
+  "calculation_seconds": 54.5,
   "nodes": 24739,
   "cells_captured": 24040,
   "error_cells": 0,
@@ -146,8 +146,8 @@
       "id": "V23",
       "desc": "G-07: retro settlements = independent recomputation from the pay versions",
       "pass": true,
-      "expected": "26,875.00 (python, calendar arithmetic)",
-      "actual": "26,875.00 in 32_RETRO_PAY",
+      "expected": "26,141.13 (python, calendar arithmetic)",
+      "actual": "26,141.13 in 32_RETRO_PAY",
       "method": "version differences"
     },
     {

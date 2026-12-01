@@ -634,7 +634,10 @@ def sheet_retro_pay(wb, reg):
             11: f'=IF(T_MOD_FRINGE_BENEFIT=1,SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Other)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Other),0)',
             12: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Var)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Var)',
             13: f"=H{r}+I{r}+J{r}+K{r}+L{r}",
-            14: f"=IF($E{r}>$D{r},(YEAR($E{r})-YEAR($D{r}))*12+MONTH($E{r})-MONTH($D{r}),0)",
+            # whole months that have actually elapsed: a due date on the 15th is
+            # only N months old when the 15th of the anchor month has passed.
+            14: (f"=MAX(0,(YEAR($E{r})-YEAR($D{r}))*12+MONTH($E{r})-MONTH($D{r})"
+                 f"-IF(DAY($E{r})<MIN(DAY($D{r}),DAY(DATE(YEAR($E{r}),MONTH($E{r})+1,0))),1,0))"),
             15: (f"=MAX(0,$E{r}-DATE(YEAR($D{r}),MONTH($D{r})+N{r},"
                  f"MIN(DAY($D{r}),DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0)))))"),
             16: f"=DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0))",

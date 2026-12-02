@@ -1,0 +1,14 @@
+{
+ "ERROR": [],
+ "WARN": [],
+ "INFO": [
+  {
+   "area": "C-fill",
+   "msg": "6238 formula cells, 0 column-consistency outliers"
+  },
+  {
+   "area": "I-literals",
+   "msg": "09_EMPLOYEES: ['13', '14', '1900', '2000']; 15_PAYROLL: ['0.01']; 29_TEST_CERT: ['0.02', '2027', '35', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32']"
+  }
+ ]
+}

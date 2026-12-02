@@ -1,9 +1,9 @@
 {
   "workbook": "EG_HRIS_v2026.1.xlsx",
-  "libreoffice_seconds": 2.8,
-  "libreoffice_cells": 30806,
-  "formulas_cells": 24270,
-  "compared_cells": 24270,
+  "libreoffice_seconds": 3.7,
+  "libreoffice_cells": 30861,
+  "formulas_cells": 24325,
+  "compared_cells": 24325,
   "cells_only_one_engine": {
     "libreoffice": 6536,
     "formulas": 0

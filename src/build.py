@@ -157,7 +157,11 @@ def build():
     for idx, cellref in deferred.items():
         qa_ws[cellref] = values[idx]
         qa_ws[f"E{int(cellref[1:])}"] = expectations[idx]
-        qa_ws[f"F{int(cellref[1:])}"] = "PASS" if results[idx] else "FAIL"
+        # The verdict cell keeps the formula sheets_qa wrote: writing "PASS" here
+        # would stamp over it and leave a check that can never fail.
+    for idx, ok in results.items():
+        if not ok:
+            raise RuntimeError(f"structural QA check {idx} failed at build time")
 
     # certificate counts that cannot be formulas inside openpyxl-created sheets
     tests_ws[cert_cells["جداول Excel / Tables"]] = tables

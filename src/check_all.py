@@ -2,9 +2,10 @@
 
     .venv/bin/python src/check_all.py
 
-Stages, in order: build, formula-engine verification, temporal scenarios,
-feature-flag/display gates, the negative test for the V21 guard, and the real
-LibreOffice recalculation. Each child writes its own output as it runs, so the
+Stages, in order: build, the independent atomic audit, the mutation test that
+proves that audit can fail, formula-engine verification, temporal scenarios,
+feature-flag/display gates, the negative test for the V21 guard, the two-engine
+cell-by-cell agreement, and the real LibreOffice recalculation. Each child writes its own output as it runs, so the
 log shows progress instead of staying silent for minutes.
 
 `build` is a prerequisite: if it fails the rest is skipped, because every later
@@ -26,6 +27,8 @@ OUT = os.path.join(ROOT, "out")
 
 STAGES = [
     ("build", "src/build.py", "build the workbook and its structural audit"),
+    ("audit", "src/audit_atomic.py", "independent atomic audit of the produced file"),
+    ("mutation", "src/verify_auditor.py", "prove the audit can fail on 10 injected defects"),
     ("verify", "src/verify.py", "full recalculation with an independent engine"),
     ("scenarios", "src/verify_scenarios.py", "effective-dated evaluation and newest version"),
     ("gates", "src/verify_gates.py", "module switches and display modes"),

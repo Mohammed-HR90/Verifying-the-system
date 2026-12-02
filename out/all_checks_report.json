@@ -1,58 +1,72 @@
 {
-  "checked_utc": "2026-12-02T01:16:40Z",
-  "seconds": 138.2,
+  "checked_utc": "2026-12-02T11:57:59Z",
+  "seconds": 205.8,
   "stages": [
     {
       "stage": "build",
       "script": "src/build.py",
       "exit": 0,
-      "seconds": 3.5,
+      "seconds": 5.4,
+      "pass": true
+    },
+    {
+      "stage": "audit",
+      "script": "src/audit_atomic.py",
+      "exit": 0,
+      "seconds": 1.2,
+      "pass": true
+    },
+    {
+      "stage": "mutation",
+      "script": "src/verify_auditor.py",
+      "exit": 0,
+      "seconds": 25.2,
       "pass": true
     },
     {
       "stage": "verify",
       "script": "src/verify.py",
       "exit": 0,
-      "seconds": 39.4,
+      "seconds": 40.7,
       "pass": true
     },
     {
       "stage": "scenarios",
       "script": "src/verify_scenarios.py",
       "exit": 0,
-      "seconds": 18.9,
+      "seconds": 21.8,
       "pass": true
     },
     {
       "stage": "gates",
       "script": "src/verify_gates.py",
       "exit": 0,
-      "seconds": 30.6,
+      "seconds": 39.5,
       "pass": true
     },
     {
       "stage": "negative",
       "script": "src/verify_negative.py",
       "exit": 0,
-      "seconds": 4.0,
+      "seconds": 5.6,
       "pass": true
     },
     {
       "stage": "engines",
       "script": "src/verify_engines.py",
       "exit": 0,
-      "seconds": 32.8,
+      "seconds": 54.9,
       "pass": true
     },
     {
       "stage": "libreoffice",
       "script": "src/verify_libreoffice.py",
       "exit": 0,
-      "seconds": 8.9,
+      "seconds": 11.5,
       "pass": true
     }
   ],
-  "passed": 7,
-  "total": 7,
+  "passed": 9,
+  "total": 9,
   "result": "PASS"
 }

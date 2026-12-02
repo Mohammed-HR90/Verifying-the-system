@@ -43,7 +43,7 @@ def sheet_qa(wb, reg):
         ("QA-25", "معادلات", "Workbook is formula-driven", 0, "> 1000", "structural", "أعد البناء", "Build"),
         ("QA-26", "ثوابت رقمية داخل محرك الرواتب", "No statutory number hard-coded in payroll/tax formulas", 0, 0, "structural", "انقل الرقم إلى 04_PARAMS", "No-hardcoding"),
         ("QA-27", "VBA / ماكرو", "No macro or VBA project in the file", 0, 0, "structural", "أزل الماكرو", "No-VBA"),
-        ("QA-28", "أوراق العمل", "All 34 sheets present", 0, 34, "structural", "أعد البناء", "Build"),
+        ("QA-28", "أوراق العمل", "All 34 sheets present", '=SHEETS()', 34, "structural", "أعد البناء", "Build"),
         ("QA-29", "نسب الامتثال", "Compliance index computed", '=IFERROR(COUNTIF(Compliance_Status,"COMPLIANT")/COUNTA(Compliance_Status),0)', "> 0", "threshold", "راجع الامتثال", "Compliance"),
     ]
     # The count is derived, never typed: the appended audit checks (QA-31+) are
@@ -68,7 +68,13 @@ def sheet_qa(wb, reg):
         elif method == "threshold":
             ws.cell(row=r, column=6, value=f'=IF(N(D{r}){expected},"PASS","FAIL")')
         else:
-            ws.cell(row=r, column=6, value="PASS")
+            # Structural rows are measured at build time, but the verdict is still
+            # DERIVED from the measured value — never typed. A hard-coded "PASS"
+            # here is a check that cannot fail, which is worse than no check.
+            if isinstance(expected, str) and expected[:1] in (">", "<", "="):
+                ws.cell(row=r, column=6, value=f'=IF(N(D{r}){expected},"PASS","FAIL")')
+            else:
+                ws.cell(row=r, column=6, value=f'=IF(D{r}=E{r},"PASS","FAIL")')
         ws.cell(row=r, column=7, value="structural (build-time)" if method == "structural" else "formula (in-sheet)")
         ws.cell(row=r, column=8, value=action)
         ws.cell(row=r, column=9, value=area)
@@ -249,7 +255,10 @@ def sheet_changelog(wb, reg):
         ("0.5.0", date(2026, 11, 20), "Modules", "Recruitment, performance, training, relations, offboarding, expats, documents", "Full HR scope", "HR", "Operations"),
         ("1.0.0-rc1", date(2026, 11, 24), "QA", "30 QA checks, 20 verification tests, certificate block", "Prove correctness", "HR", "Assurance"),
         ("2026.1.0", date(2026, 11, 29), "Release", "Verified release: formulas recalculated by independent engine and compared with Python reference", "Deliver a checked workbook", "HR", "Baseline for company 1"),
-        (spec.WB_VERSION, date(2026, 12, 2), "Legal", "Statutory reconciliation against official sources: minimum-wage effective dates (3,500 → 6,000 from 1 May 2024 → 7,000 from 1 Mar 2025 → 8,500 from 2027), 2027 NOSI rates 11.5%/19.25%, accident notification corrected from 48 to 24 hours plus a separate 48-hour police duty, EOSB basis narrowed to Articles 154/172, official ETA/NOSI/labour sources, and 10 instruments added (Arts. 35, 36, 56, 65, 89, 164, 165, 171, 172, 288)", "Match every numeric parameter to the official text", "HR + Legal", "Payroll, compliance, legal library"),
+        ("2026.1.1", date(2026, 12, 2), "Legal", "Statutory reconciliation against official sources: minimum-wage effective dates (3,500 → 6,000 from 1 May 2024 → 7,000 from 1 Mar 2025 → 8,500 from 2027), 2027 NOSI rates 11.5%/19.25%, accident notification corrected from 48 to 24 hours plus a separate 48-hour police duty, EOSB basis narrowed to Articles 154/172, official ETA/NOSI/labour sources, and 10 instruments added (Arts. 35, 36, 56, 65, 89, 164, 165, 171, 172, 288)",         "Match every numeric parameter to the official text", "HR + Legal", "Payroll, compliance, legal library"),
+        (spec.WB_VERSION, date(2026, 12, 2), "Assurance",
+         "Independent atomic audit added (resolves every reference, name, table, validation and version window from the saved file) plus a mutation test that injects ten known defects and requires each one to be caught. The eight structural QA verdicts (QA-21..QA-28) were typed \"PASS\" and could never fail; they are now derived from the measured value.",
+         "A check that cannot fail is not a check. The audit also proved that three articles the workbook cites (Income Tax Law Art. 15, Social Insurance Law Art. 61 and its regulation Art. 146) had no library entry; they were added.", "HR", "28_QA_AUDIT, 18_LEGAL, every release"),
     ]
     r = 5
     for row in rows:
@@ -274,7 +283,7 @@ def sheet_gaps(wb, reg):
                        "إجراء الإغلاق / Closure action", "المالك / Owner", "الحالة / Status", "الهدف / Target"],
                [8, 76, 14, 10, 50, 62, 12, 10, 12], 40)
     gaps = [
-        ("G-01", "لم تُحوَّل كل مواد قانون العمل 14/2025 (311 مادة) إلى معاملات؛ المكتبة تغطي المواد الجوهرية للعمليات (86 سنداً بعد مراجعة 2026-12-02).",
+        ("G-01", f"لم تُحوَّل كل مواد قانون العمل 14/2025 (311 مادة) إلى معاملات؛ المكتبة تغطي المواد الجوهرية للعمليات ({len(spec2.LEGAL)} سنداً بعد مراجعة 2026-12-02).",
          "Legal", "High", "مواد تتعلق بقطاعات خاصة أو إجراءات نادرة غير ممثلة كمعامل.", "مراجعة نص القانون مادة بمادة مع المستشار وإضافة أي مادة تؤثر على الأجر أو العلاقة.", "HR + Legal", "Open", "2027-Q1"),
         ("G-02", "خانة التحقق (الرقم 14) في الرقم القومي لا يمكن التحقق منها دون استعلام رسمي.", "Identity", "Medium",
          "احتمال رقم قومي صحيح البنية لكن غير موجود.", "ربط بخدمة تحقق حكومية أو التحقق اليدوي من البطاقة.", "HR Ops", "Open", "2027-Q2"),

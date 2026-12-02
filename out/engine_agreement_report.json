@@ -1,0 +1,16 @@
+{
+  "workbook": "EG_HRIS_v2026.1.xlsx",
+  "libreoffice_seconds": 3.1,
+  "libreoffice_cells": 30564,
+  "formulas_cells": 24040,
+  "compared_cells": 24040,
+  "cells_only_one_engine": {
+    "libreoffice": 6524,
+    "formulas": 0
+  },
+  "cells_both_empty": 674,
+  "mismatches": 0,
+  "mismatch_by_sheet": {},
+  "sample": [],
+  "result": "PASS"
+}

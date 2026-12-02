@@ -1,6 +1,6 @@
 {
   "version": "2026.1.0",
-  "built_utc": "2026-12-02T00:12:17Z",
+  "built_utc": "2026-12-02T00:28:18Z",
   "sheets": 34,
   "tables": 39,
   "validations": 25,
@@ -10,7 +10,7 @@
   "bare_numeric_literals_engine": 0,
   "bare_examples": [],
   "has_vba": false,
-  "bytes": 321666,
+  "bytes": 321692,
   "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
   "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
   "protected_copy_cells": {

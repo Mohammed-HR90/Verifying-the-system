@@ -289,7 +289,7 @@ def sheet_compliance(wb, reg):
          '=IF(E14>=D14,"COMPLIANT","BREACH")',
          "قانون العمل 14/2025 م12", "12_PAY_HISTORY", "صرف العلاوة أو التقدم للمجلس القومي للأجور", "High"),
         ("C-11", "تسجيل العقود بمكتب العمل / Contracts registered", "=COUNTIF(Contract_Active,1)",
-         '=COUNTIFS(Contract_Active,1,Contract_ID,"<>")', "=D15",
+         '=SUMPRODUCT((Contract_Active=1)*(LEN(Contract_ID&"")>0))', "=D15",
          '=IF(COUNTIFS(Contract_Active,1)>0,"COMPLIANT","BREACH")',
          "قانون العمل 14/2025 م90-92", "10_CONTRACTS", "تسجيل العقود غير المسجلة", "Medium"),
         ("C-12", "الإبلاغ عن إصابات العمل 48 ساعة / Injury notification", "=P_INJURY_NOTICE_HOURS",

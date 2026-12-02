@@ -1,12 +1,18 @@
 {
-  "engine": "formulas 1.3.4",
+  "engines": [
+    "libreoffice",
+    "libreoffice",
+    "libreoffice",
+    "libreoffice",
+    "libreoffice"
+  ],
   "as_of": "2024-06-30",
   "seconds": [
-    57.1,
-    54.7,
-    59.7,
-    60.1,
-    64.1
+    4.1,
+    4.9,
+    2.9,
+    3.5,
+    2.7
   ],
   "checks": [
     {
@@ -28,7 +34,7 @@
       "desc": "Time travel 2024-06-30: employee NOSI = 11% x 12,600 = 1,386",
       "pass": true,
       "expected": 1386,
-      "actual": 1386.0
+      "actual": 1386
     },
     {
       "id": "S04",
@@ -49,27 +55,69 @@
       "desc": "Fallback OFF: employee NOSI = 11% x 19,300 = 2,123",
       "pass": true,
       "expected": 2123,
-      "actual": 2123.0
+      "actual": 2123
     },
     {
       "id": "S07",
-      "desc": "Retro, rise due on the 1st (2025-11-01 to 2026-01-01): two whole months, no remainder",
+      "desc": "Rise due on the 1st, paid two months later: 2025-11-01 to 2026-01-01 settles 2 months + 0/31 days",
       "pass": true,
-      "expected": "16,300.00 = 2 x monthly delta, remainder 0/31",
-      "actual": "16300.0 months=2.0 rest=0/31"
+      "expected": "16,300.00 = delta x (2 + 0/31)",
+      "actual": "16300.0 months=2.0 rest=0.0/31.0"
     },
     {
       "id": "S08",
-      "desc": "Retro, rise due mid-month (2025-10-15 to 2026-01-01): 2 months + 17/31 days",
+      "desc": "Rise due on the 1st, paid one month later: 2025-12-01 to 2026-01-01 settles 1 months + 0/31 days",
       "pass": true,
-      "expected": "20,769.35 = delta x (2 + 17/31), not 24,450.00",
-      "actual": "20769.35 months=2.0 rest=17.0/31"
+      "expected": "8,150.00 = delta x (1 + 0/31)",
+      "actual": "8150.0 months=1.0 rest=0.0/31.0"
     },
     {
       "id": "S09",
+      "desc": "Due date equal to paid date: 2026-01-01 to 2026-01-01 settles 0 months + 0/31 days",
+      "pass": true,
+      "expected": "0.00 = delta x (0 + 0/31)",
+      "actual": "0.0 months=0.0 rest=0.0/31.0"
+    },
+    {
+      "id": "S10",
+      "desc": "Rise due mid-month: 2025-10-15 to 2026-01-01 settles 2 months + 17/31 days",
+      "pass": true,
+      "expected": "20,769.35 = delta x (2 + 17/31)",
+      "actual": "20769.35 months=2.0 rest=17.0/31.0"
+    },
+    {
+      "id": "S11",
+      "desc": "Rise due on the 31st of a 31-day month: 2025-10-31 to 2026-01-01 settles 2 months + 1/31 days",
+      "pass": true,
+      "expected": "16,562.90 = delta x (2 + 1/31)",
+      "actual": "16562.9 months=2.0 rest=1.0/31.0"
+    },
+    {
+      "id": "S12",
+      "desc": "Rise due on a leap day: 2024-02-29 to 2026-01-01 settles 22 months + 3/31 days",
+      "pass": true,
+      "expected": "180,088.71 = delta x (22 + 3/31)",
+      "actual": "180088.71 months=22.0 rest=3.0/31.0"
+    },
+    {
+      "id": "S13",
+      "desc": "Rise due on the last day, paid the next day: 2025-12-31 to 2026-01-01 settles 0 months + 1/31 days",
+      "pass": true,
+      "expected": "262.90 = delta x (0 + 1/31)",
+      "actual": "262.9 months=0.0 rest=1.0/31.0"
+    },
+    {
+      "id": "S14",
+      "desc": "Every settlement row satisfies amount = monthly delta x (months + rest/days)",
+      "pass": true,
+      "expected": "0 rows breaking the contract",
+      "actual": 0
+    },
+    {
+      "id": "S15",
       "desc": "Retro gate MOD_RETRO_PAY off: every settlement drops to zero",
       "pass": true,
-      "expected": "Q6:Q9 = 0",
+      "expected": "every settlement 0",
       "actual": [
         0.0,
         0.0,
@@ -78,20 +126,20 @@
       ]
     },
     {
-      "id": "S10",
+      "id": "S16",
       "desc": "Retro gate off: the summary reports DEFINED, OUT",
       "pass": true,
       "expected": "DEFINED, OUT / معرّف خارج الدورة",
       "actual": "DEFINED, OUT / معرّف خارج الدورة"
     },
     {
-      "id": "S11",
+      "id": "S17",
       "desc": "Retro gate off does not change the payroll gross it is measured against",
       "pass": true,
-      "expected": 912512.0416666666,
-      "actual": 912512.0416666666
+      "expected": 912512.041666667,
+      "actual": 912512.041666667
     }
   ],
-  "passed": 11,
-  "total": 11
+  "passed": 17,
+  "total": 17
 }

@@ -2,7 +2,6 @@
 the dependent calculations leave the operating cycle (no VBA, same engine)."""
 import json
 import os
-import re
 import shutil
 import sys
 import time
@@ -11,33 +10,15 @@ import warnings
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
 
-import formulas  # noqa: E402
 import openpyxl  # noqa: E402
 import spec  # noqa: E402
+import xlsxcalc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "out", "EG_HRIS_v2026.1.xlsx")
 TMP = os.path.join(ROOT, "out", "_gate_test.xlsx")
 
 OFF = ["MOD_PAYROLL", "MOD_TRAINING", "MOD_ISO30414", "MOD_EOSB", "MOD_WFP"]
-
-
-def values(path):
-    xl = formulas.ExcelModel().loads(path).finish()
-    sol = xl.calculate()
-    vals = {}
-    for k, v in sol.items():
-        m = re.search(r"!([A-Z]+)(\d+)$", k)
-        if not m:
-            continue
-        sm = re.search(r"\]'?([^'\]]+)'?!", k) or re.search(r"'?([A-Z0-9_]+)'?!", k)
-        sheet = sm.group(1).upper() if sm else ""
-        try:
-            value = v.value[0, 0]
-        except Exception:
-            value = v
-        vals[(sheet, m.group(1) + m.group(2))] = value
-    return vals
 
 
 def num(x):
@@ -58,7 +39,7 @@ def main():
     wb["01_CONTROL"]["C7"] = "EN"
     wb.save(TMP)
     t0 = time.time()
-    vals = values(TMP)
+    vals = xlsxcalc.formula_values(TMP)
     os.remove(TMP)
 
     def get(sheet, cell):

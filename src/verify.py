@@ -1,5 +1,4 @@
 """Recalculate the workbook with an independent Excel formula engine and verify outputs."""
-import calendar
 import json
 import math
 import os
@@ -7,7 +6,6 @@ import re
 import sys
 import time
 import warnings
-from datetime import date, timedelta
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
@@ -17,6 +15,7 @@ import formulas  # noqa: E402
 import spec  # noqa: E402
 import calc  # noqa: E402
 import export_pii  # noqa: E402
+import retro  # noqa: E402
 import sheets_ops  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -224,34 +223,13 @@ def main():
                    if str(employees[f"A{r}"].value or "").startswith("EMP-"))
     # 5e. G-07: the retro engine must agree with an independent recomputation
     # from the pay versions, done here in Python with real calendar arithmetic.
-    pay_ws = book["12_PAY_HISTORY"]
-    pay_rows = []
-    for r in range(5, pay_ws.max_row + 1):
-        emp = pay_ws[f"B{r}"].value
-        if not isinstance(emp, str) or not emp.startswith("EMP-"):
-            continue
-        as_d = lambda v: v.date() if hasattr(v, "date") else v
-        pay_rows.append({"emp": emp, "from": as_d(pay_ws[f"D{r}"].value),
-                         "to": as_d(pay_ws[f"E{r}"].value),
-                         "amounts": [(pay_ws[f"{c}{r}"].value or 0) for c in "FGHIJ"]})
+    versions = retro.pay_versions(book)
     expected_retro = 0.0
     for _rid, emp, due, paid, _reason in sheets_ops.RETRO_ROWS:
-        new = next((v for v in pay_rows if v["emp"] == emp and v["from"] == paid), None)
-        prior = next((v for v in pay_rows if v["emp"] == emp
-                      and v["to"] == paid - timedelta(days=1)), None)
-        if not new or not prior:
+        settled = retro.settlement(versions, emp, due, paid)
+        if settled is None:  # no version pair: the register owes nothing
             continue
-        months = max(0, (paid.year - due.year) * 12 + paid.month - due.month) if paid > due else 0
-        # a due date on the 15th is only m months old once the 15th has passed
-        if paid.day < min(due.day, calendar.monthrange(paid.year, paid.month)[1]):
-            months = max(0, months - 1)
-        y, m = divmod((due.year * 12 + due.month - 1) + months, 12)
-        m += 1
-        anchor = date(y, m, min(due.day, calendar.monthrange(y, m)[1]))
-        days_in_month = calendar.monthrange(anchor.year, anchor.month)[1]
-        rest = max(0, (paid - anchor).days)
-        delta = sum(new["amounts"]) - sum(prior["amounts"])
-        expected_retro += round(delta * (months + rest / days_in_month), 2)
+        expected_retro += settled[0]
     retro_rows = len(sheets_ops.RETRO_ROWS)
     actual_retro = sum(num(get("32_RETRO_PAY", f"Q{r}")) or 0 for r in range(6, 6 + retro_rows))
     check("V23", "G-07: retro settlements = independent recomputation from the pay versions",

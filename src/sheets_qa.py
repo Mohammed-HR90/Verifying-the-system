@@ -248,7 +248,8 @@ def sheet_changelog(wb, reg):
         ("0.4.0", date(2026, 11, 16), "Payroll", "Tax tiers, NOSI caps, overtime, statutory funds, employer cost", "Egyptian 2026 rules", "HR", "Net pay"),
         ("0.5.0", date(2026, 11, 20), "Modules", "Recruitment, performance, training, relations, offboarding, expats, documents", "Full HR scope", "HR", "Operations"),
         ("1.0.0-rc1", date(2026, 11, 24), "QA", "30 QA checks, 20 verification tests, certificate block", "Prove correctness", "HR", "Assurance"),
-        (spec.WB_VERSION, date(2026, 11, 29), "Release", "Verified release: formulas recalculated by independent engine and compared with Python reference", "Deliver a checked workbook", "HR", "Baseline for company 1"),
+        ("2026.1.0", date(2026, 11, 29), "Release", "Verified release: formulas recalculated by independent engine and compared with Python reference", "Deliver a checked workbook", "HR", "Baseline for company 1"),
+        (spec.WB_VERSION, date(2026, 12, 2), "Legal", "Statutory reconciliation against official sources: minimum-wage effective dates (3,500 → 6,000 from 1 May 2024 → 7,000 from 1 Mar 2025 → 8,500 from 2027), 2027 NOSI rates 11.5%/19.25%, accident notification corrected from 48 to 24 hours plus a separate 48-hour police duty, EOSB basis narrowed to Articles 154/172, official ETA/NOSI/labour sources, and 10 instruments added (Arts. 35, 36, 56, 65, 89, 164, 165, 171, 172, 288)", "Match every numeric parameter to the official text", "HR + Legal", "Payroll, compliance, legal library"),
     ]
     r = 5
     for row in rows:
@@ -273,7 +274,7 @@ def sheet_gaps(wb, reg):
                        "إجراء الإغلاق / Closure action", "المالك / Owner", "الحالة / Status", "الهدف / Target"],
                [8, 76, 14, 10, 50, 62, 12, 10, 12], 40)
     gaps = [
-        ("G-01", "لم تُحوَّل كل مواد قانون العمل 14/2025 (311 مادة) إلى معاملات؛ المكتبة تغطي المواد الجوهرية للعمليات (~74 سنداً).",
+        ("G-01", "لم تُحوَّل كل مواد قانون العمل 14/2025 (311 مادة) إلى معاملات؛ المكتبة تغطي المواد الجوهرية للعمليات (86 سنداً بعد مراجعة 2026-12-02).",
          "Legal", "High", "مواد تتعلق بقطاعات خاصة أو إجراءات نادرة غير ممثلة كمعامل.", "مراجعة نص القانون مادة بمادة مع المستشار وإضافة أي مادة تؤثر على الأجر أو العلاقة.", "HR + Legal", "Open", "2027-Q1"),
         ("G-02", "خانة التحقق (الرقم 14) في الرقم القومي لا يمكن التحقق منها دون استعلام رسمي.", "Identity", "Medium",
          "احتمال رقم قومي صحيح البنية لكن غير موجود.", "ربط بخدمة تحقق حكومية أو التحقق اليدوي من البطاقة.", "HR Ops", "Open", "2027-Q2"),
@@ -289,8 +290,8 @@ def sheet_gaps(wb, reg):
          "فروق أجر غير محصاة إن تأخر تطبيق التعديل.", "سجّل كل تعديل في 32_RETRO_PAY بتاريخ استحقاقه ودفعه؛ الإقفال الضريبي/التأميني المعدل يبقى خارج المصنف.", "Payroll", "Open", "2027-Q1"),
         ("G-08", "لا يوجد جدولة ورديات (shift scheduling) ولا تكامل مع أجهزة الحضور.", "Time", "Medium",
          "الإدخال اليومي يدوي.", "إضافة جدول ورديات واستيراد بصمة عبر CSV/PQ.", "HR Ops", "Open", "2027-Q2"),
-        ("G-09", "مكافأة نهاية الخدمة لا تغطي العقد غير محدد المدة (لا نص قانوني مماثل) وتُترك لقرار قانوني/سياسة.", "Offboarding", "High",
-         "مخاطر تقدير التزام مالي.", "اعتماد سياسة شركة موثقة أو رأي قانوني، وإضافة معامل خاص بها.", "Legal", "Open", "2027-Q1"),
+        ("G-09", "مكافأة نهاية الخدمة: الأساس القانوني الضيق صار مسجلاً (م154 للعقد المحدد >5 سنوات، وم172 لما بعد الستين: نصف شهر للخمس الأولى ثم شهر)، ولا يوجد نص يمنح مكافأة عامة عند الاستقالة؛ المعامل الحالي يُطبَّق كسياسة شركة.", "Offboarding", "High",
+         "مخاطر تقدير التزام مالي إن اعتُبرت المكافأة حقاً عاماً.", "اعتماد سياسة شركة موثقة أو رأي قانوني، وإضافة معامل خاص بها.", "Legal", "Open", "2027-Q1"),
         ("G-10", "المعالجة الضريبية لبعض البدلات (سكن/انتقال) قابلة للجدل وتُضبط بإعدادات وليست حكماً قاطعاً.", "Tax", "High",
          "احتمال فرق ضريبي في التدقيق.", "اعتماد رأي ضريبي مكتوب وتثبيت الأعلام في 06_REF.", "Tax advisor", "Open", "2027-Q1"),
         ("G-11", "صندوق الطوارئ 1% (قانون 156/2002) ورسوم الأجانب مصنفة «Needs legal review».", "Legal", "Medium",

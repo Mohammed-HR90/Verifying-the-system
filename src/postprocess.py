@@ -198,11 +198,14 @@ def add_blocks(wb, reg):
     c.font = Font(name=FONT, size=9)
 
     # --- 18_LEGAL: articles in the cycle ---------------------------------
+    # The count must follow the table itself: the range was hard-coded to row 80
+    # and silently stopped counting every instrument added after it.
     ws = wb["18_LEGAL"]
+    legal_last = int(ws.tables["tblLegal"].ref.split(":")[-1][1:])
     r = ws.max_row + 2
     ws.cell(row=r, column=1, value="المواد داخل الدورة / Articles in cycle").font = Font(name=FONT, bold=True, size=9)
     c = ws.cell(row=r, column=2, value=(
-        '=IF(T_MOD_COMPLIANCE=1,COUNTA($A$5:$A$80),"OUT OF CYCLE / خارج الدورة")'))
+        f'=IF(T_MOD_COMPLIANCE=1,COUNTA($A$5:$A${legal_last}),"OUT OF CYCLE / خارج الدورة")'))
     c.fill = CALC_FILL
     c.font = Font(name=FONT, size=9)
 

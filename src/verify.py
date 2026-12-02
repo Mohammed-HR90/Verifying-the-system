@@ -101,7 +101,7 @@ def main():
     row_of = {code: 17 + i for i, code in enumerate(sheets_core.PARAM_SNAPSHOT)}
     for code, expected in [("NOSI_MIN_WAGE", 2700), ("NOSI_MAX_WAGE", 16700),
                            ("NOSI_EE_RATE", 0.11), ("NOSI_ER_RATE", 0.1875),
-                           ("TAX_PERSONAL_EXEMPTION", 20000), ("INJURY_NOTICE_HOURS", 48)]:
+                           ("TAX_PERSONAL_EXEMPTION", 20000), ("INJURY_NOTICE_HOURS", 24)]:
         r = row_of.get(code)
         if r:
             actual = num(get("01_CONTROL", f"C{r}"))

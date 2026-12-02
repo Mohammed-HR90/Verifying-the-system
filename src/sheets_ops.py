@@ -278,7 +278,7 @@ def sheet_training(wb, reg):
 def sheet_relations(wb, reg):
     ws = wb.create_sheet("24_RELATIONS")
     title(ws, "علاقات العمل: الجزاءات والتظلمات والتحقيقات وإصابات العمل | Employee relations: discipline, grievances, investigations and OSH incidents", 12)
-    subtitle(ws, 2, "كل جزاء مرتبط بمادة قانونية وبسابقة إنذار، وكل إصابة مرتبطة بمهلة الإبلاغ 48 ساعة. | Each penalty cites a legal article and warning history; each injury tracks the 48-hour notification duty.", 12)
+    subtitle(ws, 2, "كل جزاء مرتبط بمادة قانونية وبسابقة إنذار، وكل إصابة مرتبطة بمهلة إبلاغ الجهة الإدارية 24 ساعة وإبلاغ الشرطة 48 ساعة. | Each penalty cites a legal article and warning history; each injury tracks the 24-hour labour-authority duty and the 48-hour police duty.", 12)
 
     section(ws, 3, "أولاً: الجزاءات والتحقيقات | Discipline & investigations", 12)
     headers = ["كود الحالة / Case", "الموظف / Emp", "النوع / Type", "تاريخ / Date", "الوصف / Description",
@@ -363,7 +363,7 @@ def sheet_relations(wb, reg):
     reg.update({
         "Incident_ID": f"'24_RELATIONS'!$A${first}:$A${r-1}",
         "Injury_Count": f"'24_RELATIONS'!$F${first}:$F${r-1}",
-        "Injury_ReportedWithin48": f"'24_RELATIONS'!$G${first}:$G${r-1}",
+        "Injury_ReportedInTime": f"'24_RELATIONS'!$G${first}:$G${r-1}",
         "Fatality_Count": f"'24_RELATIONS'!$H${first}:$H${r-1}",
     })
     note(ws, r + 1, 12, "السند: المواد 148–153 للجزاءات والتظلمات، والمادة 260 للإبلاغ عن إصابات العمل خلال 48 ساعة، وقانون 10/2018 للتسهيلات المعقولة لذوي الإعاقة. "

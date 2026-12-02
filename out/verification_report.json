@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 37.8,
-  "nodes": 24739,
-  "cells_captured": 24040,
+  "calculation_seconds": 36.0,
+  "nodes": 24969,
+  "cells_captured": 24270,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -58,8 +58,8 @@
       "id": "V02-INJURY_NOTICE_HOURS",
       "desc": "Parameter INJURY_NOTICE_HOURS resolved",
       "pass": true,
-      "expected": 48,
-      "actual": 48.0,
+      "expected": 24,
+      "actual": 24.0,
       "method": "control snapshot"
     },
     {

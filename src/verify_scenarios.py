@@ -34,6 +34,7 @@ import formulas  # noqa: E402
 
 import retro  # noqa: E402
 import sheets_core  # noqa: E402
+import spec  # noqa: E402
 import xlsxcalc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -92,6 +93,11 @@ def make_retro(path, cases, gate_on=True):
     return path
 
 
+def latest(code):
+    """The newest defined version of a parameter, as the fallback path must read it."""
+    return max((p for p in spec.P if p[0] == code), key=lambda p: p[9])[3]
+
+
 def summary_row(vals, needle):
     for (sheet, cell), v in vals.items():
         if sheet == "32_RETRO_PAY" and cell.startswith("A") and isinstance(v, str) and needle in v:
@@ -125,14 +131,24 @@ def main():
     check("S03", "Time travel 2024-06-30: employee NOSI = 11% x 12,600 = 1,386",
           num(a.get(("15_PAYROLL", "P5"))) == 1386, 1386, a.get(("15_PAYROLL", "P5")))
 
+    # With time travel off every parameter falls back to its own newest version,
+    # so the expectation is computed from the register instead of typed in: when
+    # a new version lands (e.g. the 2027 rate) this check follows it.
+    newest_wage = latest("MIN_WAGE")
+    newest_cap = latest("NOSI_MAX_WAGE")
+    newest_rate = latest("NOSI_EE_RATE")
+    newest_nosi = round(newest_cap * newest_rate, 2)
+
     b = run(make(os.path.join(ROOT, "out", "_scn_latest.xlsx"), False))
-    check("S04", "Fallback OFF: minimum wage = newest defined version 8,500",
-          num(b.get(("01_CONTROL", "C17"))) == 8500, 8500, b.get(("01_CONTROL", "C17")))
-    check("S05", "Fallback OFF: insurable cap = newest defined version 19,300",
-          num(b.get(("01_CONTROL", f"C{row_of['NOSI_MAX_WAGE']}"))) == 19300,
-          19300, b.get(("01_CONTROL", f"C{row_of['NOSI_MAX_WAGE']}")))
-    check("S06", "Fallback OFF: employee NOSI = 11% x 19,300 = 2,123",
-          num(b.get(("15_PAYROLL", "P5"))) == 2123, 2123, b.get(("15_PAYROLL", "P5")))
+    check("S04", f"Fallback OFF: minimum wage = newest defined version {newest_wage:,.0f}",
+          num(b.get(("01_CONTROL", "C17"))) == newest_wage, newest_wage,
+          b.get(("01_CONTROL", "C17")))
+    check("S05", f"Fallback OFF: insurable cap = newest defined version {newest_cap:,.0f}",
+          num(b.get(("01_CONTROL", f"C{row_of['NOSI_MAX_WAGE']}"))) == newest_cap,
+          newest_cap, b.get(("01_CONTROL", f"C{row_of['NOSI_MAX_WAGE']}")))
+    check("S06", f"Fallback OFF: employee NOSI = {newest_rate:.1%} x {newest_cap:,.0f} = {newest_nosi:,.2f}",
+          num(b.get(("15_PAYROLL", "P5"))) == newest_nosi, newest_nosi,
+          b.get(("15_PAYROLL", "P5")))
 
     # ---- retro settlements -----------------------------------------------------
     versions = retro.pay_versions(openpyxl.load_workbook(SRC))

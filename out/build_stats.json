@@ -1,20 +1,20 @@
 {
-  "version": "2026.1.0",
-  "built_utc": "2026-12-02T00:28:18Z",
+  "version": "2026.1.1",
+  "built_utc": "2026-12-02T01:14:24Z",
   "sheets": 34,
   "tables": 39,
   "validations": 25,
   "conditional_formats": 41,
   "defined_names": 350,
-  "formulas": 6214,
+  "formulas": 6234,
   "bare_numeric_literals_engine": 0,
   "bare_examples": [],
   "has_vba": false,
-  "bytes": 321692,
+  "bytes": 327512,
   "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
   "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
   "protected_copy_cells": {
-    "formulas_locked": 6210,
-    "editable_cells": 24354
+    "formulas_locked": 6230,
+    "editable_cells": 24576
   }
 }

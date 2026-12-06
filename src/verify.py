@@ -12,7 +12,7 @@ warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
 
 import openpyxl  # noqa: E402
-from openpyxl.utils import get_column_letter  # noqa: E402
+from openpyxl.utils import get_column_letter, range_boundaries  # noqa: E402
 import formulas  # noqa: E402
 import spec  # noqa: E402
 import calc  # noqa: E402
@@ -974,6 +974,113 @@ def main():
     check("V39", "LAMBDA name(s) %s are defined and never called from a worksheet formula "
           "(the engine-safe copy stays value-identical)" % (", ".join(lam_names) or "(none)"),
           not lam_calls, 0, len(lam_calls), "static LAMBDA guard")
+
+    # V40: G-11 — the emergency fund is 1% of BASIC wages (Law 156/2002 Art. 3,
+    # Regulation 1395/2002 Art. 8), never of gross pay. Recompute the base here
+    # so a future edit back to gross fails this check.
+    rate = num(get("01_CONTROL", f"C{row_of['EMERGENCY_FUND_RATE']}"))
+    thr = num(get("01_CONTROL", f"C{row_of['EMERGENCY_FUND_THRESHOLD']}"))
+    active_n = num(get("17_COMPLIANCE", "D9"))
+    obligation = num(get("17_COMPLIANCE", "E9"))
+    basic_sum = sum(num(get("15_PAYROLL", f"G{r}")) or 0 for r in range(5, 35)
+                    if get("15_PAYROLL", f"A{r}"))
+    expected_fund = basic_sum * rate if (active_n is not None and thr is not None
+                                         and rate is not None and active_n >= thr) else 0
+    check("V40", "G-11: emergency fund = 1% of basic wages, not of gross pay",
+          rate == 0.01 and thr == 30 and obligation is not None
+          and abs(obligation - expected_fund) < 0.05,
+          f"{expected_fund:,.2f} (1% x basic {basic_sum:,.2f})",
+          f"{obligation} in 17_COMPLIANCE!E9, rate={rate}, threshold={thr}",
+          "17_COMPLIANCE C-05 + 04_PARAMS")
+
+    # V41: G-08 — every imported punch resolves to one dated roster shift, ties
+    # to the time ledger on the same employee/date, and leaves no variance.
+    a0, a1 = tbl_bounds("38_ATTENDANCE", "tblAttendance")
+    att_rows, att_bad, att_worked, att_ledger = 0, [], 0.0, 0.0
+    for r in range(a0, a1 + 1):
+        if not get("38_ATTENDANCE", f"A{r}"):
+            continue
+        att_rows += 1
+        shift = get("38_ATTENDANCE", f"G{r}")
+        status = get("38_ATTENDANCE", f"O{r}")
+        worked = num(get("38_ATTENDANCE", f"J{r}"))
+        ledger = num(get("38_ATTENDANCE", f"P{r}"))
+        if not shift:
+            att_bad.append(f"{get('38_ATTENDANCE', f'A{r}')}: no roster shift")
+        if not (isinstance(status, str) and status.split(" / ")[0] in
+                {"MATCH", "LATE", "EARLY", "LATE+EARLY"}):
+            att_bad.append(f"{get('38_ATTENDANCE', f'A{r}')}: status {status}")
+        if None in (worked, ledger) or abs(worked - ledger) > 0.02:
+            att_bad.append(f"{get('38_ATTENDANCE', f'A{r}')}: {worked} vs ledger {ledger}")
+            continue
+        att_worked += worked
+        att_ledger += ledger
+    att_state = named_target("Attendance_State")
+    att_var = num(get(*att_state)) if att_state else None
+    check("V41", "G-08: imported punches resolve to a roster shift and tie to the time ledger",
+          att_rows >= 30 and not att_bad and att_var is not None and abs(att_var) < 0.02
+          and abs(att_worked - att_ledger) < 0.02,
+          "30+ punches, 0 unmatched, 0 variance",
+          f"{att_rows} punches, variance {att_var}, problems={att_bad[:3] or 0}",
+          "38_ATTENDANCE + 36_SHIFTS + 13_TIMESHEET")
+
+    # V42: G-06 — the two language views must cover every table column exactly
+    # once, rebuilt here from the workbook's own tables rather than trusted.
+    view_tables = {"tblViewARLabels", "tblViewARMap", "tblViewENLabels", "tblViewENMap"}
+    expected_cols = {}
+    for w in book.worksheets:
+        for tname in w.tables:
+            if tname in view_tables:
+                continue
+            min_col, min_row, max_col, _max = range_boundaries(w.tables[tname].ref)
+            for ci in range(min_col, max_col + 1):
+                head = w.cell(row=min_row, column=ci).value
+                if head is None or str(head).strip() == "":
+                    continue
+                expected_cols[(w.title, tname, get_column_letter(ci))] = str(head).strip()
+
+    def _one_language(text, lang):
+        text = " ".join(str(text).split())
+        if " / " in text:
+            ar, en = text.split(" / ", 1)
+            if ar.strip() and en.strip():
+                return ar.strip() if lang == "AR" else en.strip()
+        return text
+
+    def _read_map(sheet, table):
+        w = book[sheet]
+        min_col, min_row, max_col, max_row = range_boundaries(w.tables[table].ref)
+        out = {}
+        for r in range(min_row + 1, max_row + 1):
+            key = (w.cell(row=r, column=1).value, w.cell(row=r, column=2).value,
+                   w.cell(row=r, column=3).value)
+            out[key] = w.cell(row=r, column=4).value
+        return out
+
+    ar_map = _read_map("02A_VIEW_AR", "tblViewARMap")
+    en_map = _read_map("02B_VIEW_EN", "tblViewENMap")
+    view_bad = []
+    for key, head in expected_cols.items():
+        if key not in ar_map or key not in en_map:
+            view_bad.append(f"missing {key}")
+            continue
+        if ar_map[key] != _one_language(head, "AR"):
+            view_bad.append(f"AR {key}: {ar_map[key]!r} != {_one_language(head, 'AR')!r}")
+        if en_map[key] != _one_language(head, "EN"):
+            view_bad.append(f"EN {key}: {en_map[key]!r} != {_one_language(head, 'EN')!r}")
+    ar_labels = (book["02A_VIEW_AR"].tables["tblViewARLabels"]
+                 if "tblViewARLabels" in book["02A_VIEW_AR"].tables else None)
+    en_labels = (book["02B_VIEW_EN"].tables["tblViewENLabels"]
+                 if "tblViewENLabels" in book["02B_VIEW_EN"].tables else None)
+    label_rows = 0
+    if ar_labels and en_labels:
+        label_rows = min(int(ar_labels.ref.split(":")[1][1:]), int(en_labels.ref.split(":")[1][1:])) - 5
+    check("V42", "G-06: both language views cover every label and every table column",
+          not view_bad and len(ar_map) == len(expected_cols) == len(en_map)
+          and label_rows == len(spec.LABELS),
+          f"{len(spec.LABELS)} labels, {len(expected_cols)} table columns",
+          f"AR {len(ar_map)} / EN {len(en_map)} columns, {label_rows} labels, problems={view_bad[:3] or 0}",
+          "02A_VIEW_AR + 02B_VIEW_EN vs every table")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.7"
+WB_VERSION = "2026.1.8"
 AS_OF = date(2026, 11, 29)
 PAY_START = date(2026, 11, 1)
 PAY_END = date(2026, 11, 30)
@@ -276,10 +276,10 @@ P = [
      "قانون العمل 14/2025 م21", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_TRAINING_FUND"),
     ("TRAINING_FUND_THRESHOLD", "نصاب العاملين لصندوق التدريب", "Training fund headcount threshold", 30, "workers",
      "قانون العمل 14/2025 م21", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_TRAINING_FUND"),
-    ("EMERGENCY_FUND_RATE", "نسبة صندوق الطوارئ", "Emergency fund rate", 0.01, "ratio",
-     "قانون 156/2002 بشأن صندوق الطوارئ", "https://www.salaryeg.com/en/guides/social-insurance-rates-2026", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_EMERGENCY_FUND"),
+    ("EMERGENCY_FUND_RATE", "نسبة صندوق الطوارئ من الأجر الأساسي", "Emergency fund rate on basic wage", 0.01, "ratio of basic wage",
+     "قانون 156/2002 م3: 1% من الأجور الأساسية للعاملين بمنشآت 30 عاملاً فأكثر؛ واللائحة 1395/2002 م8: 1% من الأجور الأساسية للمؤمن عليهم", "https://www.laweg.net/framePlain.aspx?NID=18801&action=viewactivepages&itemid=18673&type=6", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_EMERGENCY_FUND"),
     ("EMERGENCY_FUND_THRESHOLD", "نصاب صندوق الطوارئ", "Emergency fund threshold", 30, "workers",
-     "قانون 156/2002", "https://www.salaryeg.com/en/guides/social-insurance-rates-2026", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_EMERGENCY_FUND"),
+     "قانون 156/2002 م3 (منشآت يعمل بها ثلاثون عاملاً فأكثر)", "https://www.laweg.net/framePlain.aspx?NID=18801&action=viewactivepages&itemid=18673&type=6", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_EMERGENCY_FUND"),
     ("MARTYRS_FUND_RATE", "نسبة صندوق الشهداء والمصابين", "Martyrs & victims fund rate", 0.0005, "ratio",
      "قانون 16/2018", "https://www.salaryeg.com/en/guides/social-insurance-rates-2026", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_MARTYRS_FUND"),
     ("DISABILITY_QUOTA", "نسبة تعيين ذوي الإعاقة", "Disability employment quota", 0.05, "ratio",

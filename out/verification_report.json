@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 59.9,
-  "nodes": 37924,
-  "cells_captured": 36971,
+  "calculation_seconds": 71.5,
+  "nodes": 45727,
+  "cells_captured": 44747,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -373,10 +373,34 @@
       "expected": 0,
       "actual": 0,
       "method": "static LAMBDA guard"
+    },
+    {
+      "id": "V40",
+      "desc": "G-11: emergency fund = 1% of basic wages, not of gross pay",
+      "pass": true,
+      "expected": "6,608.00 (1% x basic 660,800.00)",
+      "actual": "6608.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0",
+      "method": "17_COMPLIANCE C-05 + 04_PARAMS"
+    },
+    {
+      "id": "V41",
+      "desc": "G-08: imported punches resolve to a roster shift and tie to the time ledger",
+      "pass": true,
+      "expected": "30+ punches, 0 unmatched, 0 variance",
+      "actual": "55 punches, variance 0.0, problems=0",
+      "method": "38_ATTENDANCE + 36_SHIFTS + 13_TIMESHEET"
+    },
+    {
+      "id": "V42",
+      "desc": "G-06: both language views cover every label and every table column",
+      "pass": true,
+      "expected": "64 labels, 774 table columns",
+      "actual": "AR 774 / EN 774 columns, 64 labels, problems=0",
+      "method": "02A_VIEW_AR + 02B_VIEW_EN vs every table"
     }
   ],
-  "checks_passed": 46,
-  "checks_total": 46,
+  "checks_passed": 49,
+  "checks_total": 49,
   "payroll_rows": 30,
   "payroll_sample": [
     {

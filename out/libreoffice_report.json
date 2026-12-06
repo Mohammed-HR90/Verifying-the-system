@@ -1,8 +1,8 @@
 {
   "engine": "LibreOffice 26.8.3.1 headless, OOXMLRecalcMode=always",
-  "sheets": 39,
-  "defined_names": 498,
-  "formulas": 13654,
+  "sheets": 42,
+  "defined_names": 510,
+  "formulas": 14287,
   "error_cells": 0,
   "errors": [],
   "qa_passed": 37,
@@ -25,11 +25,11 @@
     "eosb_SEP-007": 240000
   },
   "pdf": "out/EG_HRIS_v2026.1.pdf",
-  "pdf_bytes": 10158294,
+  "pdf_bytes": 12340853,
   "lo_workbook": "out/EG_HRIS_v2026.1_LibreOffice_verified.xlsx",
-  "lo_workbook_bytes": 635925,
-  "recalc_seconds": 9.7,
-  "checked_utc": "2026-12-05T23:56:19Z",
-  "workbook_sha256": "9b2ecafc31273294023c1ad755a32f99cc06bc731338517fa93f4312b7e8947c",
+  "lo_workbook_bytes": 709783,
+  "recalc_seconds": 9.9,
+  "checked_utc": "2026-12-06T00:40:10Z",
+  "workbook_sha256": "3da76c27e07d6e6ac19dbc810d80e64111a0c39e0f270d137ad4466e9baf7a48",
   "result": "PASS"
 }

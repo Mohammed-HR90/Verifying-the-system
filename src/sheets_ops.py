@@ -1071,7 +1071,7 @@ def sheet_pay_runs(wb, reg):
             ws.cell(row=r, column=23, value=(f'=O{r}+R{r}'
                                              f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_TRAINING_FUND_THRESHOLD,T_MOD_TRAINING_FUND=1),'
                                              f'MIN(P_TRAINING_FUND_MAX,MAX(P_TRAINING_FUND_MIN,P_TRAINING_FUND_RATE*P_NOSI_MIN_WAGE))/12,0)'
-                                             f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),O{r}*P_EMERGENCY_FUND_RATE,0)'))
+                                             f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),H{r}*P_EMERGENCY_FUND_RATE,0)'))
             ws.cell(row=r, column=24, value=f'=PAY_START')
             ws.cell(row=r, column=24).number_format = "yyyy-mm-dd"
             ws.cell(row=r, column=25, value=f'=IF(T_MOD_PAYROLL=1,"PENDING / معلق","COMPLETED / مكتمل")')
@@ -1287,6 +1287,8 @@ def sheet_shifts(wb, reg):
     reg.update({
         "Shift_Code": f"'36_SHIFTS'!$A$5:$A${last_shift}",
         "Shift_AR": f"'36_SHIFTS'!$B$5:$B${last_shift}",
+        "Shift_Start": f"'36_SHIFTS'!$D$5:$D${last_shift}",
+        "Shift_End": f"'36_SHIFTS'!$E$5:$E${last_shift}",
         "Shift_Sched": f"'36_SHIFTS'!$G$5:$G${last_shift}",
         "Shift_Night": f"'36_SHIFTS'!$H$5:$H${last_shift}",
         "Shift_NightFlag": f"'36_SHIFTS'!$I$5:$I${last_shift}",
@@ -1479,4 +1481,158 @@ def sheet_custody_loans(wb, reg):
          "The payroll loan deduction is now a SUMIFS over this register, so a loan is entered once, and a hand-typed deduction shows up as a tie-out variance here.")
     print_setup(ws)
     ws.freeze_panes = "A6"
+    return ws
+
+
+# 38_ATTENDANCE — device punch import, shift match and ledger reconciliation (G-08)
+def sheet_attendance(wb, reg):
+    """Fingerprint/clock import staging: raw punches in, matched hours out.
+
+    Power Query cannot be stored in an openpyxl-created xlsx (G-04), so the
+    import is column-wise: paste the device CSV under these headers (or open
+    the CSV and copy B:F). Every derived figure is a formula over the punch,
+    the dated roster and the shift catalogue — never a typed hour.
+    """
+    from datetime import time, timedelta
+
+    ws = wb.create_sheet("38_ATTENDANCE")
+    title(ws, "استيراد بصمة الأجهزة ومطابقتها بالوردية وسجل الحضور | Device punch import: match to the roster and reconcile with the time ledger", 18)
+    subtitle(ws, 2, "ألصق ملف البصمة (CSV) في الأعمدة B–F: الموظف، التاريخ، الحضور، الانصراف، الجهاز. الساعات والليل والتأخير والانصراف المبكر والإضافي كلها معادلات من الوقت ومن سجل الورديات 36_SHIFTS. | Paste the device CSV into columns B–F; every hour is derived from the clock times and the dated roster.", 18, 44)
+
+    section(ws, 4, "أولاً: البصمات المستوردة | Imported punches (paste the device file here)", 18)
+    headers = ["كود البصمة / Punch", "الموظف / Employee", "التاريخ / Date", "الحضور / In", "الانصراف / Out",
+               "الجهاز / Device", "الوردية / Shift", "بداية الوردية / Shift start", "ساعات مقررة / Scheduled",
+               "ساعات العمل / Worked", "ساعات ليل / Night", "تأخير (دقيقة) / Late", "انصراف مبكر (دقيقة) / Early",
+               "إضافي (ساعة) / OT", "الحالة / Status", "سجل الحضور / Ledger hours", "الفرق / Variance", "ملاحظة / Note"]
+    header_row(ws, 5, headers, [12, 11, 11, 9, 9, 12, 8, 9, 10, 10, 9, 10, 12, 9, 26, 11, 9, 30], 48)
+
+    # Deterministic sample: two workdays of real ledger rows with hours > 0.
+    ledger = spec2.timesheet()
+    dates = []
+    for row in ledger:
+        if row[1] not in dates:
+            dates.append(row[1])
+    sample = [row for row in ledger if row[1] in dates[:2] and row[4] > 0]
+    emp_idx = {e[0]: i for i, e in enumerate(spec2.EMPLOYEES)}
+
+    def clock(hours):
+        hours = hours % 24
+        hh = int(hours)
+        mm = int(round((hours - hh) * 60))
+        if mm == 60:
+            hh = (hh + 1) % 24
+            mm = 0
+        return time(hh, mm)
+
+    r = 6
+    first = r
+    for k, row in enumerate(sample, start=1):
+        emp, d, _day, _sched, worked, _otd, _otn, late, _absent, _leave = row
+        start = SHIFT_DEFS[emp_idx[emp] % len(SHIFT_DEFS)][3]
+        clock_in = clock(start + late / 60)
+        clock_out = clock(start + late / 60 + worked)
+        ws.cell(row=r, column=1, value=f"P-{k:04d}")
+        ws.cell(row=r, column=2, value=emp)
+        c = ws.cell(row=r, column=3, value=d)
+        c.number_format = "yyyy-mm-dd"
+        c = ws.cell(row=r, column=4, value=clock_in)
+        c.number_format = "hh:mm"
+        c = ws.cell(row=r, column=5, value=clock_out)
+        c.number_format = "hh:mm"
+        ws.cell(row=r, column=6, value="DEV-01" if k % 2 else "DEV-02")
+        # G-08 binding: the shift is looked up from the dated roster, never typed.
+        ws.cell(row=r, column=7, value=(
+            f'=IF(T_MOD_SHIFTS=0,"",IFERROR(INDEX(Roster_Shift,'
+            f'SUMPRODUCT((Roster_Emp=$B{r})*(Roster_From<=$C{r})*(Roster_To>=$C{r})*Roster_Idx)),""))'))
+        ws.cell(row=r, column=8, value=(
+            f'=IF($G{r}="","",IFERROR(INDEX(Shift_Start,MATCH($G{r},Shift_Code,0)),""))'))
+        ws.cell(row=r, column=9, value=(
+            f'=IF($G{r}="","",IFERROR(INDEX(Shift_Sched,MATCH($G{r},Shift_Code,0)),""))'))
+        ws.cell(row=r, column=10, value=f'=IF(OR($D{r}="",$E{r}=""),"",ROUND(MOD($E{r}-$D{r},1)*24,2))')
+        ws.cell(row=r, column=11, value=(
+            f'=IF($J{r}="","",ROUND(24*(MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),1)-MAX($D{r},Shift_NightFrom/24))'
+            f'+MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),1+Shift_NightTo/24)-MAX($D{r},1))'
+            f'+IF($D{r}<Shift_NightTo/24,MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),Shift_NightTo/24)-$D{r}),0)),2))'))
+        ws.cell(row=r, column=12, value=f'=IF($H{r}="",0,MAX(0,ROUND(($D{r}-$H{r}/24)*1440,0)))')
+        ws.cell(row=r, column=13, value=(
+            f'=IF($H{r}="","",MAX(0,ROUND((($D{r}+$I{r}/24)-($E{r}+IF($E{r}<$D{r},1,0)))*1440,0)))'))
+        ws.cell(row=r, column=14, value=f'=IF($J{r}="","",MAX(0,ROUND($J{r}-$I{r},2)))')
+        ws.cell(row=r, column=15, value=(
+            f'=IF($G{r}="","NO ROSTER / بلا وردية",'
+            f'IF($J{r}="","NO PUNCH / بلا بصمة",'
+            f'IF($P{r}="","NOT IN LEDGER / خارج السجل",'
+            f'IF(ABS($J{r}-$P{r})>0.02,"VARIANCE / فرق",'
+            f'IF(AND($L{r}>0,$M{r}>0),"LATE+EARLY",'
+            f'IF($L{r}>0,"LATE / تأخير",IF($M{r}>0,"EARLY / انصراف مبكر","MATCH / مطابق")))))))'))
+        ws.cell(row=r, column=16, value=(
+            f'=IFERROR(SUMIFS(TS_Worked,TS_Emp,$B{r},TS_Date,$C{r}),"")'))
+        ws.cell(row=r, column=17, value=f'=IF(OR($J{r}="",$P{r}=""),"",ROUND($J{r}-$P{r},2))')
+        ws.cell(row=r, column=18, value="")
+        for cc in range(1, 19):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (15, 18)))
+            if cc in (1, 2, 3, 4, 5, 6):
+                cell.fill = INPUT_FILL
+            if cc in (9, 10, 11, 12, 13, 14, 16, 17):
+                cell.number_format = "0.00"
+            if cc in (7, 8):
+                cell.alignment = Alignment(horizontal="center")
+            if cc in (9, 10, 11, 12, 13, 14, 15, 16, 17):
+                cell.fill = CALC_FILL
+        r += 1
+    last = r - 1
+    make_table(ws, f"A5:R{last}", "tblAttendance")
+    dv_list(ws, f"F6:F{last}", '"DEV-01,DEV-02"', "Punch device")
+    cf_formula(ws, f"O6:O{last}", f'O6="VARIANCE / فرق"', RED)
+    cf_formula(ws, f"O6:O{last}", f'O6="NO ROSTER / بلا وردية"', RED)
+    cf_formula(ws, f"O6:O{last}", f'O6="NOT IN LEDGER / خارج السجل"', AMBER)
+    cf_equal(ws, f"O6:O{last}", "MATCH / مطابق", GREEN)
+    cf_equal(ws, f"O6:O{last}", "LATE / تأخير", AMBER)
+    reg.update({
+        "Attendance_Emp": f"'38_ATTENDANCE'!$B$6:$B${last}",
+        "Attendance_Status": f"'38_ATTENDANCE'!$O$6:$O${last}",
+        "Attendance_Worked": f"'38_ATTENDANCE'!$J$6:$J${last}",
+        "Attendance_Ledger": f"'38_ATTENDANCE'!$P$6:$P${last}",
+        "Attendance_Shift": f"'38_ATTENDANCE'!$G$6:$G${last}",
+        "Attendance_Variance": f"'38_ATTENDANCE'!$Q$6:$Q${last}",
+    })
+
+    chk = last + 2
+    section(ws, chk, "ثانياً: مطابقة الاستيراد | Import reconciliation", 18)
+    checks = [
+        ("بصمات مستوردة / Punches imported", f"=COUNTA($A$6:$A${last})", "0"),
+        ("بصمات بلا وردية (يجب 0) / No roster row", f'=COUNTIF($O$6:$O${last},"NO ROSTER*")', "0"),
+        ("بصمات خارج سجل الحضور (يجب 0) / Not in the time ledger", f'=COUNTIF($O$6:$O${last},"NOT IN LEDGER*")', "0"),
+        ("بصمات بفرق ساعات (يجب 0) / Hour variance", f'=COUNTIF($O$6:$O${last},"VARIANCE*")', "0"),
+        ("بصمات متأخرة / Late punches", f'=COUNTIF($O$6:$O${last},"LATE*")', "0"),
+        ("بصمات بانصراف مبكر / Early punches", f'=COUNTIF($O$6:$O${last},"EARLY*")', "0"),
+        ("إجمالي الساعات المستوردة / Imported hours", f"=ROUND(SUM($J$6:$J${last}),2)", "0.00"),
+        ("إجمالي ساعات السجل / Ledger hours", f"=ROUND(SUM($P$6:$P${last}),2)", "0.00"),
+        ("فرق الإجمالي (يجب 0) / Total variance", f"=ROUND(SUM($Q$6:$Q${last}),2)", "0.00"),
+        ("ساعات ليلية مستوردة / Imported night hours", f"=ROUND(SUM($K$6:$K${last}),2)", "0.00"),
+        ("إضافي مستورد / Imported overtime", f"=ROUND(SUM($N$6:$N${last}),2)", "0.00"),
+    ]
+    cr = chk + 1
+    for label, formula, fmt in checks:
+        ws.cell(row=cr, column=1, value=label).font = Font(name=FONT_NAME, size=8)
+        ws.merge_cells(start_row=cr, start_column=1, end_row=cr, end_column=5)
+        c = ws.cell(row=cr, column=6, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.number_format = fmt
+        c.alignment = Alignment(horizontal="center")
+        cr += 1
+    cf_equal(ws, f"F{chk+2}:F{chk+5}", 0, GREEN)
+    cf_formula(ws, f"F{chk+2}:F{chk+5}", f"F{chk+2}>0", RED)
+    reg["Attendance_State"] = f"'38_ATTENDANCE'!$F${chk+9}"
+
+    note(ws, cr + 1, 18,
+         "طريقة الاستيراد: افتح ملف الجهاز (CSV) وانسخ الأعمدة المقابلة تحت B–F ثم أعد الحساب؛ البصمة والتاريخ والوقت مدخلات، وكل ما بعدها معادلات. "
+         "الوردية تُقرأ من سجل التناوب المؤرخ في 36_SHIFTS، والساعات المقررة من كتالوج الورديات، وساعات السجل من 13_TIMESHEET بنفس الموظف والتاريخ. "
+         "Power Query لا يمكن تضمينه في ملف xlsx مُنشأ برمجياً (G-04)، لذلك الاستيراد لصق أعمدة وليس اتصالاً حياً. "
+         "الأساس القانوني: قانون العمل 14/2025 م116 (ساعات العمل) وم121 (الإضافي) — لا تُكتب ساعة يدوياً.")
+    print_setup(ws)
+    ws.freeze_panes = "C6"
     return ws

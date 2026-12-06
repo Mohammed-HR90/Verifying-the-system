@@ -103,6 +103,9 @@ CITES = {
     ("EXPAT_SHORT_ASSIGN_RATE", 1): ("DEC-279-2025:18",),
     ("EXPAT_SHORT_ASSIGN_MIN", 1): ("DEC-279-2025:18",),
     ("EXPAT_SHORT_ASSIGN_MAX", 1): ("DEC-279-2025:18",),
+    # --- emergency relief fund (law 156/2002 + regulation 1395/2002) -------
+    ("EMERGENCY_FUND_RATE", 1): ("L156-2002:3", "L1395-2002:8"),
+    ("EMERGENCY_FUND_THRESHOLD", 1): ("L156-2002:3",),
     # --- personal data protection (law 151/2020) ---------------------------
     ("PDPL_BREACH_NOTICE_HOURS", 1): ("L151-2020:7",),
     ("PDPL_BREACH_SUBJECT_WORKDAYS", 1): ("L151-2020:7",),

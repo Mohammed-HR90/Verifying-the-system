@@ -74,7 +74,7 @@ def sheet_payroll(wb, reg):
         ws.cell(row=r, column=30, value=(f'=N{r}+Q{r}'
                                          f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_TRAINING_FUND_THRESHOLD,T_MOD_TRAINING_FUND=1),'
                                          f'MIN(P_TRAINING_FUND_MAX,MAX(P_TRAINING_FUND_MIN,P_TRAINING_FUND_RATE*P_NOSI_MIN_WAGE))/12,0)'
-                                         f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),N{r}*P_EMERGENCY_FUND_RATE,0)'))
+                                         f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),G{r}*P_EMERGENCY_FUND_RATE,0)'))
         ws.cell(row=r, column=31, value=f'=IF(N{r}>=P_MIN_WAGE,"OK / مطابق","BREACH / أقل من الحد")')
         ws.cell(row=r, column=32, value=f'=IF(ABS(AC{r}-(N{r}-AB{r}))<0.01,"OK","FAIL")')
         ws.cell(row=r, column=33, value=(f'=IF(T_MOD_PAYROLL=0,"PAYROLL OFF / الرواتب موقوفة",'
@@ -113,7 +113,7 @@ def sheet_payroll(wb, reg):
     })
     note(ws, last + 2, 16,
          "السند: م121 (الإضافي 35%/70%) · قانون 148/2019 (11% / 18.75%، الحدان 2,700–16,700 لعام 2026) · قانون 91/2005 م8 وم13 (شرائح + إعفاء 20,000) · "
-         "م21 (صندوق التدريب) · قانون 16/2018 (0.05%) · قانون 156/2002 (الطوارئ 1%). كل هذه القيم تُقرأ من 04_PARAMS وليس من داخل المعادلة.")
+         "م21 (صندوق التدريب) · قانون 16/2018 (0.05%) · قانون 156/2002 م3 ولائحته 1395/2002 م8: الطوارئ 1% من الأجر الأساسي للعاملين المؤمن عليهم. كل هذه القيم تُقرأ من 04_PARAMS وليس من داخل المعادلة.")
     print_setup(ws)
     ws.freeze_panes = "D5"
     return ws
@@ -268,7 +268,7 @@ def sheet_compliance(wb, reg):
          '=IF(D8<P_TRAINING_FUND_THRESHOLD,"N/A",IF(T_MOD_TRAINING_FUND=1,"COMPLIANT","BREACH"))',
          "قانون العمل 14/2025 م21", "إيصال السداد السنوي", "السداد السنوي أو الإعفاء للتدريب الداخلي", "Medium"),
         ("C-05", "صندوق الطوارئ 1% / Emergency fund", "=P_EMERGENCY_FUND_THRESHOLD",
-         '=COUNTIF(Employee_Status,"Active")', '=IF(D9>=P_EMERGENCY_FUND_THRESHOLD,SUM(Payroll_Gross)*P_EMERGENCY_FUND_RATE,0)',
+         '=COUNTIF(Employee_Status,"Active")', '=IF(D9>=P_EMERGENCY_FUND_THRESHOLD,SUM(Payroll_Basic)*P_EMERGENCY_FUND_RATE,0)',
          '=IF(D9<P_EMERGENCY_FUND_THRESHOLD,"N/A",IF(T_MOD_EMERGENCY_FUND=1,"COMPLIANT","BREACH"))',
          "قانون 156/2002", "إيصال السداد", "السداد الشهري/السنوي حسب اللائحة", "Medium"),
         ("C-06", "دار الحضانة / Nursery", "=P_NURSERY_THRESHOLD_FEMALES",

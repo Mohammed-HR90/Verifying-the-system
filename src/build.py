@@ -84,11 +84,15 @@ def build():
     sheets_extra.sheet_pdpl(wb, reg)
     sheets_ops.sheet_shifts(wb, reg)
     sheets_ops.sheet_custody_loans(wb, reg)
-    sheets_core.sheet_index(wb, reg)
+    sheets_ops.sheet_attendance(wb, reg)
 
     # -------- post-build wiring: gates, consumption map, extra QA -------
     info = postprocess.run(wb, reg)
     postprocess.add_qa_checks(wb, reg, info)
+    # G-06: built after postprocess (which adds tblRelationsKPI) so the two
+    # language views enumerate every table, then moved next to 02_LABELS.
+    sheets_qa.sheet_language_views(wb, reg)
+    sheets_core.sheet_index(wb, reg)
 
     # ---------------- defined names -------------------------------------
     for name, ref in reg.items():
@@ -168,10 +172,10 @@ def build():
         25: bare_count, 26: 1 if has_vba else 0, 27: len(wb.worksheets),
     }
     expectations = {20: "> 10", 21: "> 20", 22: "> 30", 23: "> 100", 24: "> 1000",
-                    25: 0, 26: 0, 27: 39}
+                    25: 0, 26: 0, 27: 42}
     results = {20: tables > 10, 21: dvs > 20, 22: cfs > 30, 23: names > 100,
                24: len(formulas) > 1000, 25: bare_count == 0, 26: not has_vba,
-               27: len(wb.worksheets) == 39}
+               27: len(wb.worksheets) == 42}
     if set(deferred) != set(values):
         raise RuntimeError(f"QA evidence rows {sorted(deferred)} do not match {sorted(values)}")
     for idx, cellref in deferred.items():

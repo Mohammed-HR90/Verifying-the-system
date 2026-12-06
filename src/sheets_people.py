@@ -297,11 +297,14 @@ def sheet_employees(wb, reg):
         ws.cell(row=r, column=32, value=(
             f'=IF(F{r}<>"EG","N/A — non-Egyptian",'
             f'IF(LEN(G{r})<>14,"FAIL: length",'
+            f'IF(ISERROR(--G{r}),"FAIL: not numeric",'
             f'IF(AND(VALUE(LEFT(G{r},1))<>2,VALUE(LEFT(G{r},1))<>3),"FAIL: century",'
-            f'IF(OR(VALUE(MID(G{r},4,2))<1,VALUE(MID(G{r},4,2))>12,VALUE(MID(G{r},6,2))<1,VALUE(MID(G{r},6,2))>31),"FAIL: date parts",'
+            f'IF(OR(VALUE(MID(G{r},4,2))<1,VALUE(MID(G{r},4,2))>12),"FAIL: month",'
+            f'IF(DAY(DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",1900,2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))))<>VALUE(MID(G{r},6,2)),"FAIL: invalid date",'
             f'IF(E{r}<>DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",1900,2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))),"FAIL: DOB mismatch",'
             f'IF(ISERROR(MATCH(MID(G{r},8,2),Gov_Code,0)),"FAIL: governorate",'
-            f'IF(MOD(VALUE(MID(G{r},13,1)),2)<>IF(D{r}="M",1,0),"FAIL: gender parity","PASS")))))))'))
+            f'IF(MID(G{r},11,4)="0000","FAIL: serial",'
+            f'IF(MOD(VALUE(MID(G{r},13,1)),2)<>IF(D{r}="M",1,0),"FAIL: gender parity","PASS"))))))))))'))
         ws.cell(row=r, column=33, value=f'=DATEDIF(E{r},AS_OF,"y")')
         ws.cell(row=r, column=34, value=f'=IF(L{r}>AS_OF,0,DATEDIF(L{r},AS_OF,"y"))')
         ws.cell(row=r, column=35, value=f'=IF(M{r}="UNL","N/A",EDATE(L{r},P_PROBATION_MAX_MONTHS))')
@@ -362,8 +365,8 @@ def sheet_employees(wb, reg):
         "Employee_FTE": f"'09_EMPLOYEES'!$AL$5:$AL${last}",
         "Employee_BasicInput": f"'09_EMPLOYEES'!$V$5:$V${last}",
     })
-    note(ws, last + 2, 20, "فحص الرقم القومي: 14 رقماً · خانة القرن (2=1900، 3=2000) · YYMMDD · كود المحافظة (09–10) · خانة النوع (فردي=ذكر) · تطابق تاريخ الميلاد. "
-                           "خانة التحقق (الرقم 14) تحتاج استعلاماً من قاعدة البيانات القومية ولا يمكن التحقق منها بأمان داخل Excel؛ تُعلَّم كـ«تحقق خارجي مطلوب» في سجل الفجوات.")
+    note(ws, last + 2, 20, "الفحص البنيوي الكامل: 14 رقماً كلها أرقام · القرن (2=1900، 3=2000) · الشهر 1–12 · اليوم صحيح بالتقويم (لا يقبل 31 فبراير) · تطابق تاريخ الميلاد · كود المحافظة من قائمة العناوين الرسمية · تسلسل غير صفري · تطابق خانة النوع (فردي=ذكر). "
+                           "لا يثبت هذا وجود الرقم في السجل القومي: الوجود (وخانة التحقق 14) يحتاج استعلاماً حكومياً وليس فحصاً بنيوياً؛ سُجل كتكامل حكومي في G-12.")
     print_setup(ws)
     ws.freeze_panes = "D5"
     return ws
@@ -618,6 +621,7 @@ def sheet_timesheet(wb, reg):
         "TS_OTCost": f"'13_TIMESHEET'!$L$5:$L${last}",
         "TS_AbsenceCost": f"'13_TIMESHEET'!$M$5:$M${last}",
         "TS_Scheduled": f"'13_TIMESHEET'!$D$5:$D${last}",
+        "TS_Worked": f"'13_TIMESHEET'!$E$5:$E${last}",
         "TS_ShiftCode": f"'13_TIMESHEET'!$O$5:$O${last}",
         "TS_RosterSched": f"'13_TIMESHEET'!$Q$5:$Q${last}",
     })

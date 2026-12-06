@@ -60,7 +60,7 @@ LEGS = [
     ("bank", "كشف البنك / Bank statement", "صافي المستحق / Net payable",
      "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 687269.36),
     ("gl", "دفتر الأستاذ / General ledger", "تكلفة صاحب العمل / Employer cost",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1092758.17),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1090241.05),
     ("eta", "إقرار ETA / ETA return", "الضريبة المستقطعة / Tax withheld",
      "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 157459.43),
     ("nosi", "إقرار NOSI / NOSI form 2", "تأمينات العامل + صاحب العمل / EE + ER",
@@ -240,7 +240,7 @@ def sheet_pay_recon(wb, reg):
     for month in MONTHS:
         _write(ws, r, {
             1: month,
-            2: 1092758.17,
+            2: 1090241.05,
             3: f'=IF(T_MOD_GL_POSTING=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)',
             4: f'=IF(T_MOD_GL_POSTING=1,ROUND(B{r}-C{r},4),0)',
             5: (f'=IF(T_MOD_GL_POSTING<>1,"OUT OF CYCLE / خارج الدورة",'

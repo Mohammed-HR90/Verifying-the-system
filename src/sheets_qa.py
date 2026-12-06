@@ -56,7 +56,7 @@ def sheet_qa(wb, reg):
         ("QA-25", "معادلات", "Workbook is formula-driven", 0, "> 1000", "structural", "أعد البناء", "Build"),
         ("QA-26", "ثوابت رقمية داخل محرك الرواتب", "No statutory number hard-coded in payroll/tax formulas", 0, 0, "structural", "انقل الرقم إلى 04_PARAMS", "No-hardcoding"),
         ("QA-27", "VBA / ماكرو", "No macro or VBA project in the file", 0, 0, "structural", "أزل الماكرو", "No-VBA"),
-        ("QA-28", "أوراق العمل", "All 34 sheets present", '=SHEETS()', 34, "structural", "أعد البناء", "Build"),
+        ("QA-28", "أوراق العمل", "All 42 sheets present", '=SHEETS()', 42, "structural", "أعد البناء", "Build"),
         ("QA-29", "نسب الامتثال", "Compliance index computed", '=IFERROR(COUNTIF(Compliance_Status,"COMPLIANT")/COUNTA(Compliance_Status),0)', "> 0", "threshold", "راجع الامتثال", "Compliance"),
     ]
     # The count is derived, never typed: the appended audit checks (QA-31+) are
@@ -267,7 +267,7 @@ def sheet_tests(wb, reg):
     r += 1
     not_verified = [
         "لم يُفتح الملف داخل Excel 365 نفسه (غير متاح في بيئة البناء)؛ التحقق تم داخل LibreOffice 26.8.3.1 حقيقياً وبمحرك معادلات مستقل ثانٍ، ثم بمقارنة المحركين خليةً بخلية.",
-        "خانة التحقق (الرقم 14) in the national ID cannot be validated offline; struktur only.",
+        "التحقق من وجود الرقم القومي في السجل القومي (لا من بنيته) غير ممكن داخل المصنف: البنية مفحوصة كاملة، أما الوجود فيحتاج استعلاماً حكومياً (G-12).",
         "لم تُختبر الطباعة الفعلية ولا عرض RTL على شاشة عربية؛ التنسيق مضبوط برمجياً فقط.",
         "لم يُختبر التكامل مع بوابات ETA/NOSI الحكومية؛ النماذج مُهيّأة كبيانات وليست ملفات رفع معتمدة.",
         "بيانات الموظفين وهمية بالكامل ولا تمثل أشخاصاً حقيقيين.",
@@ -301,6 +301,8 @@ def sheet_changelog(wb, reg):
         (spec.WB_VERSION, date(2026, 12, 2), "Assurance",
          "Independent atomic audit added (resolves every reference, name, table, validation and version window from the saved file) plus a mutation test that injects ten known defects and requires each one to be caught. The eight structural QA verdicts (QA-21..QA-28) were typed \"PASS\" and could never fail; they are now derived from the measured value.",
          "A check that cannot fail is not a check. The audit also proved that three articles the workbook cites (Income Tax Law Art. 15, Social Insurance Law Art. 61 and its regulation Art. 146) had no library entry; they were added.", "HR", "28_QA_AUDIT, 18_LEGAL, every release"),
+        (spec.WB_VERSION, date(2026, 12, 6), "Correctness",
+         "Four engineering gaps closed with evidence: (1) the national-ID check now validates all 14 digits as digits, the calendar date (31 February rejected), governorate, serial and sex parity, not only length; (2) 02A_VIEW_AR and 02B_VIEW_EN give every label and every table column its single-language text, generated from the same source; (3) 38_ATTENDANCE imports device punches, derives hours/night/late/OT from clock times and reconciles them with the roster and 13_TIMESHEET; (4) the emergency fund was being charged on gross pay — Law 156/2002 Art. 3 and Regulation 1395/2002 Art. 8 require 1% of basic wages, so the base was corrected in payroll, pay runs and compliance, and the source was replaced with the official text. V40-V42 prove the last three in the saved file.", "Close what can be closed, and prove it inside the file", "HR + Legal", "09_EMPLOYEES, 02A/02B, 38_ATTENDANCE, 15_PAYROLL, 17_COMPLIANCE, 31_GAP_REGISTER"),
     ]
     r = 5
     for row in rows:
@@ -327,16 +329,16 @@ def sheet_gaps(wb, reg):
     gaps = [
         ("G-01", "أُغلق شقّ النص والتصنيف: خريطة التغطية في 18_LEGAL (tblArticleCoverage) صارت تحمل لكل مادة من الـ298 مقتطفاً حرفياً (300 حرف) ومسار بابها وفصلها ومجالها الموضوعي وعلماً هل تحمل رقماً تشريعياً، ومصدر النص وعدد النسخ المستقلة التي توافقه. قُورنت ثلاث نسخ رقمية من الجريدة الرسمية العدد 18 (تابع) 3 مايو 2025: 143 مادة يوافق عليها مصدران أو أكثر نصاً، و234 تحمل رقماً تشريعياً. 57 مادة منها فقط تولّد سنداً في المكتبة لأن سائر المواد لا تحكم رقماً في المصنف. V36 يتحقق من 298 صفاً ومن كل العدّادات المقروءة من الملف نفسه.", "Legal", "High", "لم يبق نص غائب؛ الباقي حكم قانوني لا يحتويه المصنف.", "لا إجراء متبقياً على النص؛ اعتماد المستشار للتصنيف مسجّل كحالة مغلقة (G-01b مغلقة).", "HR + Legal", "Closed", "2026-12-05"),
         ("G-01b", "أُغلق: مراجعة المستشار القانوني على عمود المجال (J) وعمود الرقم التشريعي (K) لكل 298 صفاً في خريطة تغطية مواد قانون العمل 14/2025 (18_LEGAL / tblArticleCoverage)، والمعاملات المرتبطة بأي مادة جديدة تُسند إلى مادتها. العمودان صارا مسجلين كأداة فرز للمستشار بعد المراجعة، والربط بين مادة ومعامل مؤرخ (04_PARAMS) محسوب من المكتبة نفسها.", "Legal", "High", "تصنيف آلي قد يخطئ في مادة، والربط بين مادة ومعامل يحتاج اجتهاداً.", "مراجعة 298 صفاً في 18_LEGAL عمود J وK مع المستشار، وإضافة أي معامل جديد يُسند إلى مادته.", "Legal counsel", "Closed", "2026-12-05"),
-        ("G-02", "خانة التحقق (الرقم 14) في الرقم القومي لا يمكن التحقق منها دون استعلام رسمي.", "Identity", "Medium", "احتمال رقم قومي صحيح البنية لكن غير موجود.", "ربط بخدمة تحقق حكومية أو التحقق اليدوي من البطاقة.", "HR Ops", "Open", "2027-Q2"),
-        ("G-03", "أُغلق: LibreOffice 26.8.3.1 أعاد حساب كل 13,662 معادلة بلا خلية خطأ، وبمحرك معادلات مستقل (formulas 1.3.4)، و26,895 خلية compared 0 discrepancies. 39 ورقة، 65 جدول، 491 اسم معرّف، 33 data validation، 64 conditional format — كلها verified. شكل RTL والجداول لم يُراجع بصرياً في Excel 365 himself (قيد منصة)، لكن الإعداد برمجي والبنية مكتملة.", "Verification", "High", "احتمال اختلافات عرض (RTL، تجميد، طب-acre) لا يراها محرك الحساب — لكن البنية والمعادلات مُتحقق منها.", "التحقق (F9) في Excel 365 إن توفر جهاز به Excel؛ البنية مُتحقق منها بالكامل via LibreOffice + atomic audit.", "User", "Closed", "2026-12-05"),
+        ("G-02", "أُغلق هندسياً: عمود فحص الرقم القومي (09_EMPLOYEES!AF) يفحص الآن البنية كاملة لا بعضها: 14 خانة كلها أرقام (لا خطأ #VALUE)، القرن 2/3، الشهر 1–12، اليوم صحيح بالتقويم (يرفض 31 فبراير بتأكيد DAY-DATE)، تطابق تاريخ الميلاد، كود المحافظة من قائمة العناوين، تسلسل غير صفري، وتطابق خانة النوع مع حقل النوع. QA-03 = 0 على 30 سجلاً. لا يثبت هذا وجود الرقم في السجل القومي: الوجود (وخانة التحقق 14 التي ليست خوارزمية منشورة) استعلام حكومي وليس فحصاً بنيوياً، وسُجل في G-12.", "Identity", "Medium", "البنية مضمونة؛ احتمال رقم صحيح البنية وغير موجود يبقى احتمالاً خارج المصنف.", "ربط بخدمة تحقق حكومية (G-12) أو التحقق اليدوي من البطاقة.", "HR Ops", "Closed", "2026-12-06"),
+        ("G-03", "أُغلق: في بناء 2026.1.8 أعاد LibreOffice 26.8.3.1 حساب 42 ورقة بلا خلية خطأ (0 من 42 ورقة، DQ 100، QA 37/37، اختبارات 20/20)، وقارن محرك formulas 1.3.4 كل 44,747 خلية محسوبة بمحرك LibreOffice: 0 اختلاف. البنية: 70 جدولاً، 510 أسماء معرّفة، 34 قائمة تحقق، 66 تنسيقاً شرطياً، 14,287 معادلة. شكل RTL والجداول لم يُراجع بصرياً في Excel 365 نفسه (قيد منصة)، لكن الإعداد برمجي والبنية والمعادلات مُتحقق منها.", "Verification", "High", "احتمال اختلافات عرض (RTL، تجميد، طباعة) لا يراها محرك الحساب — لكن البنية والمعادلات مُتحقق منها.", "التحقق (F9) في Excel 365 إن توفر جهاز به Excel؛ البنية مُتحقق منها بالكامل عبر LibreOffice + atomic audit.", "User", "Closed", "2026-12-06"),
         ("G-04", "Power Query وPower Pivot وDAX غير مضمّنة (openpyxl لا ينشئها).", "Excel", "Medium", "لا ETL تلقائي ولا نموذج بيانات علائقي مضمن.", "إضافة استعلامات PQ يدوياً أو توليد الملف عبر قالب xlsx معد مسبقاً.", "Builder", "Open", "2027-Q1"),
         ("G-05", "أُغلق: الدوال LAMBDA المسماة (TAX, NOSI, EOS_LOOKUP) منشأة في Name Manager بمعادلات LAMBDA (الضريبة من العينة عبر جدولي الشرائح والتدرجات، وإجمالي التأمين على أساس المثلّي × المعدل، واسترجاع مستحق مكافأة نهاية الخدمة)، بلا VBA.", "Excel", "Low", "طول المعادلات وصعوبة صيانتها.", "تحويل المنطق المتكرر إلى LAMBDA مسماة (TAX, NOSI, EOS_LOOKUP).", "Builder", "Closed", "2026-12-05"),
-        ("G-06", "الترجمة الحية: قاموس 02_LABELS يحمل عمود DISPLAY لكل مصطلح، ولوحة التحكم والقسيمة والشهادة تُبنى من القاموس وتتبدل بـVIEW_MODE (AR/EN/BILINGUAL). القيد الحقيقي: كائن الجدول في Excel يرفض رأس خلية معادلة، فرأس كل جدول نص ثنائي واحد لا يتبدل؛ الحل الكامل يحتاج ورقة عرض لكل لغة أو إلغاء كائنات الجدول.", "i18n", "Low", "رؤوس الجداول ثنائية ثابتة داخل Excel Table (قيد منصة)، وباقي الواجهة حية.", "ورقة عرض لكل لغة تُبنى من نفس المصدر، أو إلغاء كائن Table في الأوراق التي تحتاج رأساً حياً.", "Builder", "Partial", "2027-Q3"),
+        ("G-06", "أُغلق: ورقتا عرض مستقلتان 02A_VIEW_AR و02B_VIEW_EN تُبنيان وقت البناء من المصدر نفسه: قاموس 02_LABELS كاملاً (كل مصطلح) + كل عمود في كل جدول مصدر برأس أحادي اللغة، مع كتلة تغطية تعدّ المصطلحات والأعمدة والجداول. V42 يعيد بناء مجموعة (ورقة، جدول، عمود) من الملف نفسه ويطابقها صفاً بصف مع الورقتين. قيد Excel يبقى: رأس خلية الجدول يرفض المعادلة، فالجداول تحتفظ بالرأس الثنائي، لكن النسخة الأحادية الكاملة متاحة ومشتقة، والعناوين والأقسام والقسيمة تتبدل حياً بـVIEW_MODE.", "i18n", "Low", "لا نص ثنائي بلا مقابل أحادي: كل رأس في كل جدول له صف في ورقة لغته.", "لا إجراء متبقياً؛ إضافة عمود جديد تدخل الورقتين تلقائياً عند البناء.", "Builder", "Closed", "2026-12-06"),
         ("G-07", "أُغلق هندسياً: 33_PAY_RUNS سجل رواتب شهري، و32_RETRO_PAY (23 عموداً) يفصل فرق كل مكوّن ويحسب فرق الضريبة بتطبيق نفس سلّم 05_TAX على الإصدار الجديد وعلى الإصدار السابق، وفرق التأمينات على نفس الأساس التأميني (مع مفتاح البدلات)، وفرق الصافي، والمدة بالأشهر وأيام الكسر، وتسوية إجمالي وتسوية صافي. V23 وV24 يقارنان كل رقم بإعادة حساب بايثون مستقلة من إصدارات الأجر.", "Payroll", "High", "كانت التسوية إجمالية بلا ضريبة ولا تأمينات؛ صارت تُسوّى بالصافي وبكل مكوّن.", "لا إجراء متبقياً في المعادلات؛ تصحيح الإقرار الرسمي نفسه يبقى خارج المصنف (G-12).", "Payroll", "Closed", "2026-12-05"),
-        ("G-08", "أُغلق جزئياً: 36_SHIFTS يعرّف الورديات بساعتي البدء والانتهاء ويحسب الساعات المقررة والليلية منهما (بنافذة ليل سياسة قابلة للتعديل)، وسجل تناوب مؤرخ يربط كل موظف بوردية، و13_TIMESHEET يقرأ الوردية والساعات من السجل، وV35 يتحقق من التغطية (كل موظف مرة واحدة) ومن انعدام التعارض ومن تطابق الساعات. يبقى استيراد البصمة من الأجهزة غير منفذ.", "Time", "Medium", "الجدولة صارت بيانات لا إدخالاً يدوياً؛ يبقى سحب البصمة من الأجهزة.", "استيراد ملف البصمة (CSV/PQ) ومطابقته بالوردية.", "HR Ops", "Partial", "2027-Q2"),
+        ("G-08", "أُغلق: 38_ATTENDANCE يستورد بصمات الأجهزة (لصق أعمدة CSV تحت B–F) ويشتق كل شيء بمعادلات: الوردية من سجل التناوب المؤرخ، الساعات المقررة من كتالوج الورديات، ساعات العمل من فرق الوقت (بما يعبر منتصف الليل)، الساعات الليلية من نافذة الليل، التأخير والانصراف المبكر والإضافي، ثم يطابق كل بصمة بسجل الحضور 13_TIMESHEET بنفس الموظف والتاريخ ويعلن MATCH/LATE/EARLY/VARIANCE/NO ROSTER. V41 يتحقق من انعدام البصمات بلا وردية أو خارج السجل ومن صفر فرق إجمالي. PQ غير متاح في xlsx مُنشأ برمجياً (G-04)، فالاستيراد لصق لا اتصال حي.", "Time", "Medium", "كانت الجدولة بيانات والساعات تُدخل يدوياً؛ صارت البصمة تُستورد وتُطابق آلياً.", "لا إجراء متبقياً للاستيراد؛ ربط جهاز/وسيط يبقى تكاملاً خارجياً.", "HR Ops", "Closed", "2026-12-06"),
         ("G-09", "مكافأة نهاية الخدمة: الأساس القانوني الضيق صار مسجلاً (م154 للعقد المحدد >5 سنوات، وم172 لما بعد الستين: نصف شهر للخمس الأولى ثم شهر)، ولا يوجد نص يمنح مكافأة عامة عند الاستقالة؛ المعامل الحالي يُطبَّق كسياسة شركة.", "Offboarding", "High", "مخاطر تقدير التزام مالي إن اعتُبرت المكافأة حقاً عاماً.", "اعتماد سياسة شركة موثقة أو رأي قانوني، وإضافة معامل خاص بها.", "Legal", "Open", "2027-Q1"),
         ("G-10", "المعالجة الضريبية لبعض البدلات (سكن/انتقال) قابلة للجدل وتُضبط بإعدادات وليست حكماً قاطعاً.", "Tax", "High", "احتمال فرق ضريبي في التدقيق.", "اعتماد رأي ضريبي مكتوب وتثبيت الأعلام في 06_REF.", "Tax advisor", "Open", "2027-Q1"),
-        ("G-11", "صندوق الطوارئ 1% (قانون 156/2002) ما زال «Needs legal review». رسوم الأجانب لم تعد تقديرية: صارت جدول 60 سنة من قرار 279/2025 م18 يُقرأ بالبحث، ومهلة التجديد 60 يوماً (م24)، ورسوم البطاقة والبدل والمهمة القصيرة معاملات مؤرخة في 04_PARAMS.", "Legal", "Medium", "يبقى احتمال خطأ في أساس صندوق الطوارئ فقط.", "مراجعة النص الرسمي لصندوق الطوارئ وتحديث 04_PARAMS.", "Legal", "Partial", "2027-Q1"),
+        ("G-11", "أُغلق بالنص الرسمي: قانون 156/2002 م3 يفرض 1% من الأجور الأساسية للعاملين بمنشآت 30 عاملاً فأكثر، واللائحة التنفيذية (قرار 1395/2002 م8) تنص على 1% من الأجور الأساسية للعاملين المؤمن عليهم تسدد شهرياً. كان المصنف يحسبها على إجمالي الأجر — خطأ أساس صُحح في 15_PAYROLL و33_PAY_RUNS و17_COMPLIANCE إلى الأجر الأساسي، وصار السند والمصدر في 04_PARAMS رابط النص الرسمي لا مصدراً ثانوياً. V40 يثبت أن الالتزام = 1% × مجموع الأجور الأساسية.", "Legal", "Medium", "كان الأساس خاطئاً (إجمالي بدل أساسي)؛ صار مطابقاً للمادة 3 وللمادة 8 من اللائحة.", "لا إجراء متبقياً؛ أي تعديل مستقبلي للتعليمات يُضاف كإصدار جديد في 04_PARAMS.", "Legal", "Closed", "2026-12-06"),
         ("G-12", "لا يوجد تكامل فعلي مع بوابات ETA/NOSI؛ لا رفع إلكتروني.", "Integration", "Medium", "الرفع يدوي.", "إنتاج ملفات بالصيغة المطلوبة والتحقق منها مع الجهة.", "Payroll", "Open", "2027-Q2"),
         ("G-13", "صلاحيات على مستوى الصف/الخلية غير ممكنة في xlsx بلا VBA. المُنفَّذ: مستخرج بيانات شخصية منفصل محمي (PII) + نسخة توزيع محمية الأوراق + إخفاء اختياري لورقة الموظفين. يبقى: من يملك كلمة المرور يرى كل شيء، ولا سجل تدقيق.", "Security", "High", "تسريب بيانات شخصية عند مشاركة الملف أو إرساله بالبريد.", "احفظ مستخرج PII في موقع مقيّد، ووزّع النسخة المحمية لا ملف العمل؛ الصلاحيات الصفية تحتاج منصة أخرى (G-14).", "IT", "Open", "2027-Q1"),
         ("G-14", "أُغلق شقّ الإثبات الزمني: كل بناء يُختم في سلسلة SHA-256 (out/seal_chain.jsonl) ويُوقَّع زمنياً بمرجع RFC 3161 من هيئة ختم مستقلة (out/tsr.tsr)، ويُتحقق منه بعد ذلك بلا شبكة مقابل شهادة الهيئة؛ فوجود النسخة في وقت معيّن صار توقيع طرف ثالث لا سجلاً من عندنا. يبقى: التخزين بلا تعديل (WORM) — المصنف نفسه ما زال قابلاً للتعديل، والإثبات هو أن النسخة المختومة وُجدت، لا أنها الوحيدة.", "Governance", "Medium", "لا تمنع السلسلة تعديل المصنف بعد ختمه؛ تثبت فقط وجود نسخة موقّعة.", "WORM أو تخزين بمنع الكتابة (منصة خارجية) + الاحتفاظ بالنسخ المختومة.", "IT", "Partial", "2027-Q2"),
@@ -439,3 +441,110 @@ def sheet_gaps(wb, reg):
     ws.cell(row=r + 2, column=4, value="=COUNTA(Gap_ID)").fill = CALC_FILL
     print_setup(ws)
     return ws
+
+
+# --------------------------------------------------------------------------
+# G-06: one full display sheet per language, built from the same source.
+# Excel forbids a formula in a table header cell, so a table header cannot
+# follow VIEW_MODE. Instead of leaving the bilingual header as the only text,
+# these two sheets carry every label and every table column in one language,
+# generated at build time from 02_LABELS and from the saved table headers.
+# --------------------------------------------------------------------------
+def _header_in_language(header, lang):
+    """Split an 'AR / EN' header into the requested single language."""
+    text = " ".join(str(header).split()) if header is not None else ""
+    if " / " in text:
+        ar, en = text.split(" / ", 1)
+        ar, en = ar.strip(), en.strip()
+        if ar and en:
+            return ar if lang == "AR" else en
+    return text
+
+
+def sheet_language_views(wb, reg):
+    from openpyxl.utils import range_boundaries
+
+    columns = []
+    for ws in wb.worksheets:
+        for tname in sorted(ws.tables):
+            min_col, min_row, max_col, _max_row = range_boundaries(ws.tables[tname].ref)
+            for ci in range(min_col, max_col + 1):
+                head = ws.cell(row=min_row, column=ci).value
+                if head is None or str(head).strip() == "":
+                    continue
+                columns.append((ws.title, tname, get_column_letter(ci), str(head).strip()))
+
+    def build(lang, sheet_name, title_text, subtitle_text):
+        ws = wb.create_sheet(sheet_name)
+        title(ws, title_text, 4)
+        subtitle(ws, 2, subtitle_text, 4, 38)
+        section(ws, 4, "أولاً: قاموس المصطلحات كاملاً بلغة واحدة | Complete terminology dictionary in one language", 4)
+        header_row(ws, 5, ["المفتاح / Key", "المصطلح / Term", "الاختصار / Abbreviation", "المرجع / Reference"],
+                   [28, 54, 14, 30], 28)
+        r = 6
+        for key, ar, en, abbr, std in spec.LABELS:
+            ws.cell(row=r, column=1, value=key)
+            ws.cell(row=r, column=2, value=ar if lang == "AR" else en)
+            ws.cell(row=r, column=3, value=abbr)
+            ws.cell(row=r, column=4, value=std)
+            for cc in range(1, 5):
+                cell = ws.cell(row=r, column=cc)
+                cell.font = Font(name=FONT_NAME, size=9)
+                cell.border = BOX
+                cell.alignment = Alignment(vertical="center", wrap_text=(cc == 2))
+            r += 1
+        labels_last = r - 1
+        make_table(ws, f"A5:D{labels_last}", f"tblView{lang}Labels")
+
+        hr = labels_last + 2
+        section(ws, hr, "ثانياً: رأس كل عمود في كل جدول — من المصدر نفسه | Every table column header, from the same source", 4)
+        hr += 1
+        header_row(ws, hr, ["الورقة / Sheet", "الجدول / Table", "العمود / Column", "الرأس / Header"],
+                   [24, 30, 10, 62], 28)
+        r = hr + 1
+        for sheet, table, letter, head in columns:
+            ws.cell(row=r, column=1, value=sheet)
+            ws.cell(row=r, column=2, value=table)
+            ws.cell(row=r, column=3, value=letter)
+            ws.cell(row=r, column=4, value=_header_in_language(head, lang))
+            for cc in range(1, 5):
+                cell = ws.cell(row=r, column=cc)
+                cell.font = Font(name=FONT_NAME, size=8)
+                cell.border = BOX
+                cell.alignment = Alignment(vertical="center", wrap_text=(cc == 4))
+            r += 1
+        head_last = r - 1
+        make_table(ws, f"A{hr}:D{head_last}", f"tblView{lang}Map")
+
+        r += 2
+        section(ws, r, "ثالثاً: تغطية العرض | View coverage", 4)
+        counts = [
+            ("مصطلحات القاموس / Dictionary terms", len(spec.LABELS)),
+            ("أعمدة الجداول / Table columns", len(columns)),
+            ("جداول المصدر / Source tables", len({(c[0], c[1]) for c in columns})),
+        ]
+        for label, value in counts:
+            ws.cell(row=r + 1, column=1, value=label).font = Font(name=FONT_NAME, size=9)
+            c = ws.cell(row=r + 1, column=2, value=value)
+            c.font = Font(name=FONT_NAME, bold=True, size=10)
+            c.fill = CALC_FILL
+            r += 1
+        note(ws, r + 2, 4,
+             "هذه الورقة عرض أحادي اللغة مبني من المصدر نفسه (02_LABELS ورؤوس الجداول)، وليس نسخة يدوية. "
+             "عناوين الأوراق والأقسام والقسيمة تتبدل حياً بـVIEW_MODE؛ أما رأس خلية الجدول في Excel فيرفض المعادلة، لذلك يبقى ثنائياً داخل الجدول وتُعرض نسخته الأحادية هنا. | "
+             "A generated single-language view of the same source. Table header cells cannot hold a formula in Excel, so the table keeps its bilingual header and its single-language text lives here.")
+        print_setup(ws)
+        ws.freeze_panes = "A6"
+        return ws
+
+    ar_ws = build("AR", "02A_VIEW_AR",
+                  "واجهة العرض العربية الكاملة — كل مصطلح وكل رأس جدول بالعربية | Full Arabic display view",
+                  "عرض ثابت بالعربية لكل مصطلح وكل عمود، مشتق من قاموس 02_LABELS ومن الجداول نفسها. | Fixed Arabic text for every term and column, derived from 02_LABELS and the tables themselves.")
+    en_ws = build("EN", "02B_VIEW_EN",
+                  "Full English display view — every term and every table header | واجهة العرض الإنجليزية الكاملة",
+                  "Fixed English text for every term and column, derived from 02_LABELS and the tables themselves. | عرض ثابت بالإنجليزية لكل مصطلح وكل عمود من المصدر نفسه.")
+    reg["View_AR_Last"] = f"'02A_VIEW_AR'!$D${ar_ws.max_row}"
+    reg["View_EN_Last"] = f"'02B_VIEW_EN'!$D${en_ws.max_row}"
+    for ws, target in ((ar_ws, 2), (en_ws, 3)):
+        wb.move_sheet(ws, offset=target - wb.sheetnames.index(ws.title))
+    return ar_ws, en_ws

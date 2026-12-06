@@ -9,6 +9,11 @@ import spec2
 
 FONT_NAME = "Calibri"
 
+# The general-ledger accrual balance for leave, keyed from the ledger for the demo
+# period. It is an external figure: if a ledger formula or a days-taken input moves,
+# the variance to this balance opens and QA-37 fails, which is the point of it.
+LEAVE_GL_ACCRUAL = 347894.92
+
 
 def sheet_company(wb, reg):
     ws = wb.create_sheet("07_COMPANY")
@@ -44,7 +49,7 @@ def sheet_company(wb, reg):
         ("دار الحضانة / Nursery", "لا ينطبق (أقل من 100 عاملة)", "قانون العمل م60", "No", ""),
         ("سياسة العمل عن بُعد / Remote work policy", "معتمدة — إصدار 2", "سياسة الشركة", "No", ""),
         ("سياسة مكافحة التحرش / Anti-harassment policy", "معتمدة — 2025-09-01", "قانون 141/2021", "Yes", "إلزامية"),
-        ("سياسة الخصوصية / Data privacy policy", "معتمدة — 2026-01-01", "قانون 151/2018", "Yes", "حماية بيانات العاملين"),
+        ("سياسة الخصوصية / Data privacy policy", "معتمدة — 2026-01-01", "قانون 151/2020", "Yes", "حماية بيانات العاملين"),
     ]
     r = 6
     for a, b, c, d, e in profile:
@@ -151,6 +156,7 @@ def sheet_org(wb, reg):
     reg["Org_Code"] = f"'08_ORG'!$A$6:$A${org_last}"
     reg["Org_AR"] = f"'08_ORG'!$B$6:$B${org_last}"
     reg["Org_EN"] = f"'08_ORG'!$C$6:$C${org_last}"
+    reg["Org_CostCentre"] = f"'08_ORG'!$E$6:$E${org_last}"
     reg["Org_Budget"] = f"'08_ORG'!$G$6:$G${org_last}"
     reg["Org_Filled"] = f"'08_ORG'!$H$6:$H${org_last}"
     cf_formula(ws, f"I6:I{org_last}", f"I6>0", AMBER)
@@ -563,8 +569,9 @@ def sheet_timesheet(wb, reg):
     headers = ["الموظف / Employee", "التاريخ / Date", "نوع اليوم / Day type", "ساعات مقررة / Scheduled",
                "ساعات فعلية / Worked", "إضافي نهار / OT day", "إضافي ليل / OT night", "تأخير (دقيقة) / Late",
                "غياب (ساعة) / Absent", "إجازة / Leave", "أجر الساعة / Hourly", "تكلفة الإضافي / OT cost",
-               "تكلفة الغياب / Absence cost", "حالة / Flag"]
-    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24], 40)
+               "تكلفة الغياب / Absence cost", "حالة / Flag", "الوردية / Shift",
+               "ليلية؟ / Night shift", "مقررة من السجل / Roster hours"]
+    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24, 9, 9, 12], 40)
     rows = spec2.timesheet()
     r = 5
     for emp, d, day_type, sched, worked, otd, otn, late, absent, leave in rows:
@@ -579,13 +586,25 @@ def sheet_timesheet(wb, reg):
         ws.cell(row=r, column=12, value=f'=IF(T_MOD_OVERTIME=1,K{r}*((1+P_OT_DAY_PREMIUM)*F{r}+(1+P_OT_NIGHT_PREMIUM)*G{r}),0)').number_format = "#,##0.00"
         ws.cell(row=r, column=13, value=f'=IF(T_MOD_ABSENCE_DEDUCTION=1,K{r}*I{r},0)').number_format = "#,##0.00"
         ws.cell(row=r, column=14, value=f'=IF(WEEKDAY(B{r},2)>5,"REST DAY",IF(I{r}>0,"ABSENT",IF(J{r}<>"","LEAVE","NORMAL")))')
-        for cc in (11, 12, 13, 14):
+        # the shift and its scheduled hours come from the roster (36_SHIFTS);
+        # an empty result means "no roster row" and the typed schedule stands.
+        ws.cell(row=r, column=15, value=(
+            f'=IF(T_MOD_SHIFTS=0,"",IFERROR(INDEX(Roster_Shift,'
+            f'SUMPRODUCT((Roster_Emp=$A{r})*(Roster_From<=$B{r})*(Roster_To>=$B{r})*Roster_Idx)),""))'))
+        ws.cell(row=r, column=16, value=(
+            f'=IF($O{r}="","",IFERROR(INDEX(Shift_NightFlag,MATCH($O{r},Shift_Code,0)),""))'))
+        ws.cell(row=r, column=17, value=(
+            f'=IF($O{r}="","",IFERROR(INDEX(Shift_Sched,MATCH($O{r},Shift_Code,0)),""))'))
+        for cc in (11, 12, 13, 14, 15, 16, 17):
             ws.cell(row=r, column=cc).fill = CALC_FILL
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)
             ws.cell(row=r, column=cc).border = BOX
+        ws.cell(row=r, column=15).alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=16).alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=17).number_format = "0.00"
         r += 1
     last = r - 1
-    make_table(ws, f"A4:N{last}", "tblTimesheet", style="TableStyleMedium4")
+    make_table(ws, f"A4:Q{last}", "tblTimesheet", style="TableStyleMedium4")
     dv_list(ws, f"J5:J{last}", "=Leave_Code", "Leave type (blank = worked)")
     cf_formula(ws, f"N5:N{last}", f'N5="ABSENT"', RED)
     cf_formula(ws, f"N5:N{last}", f'N5="LEAVE"', AMBER)
@@ -599,6 +618,8 @@ def sheet_timesheet(wb, reg):
         "TS_OTCost": f"'13_TIMESHEET'!$L$5:$L${last}",
         "TS_AbsenceCost": f"'13_TIMESHEET'!$M$5:$M${last}",
         "TS_Scheduled": f"'13_TIMESHEET'!$D$5:$D${last}",
+        "TS_ShiftCode": f"'13_TIMESHEET'!$O$5:$O${last}",
+        "TS_RosterSched": f"'13_TIMESHEET'!$Q$5:$Q${last}",
     })
     print_setup(ws)
     ws.freeze_panes = "C5"
@@ -676,11 +697,194 @@ def sheet_leave(wb, reg):
         "Leave_Entitlement": f"'14_LEAVE'!$K$5:$K${last}",
         "Leave_Balance": f"'14_LEAVE'!$O$5:$O${last}",
         "Leave_Encash": f"'14_LEAVE'!$Q$5:$Q${last}",
+        "Leave_Daily": f"'14_LEAVE'!$P$5:$P${last}",
         "Leave_SickEntitlement": f"'14_LEAVE'!$T$5:$T${last}",
         "Leave_SickRemaining": f"'14_LEAVE'!$U$5:$U${last}",
         "Leave_SickStatus": f"'14_LEAVE'!$V$5:$V${last}",
     })
     note(ws, last + 2, 19, "ملاحظات قانونية: (1) 15 يوماً في السنة الأولى و21 من الثانية و30 بعد 10 سنوات أو تجاوز 50 سنة و45 لذوي الإعاقة (م124). "
                            "(2) 7 أيام إضافية للأعمال الخطرة بقرار الوزير. (3) لا يجوز النزول عن الإجازة، وتُسوّى الأرصدة لثلاث سنوات على الأكثر (م125).")
+
+    # ---- monthly leave-liability ledger ---------------------------------
+    # A roll-forward from a zero opening at 1 January: every month adds the
+    # accrued share (entitlement / LEAVE_ACCRUAL_MONTHS) and removes the days
+    # actually taken, so the closing balance at December is the same statutory
+    # balance this sheet already computes (Art. 124) — reached by a second, independent
+    # route. The liability is that balance valued at the employee's daily wage.
+    r = last + 4
+    section(ws, r, "دفتر التزام الإجازات الشهري — ترحيل رصيد من صفر في 1 يناير إلى 31 ديسمبر | "
+                   "Monthly leave-liability ledger — roll-forward from zero on 1 January to 31 December", 19)
+    head = ["الموظف / Employee", "الاسم / Name", "استحقاق شهري / Monthly accrual"]
+    for month in ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"):
+        head += [f"{month} مأخوذ / taken", f"{month} رصيد / closing"]
+    head += ["أجر يومي / Daily wage", "قيمة الالتزام / Liability EGP", "الحالة / Status"]
+    r += 1
+    header_row(ws, r, head, [12, 26] + [9] * 24 + [11, 14, 24], 60)
+    r += 1
+    liab_first = r
+    for e in spec2.EMPLOYEES:
+        eid = e[0]
+        annual = taken.get(eid, (0, 0, 0))[0]
+        split = [annual // 12] * 12
+        for i in range(annual - sum(split)):
+            split[i] += 1
+        ws.cell(row=r, column=1, value=eid)
+        ws.cell(row=r, column=2, value=f'=IFERROR(INDEX(Employee_NameAR,MATCH($A{r},Employee_ID,0)),"")')
+        ws.cell(row=r, column=3, value=(
+            f'=IF(T_MOD_LEAVE_LIABILITY=1,ROUND(INDEX(Leave_Entitlement,MATCH($A{r},Leave_Emp,0))'
+            f'/P_LEAVE_ACCRUAL_MONTHS,2),0)'))
+        for m in range(12):
+            taken_col, closing_col = 4 + 2 * m, 5 + 2 * m
+            c = ws.cell(row=r, column=taken_col, value=split[m])
+            c.fill = INPUT_FILL
+            opening = "0" if m == 0 else f"{get_column_letter(closing_col - 2)}{r}"
+            ws.cell(row=r, column=closing_col, value=f'=IF(T_MOD_LEAVE_LIABILITY=1,{opening}+$C{r}-{get_column_letter(taken_col)}{r},0)')
+        ws.cell(row=r, column=28, value=(
+            f'=IF(T_MOD_LEAVE_LIABILITY=1,IFERROR(INDEX(Leave_Daily,MATCH($A{r},Leave_Emp,0)),0),0)'))
+        ws.cell(row=r, column=29, value=f'=IF(T_MOD_LEAVE_LIABILITY=1,ROUND(AA{r}*AB{r},2),0)')
+        ws.cell(row=r, column=30, value=(
+            f'=IF(T_MOD_LEAVE_LIABILITY<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF(AA{r}<0,"NEGATIVE / رصيد سالب",'
+            f'IF(ABS(AA{r}-INDEX(Leave_Balance,MATCH($A{r},Leave_Emp,0)))<=P_LEAVE_LIABILITY_TOLERANCE_DAYS,'
+            f'"RECONCILED / مطابق","DIFFERENT / مخالف")))'))
+        for cc in range(1, 31):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            if cc in (3, 28, 29, 30):
+                cell.fill = CALC_FILL
+            if cc == 3 or cc >= 4:
+                cell.number_format = "0.00"
+        ws.cell(row=r, column=29).number_format = "#,##0.00"
+        ws.cell(row=r, column=28).number_format = "#,##0.00"
+        r += 1
+    liab_last = r - 1
+    make_table(ws, f"A{liab_first-1}:AD{liab_last}", "tblLeaveLiability")
+    cf_equal(ws, f"AD{liab_first}:AD{liab_last}", "RECONCILED / مطابق", GREEN)
+    cf_equal(ws, f"AD{liab_first}:AD{liab_last}", "DIFFERENT / مخالف", RED)
+    reg.update({
+        "LeaveLiab_Emp": f"'14_LEAVE'!$A${liab_first}:$A${liab_last}",
+        "LeaveLiab_Days": f"'14_LEAVE'!$AA${liab_first}:$AA${liab_last}",
+        "LeaveLiab_Value": f"'14_LEAVE'!$AC${liab_first}:$AC${liab_last}",
+        "LeaveLiab_Status": f"'14_LEAVE'!$AD${liab_first}:$AD${liab_last}",
+    })
+
+    r = liab_last + 3
+    section(ws, r, "مطابقة الالتزام — دفتر الإجازات ↔ حساب الالتزام في الأستاذ | "
+                   "Liability tie-out: the leave ledger against the accrual balance in the ledger", 19)
+    r += 1
+    totals = [
+        ("إجمالي الأيام المرحّلة / Closing days", '=SUM(LeaveLiab_Days)', "days", False),
+        ("إجمالي التزام الإجازات / Total leave liability", '=SUM(LeaveLiab_Value)', "EGP", False),
+    ]
+    at = {}
+    for label, formula, unit, _ in totals:
+        ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9, bold=True)
+        c = ws.cell(row=r, column=2, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.number_format = "#,##0.00"
+        ws.cell(row=r, column=3, value=unit).font = Font(name=FONT_NAME, size=8)
+        for cc in (1, 2, 3):
+            ws.cell(row=r, column=cc).border = BOX
+        at[unit] = r
+        r += 1
+    gl_row = r
+    ws.cell(row=r, column=1, value="رصيد حساب التزام الإجازات (أستاذ) / Leave accrual per general ledger").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=LEAVE_GL_ACCRUAL)
+    c.number_format = "#,##0.00"
+    c.fill = INPUT_FILL
+    for cc in (1, 2, 3):
+        ws.cell(row=r, column=cc).border = BOX
+    r += 1
+    ws.cell(row=r, column=1, value="فرق الالتزام / Liability variance").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=f'=ROUND(B{at["EGP"]}-B{gl_row},4)')
+    c.number_format = "#,##0.0000"
+    c.fill = CALC_FILL
+    ws.cell(row=r, column=3, value="EGP").font = Font(name=FONT_NAME, size=8)
+    for cc in (1, 2, 3):
+        ws.cell(row=r, column=cc).border = BOX
+    var_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="حالة الالتزام / Liability status").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=(
+        f'=IF(T_MOD_LEAVE_LIABILITY<>1,"OUT OF CYCLE / خارج الدورة",'
+        f'IF(AND(COUNTIF(LeaveLiab_Status,"RECONCILED*")=COUNTA(LeaveLiab_Emp),'
+        f'ABS(B{var_row})<=P_LEAVE_LIABILITY_TOLERANCE_EGP),"RECONCILED / مطابق","OPEN ITEM / فرق مفتوح"))'))
+    c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+    c.fill = CALC_FILL
+    for cc in (1, 2, 3):
+        ws.cell(row=r, column=cc).border = BOX
+    reg["LeaveLiab_State"] = f"'14_LEAVE'!$B${r}"
+    reg["LeaveLiab_GL"] = f"'14_LEAVE'!$B${gl_row}"
+    reg["LeaveLiab_Variance"] = f"'14_LEAVE'!$B${var_row}"
+
+    # ---- IAS 19 actuarial liability (G-26 closure) --------------------------
+    r = r + 4
+    section(ws, r, "الالتزام الاكتواري (IAS 19) — تعديل الرصيد البسيط لزيادات الأجر والخصم والدوران | "
+                   "Actuarial liability (IAS 19) — adjusting the simple balance for growth, discount and turnover", 19)
+    r += 1
+    ws.cell(row=r, column=1, value="الالتزام البسيط (من الدفتر) / Simple liability (from ledger)").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value="=SUM(LeaveLiab_Value)")
+    c.number_format = "#,##0.00"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    simple_row = r; r += 1
+    ws.cell(row=r, column=1, value="معدل نمو الأجر (IAS19_SALARY_GROWTH) / Salary growth").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value="=P_IAS19_SALARY_GROWTH"); c.number_format = "0.00%"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    growth_row = r; r += 1
+    ws.cell(row=r, column=1, value="معدل خصم (IAS19_DISCOUNT_RATE) / Discount rate").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value="=P_IAS19_DISCOUNT_RATE"); c.number_format = "0.00%"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    disc_row = r; r += 1
+    ws.cell(row=r, column=1, value="معدل دوران (IAS19_TURNOVER_RATE) / Turnover").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value="=P_IAS19_TURNOVER_RATE"); c.number_format = "0.00%"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    turn_row = r; r += 1
+    ws.cell(row=r, column=1, value="متوسط الخدمة المتبقية (سنوات) / Avg remaining service").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value="=P_IAS19_AVG_REMAINING_SERVICE"); c.number_format = "0.00"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    svc_row = r; r += 1
+    ws.cell(row=r, column=1, value="معامل تعديل (1+g)^t/(1+d)^t × (1-دوران) / Adjustment factor").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=(
+        f'=IF(T_MOD_LEAVE_LIABILITY<>1,0,'
+        f'IF(OR(P_IAS19_DISCOUNT_RATE<=-1,P_IAS19_SALARY_GROWTH<=-1,'
+        f'P_IAS19_TURNOVER_RATE<0,P_IAS19_TURNOVER_RATE>1,P_IAS19_AVG_REMAINING_SERVICE<0),'
+        f'"INVALID INPUTS / مدخلات غير صالحة",'
+        f'(1+P_IAS19_SALARY_GROWTH)^P_IAS19_AVG_REMAINING_SERVICE/'
+        f'(1+P_IAS19_DISCOUNT_RATE)^P_IAS19_AVG_REMAINING_SERVICE*'
+        f'(1-P_IAS19_TURNOVER_RATE)))'))
+    c.number_format = "0.0000"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    factor_row = r; r += 1
+    ws.cell(row=r, column=1, value="الالتزام الاكتواري / Actuarial liability").font = Font(name=FONT_NAME, size=9, bold=True, color="1F3864")
+    c = ws.cell(row=r, column=2, value=f'=ROUND(B{simple_row}*B{factor_row},2)')
+    c.number_format = "#,##0.00"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    act_row = r; r += 1
+    ws.cell(row=r, column=1, value="فرق (اكتواري − بسيط) / Variance").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=f'=ROUND(B{act_row}-B{simple_row},2)')
+    c.number_format = "#,##0.00"; c.fill = CALC_FILL
+    for cc in (1, 2, 3): ws.cell(row=r, column=cc).border = BOX
+    r += 1
+    note(ws, r, 30,
+         "تقدير IAS 19 مبسط (proxy): الالتزام الاكتواري = الالتزام البسيط × معامل (1+g)^t/(1+d)^t × (1-دوران). "
+         "الافتراضات (نمو الأجر، خصم، دوران، خدمة متبقية) معاملات مؤرخة، وليست أرقاماً مكتوبة في المعادلة. "
+         "هذا proxy لتقدير الالتزام المالي للنشر؛ التقييم الاكتواري (مقيم) يبقى مطلوباً للنشر (G-26). | "
+         "Simplified IAS 19 proxy: actuarial liability = simple liability × (1+g)^t/(1+d)^t × (1-turnover). "
+         "Assumptions are dated parameters, not literals. A full actuarial valuation (G-26) is still required for reporting.")
+    r += 2
+
+    note(ws, r + 2, 30,
+         "الدفتر يبدأ من صفر في 1 يناير ويضيف كل شهر استحقاقه (الاستحقاق السنوي ÷ LEAVE_ACCRUAL_MONTHS) ويخصم المأخوذ، "
+         "فيكون رصيد ديسمبر هو نفس الرصيد الذي يحسبه المحرك من طريق آخر (م124)، والالتزام = الرصيد × الأجر اليومي. "
+         "حد التسامح في الأيام وفي الجنيه معاملان مؤرخان، والأيام المأخوذة مدخلات شهرية تُثبت من سجلات الإجازات. "
+         "الالتزام الاكتواري محسوب من القسم أعلاه: التزام بسيط × معامل (1+g)^t/(1+d)^t × (1-دوران) مع المعاملات المؤرخة (IAS19_SALARY_GROWTH, IAS19_DISCOUNT_RATE, IAS19_TURNOVER_RATE, IAS19_AVG_REMAINING_SERVICE)؛ هذا proxy لتقدير الالتزام المالي للنشر، والتقييم الاكتواري الكامل (مقيم) يبقى مطلوباً للنشر. | "
+         "The ledger opens at zero on 1 January, adds each month's accrual (annual entitlement / LEAVE_ACCRUAL_MONTHS) "
+         "and removes days taken, so December closes at the same statutory balance the engine reaches by another route; "
+         "the liability is that balance at the daily wage. Both tolerances are dated parameters and monthly days taken are "
+         "inputs evidenced by leave records. The actuarial liability is computed by the section above: simple liability × factor (1+g)^t/(1+d)^t × (1-turnover) with the dated parameters (IAS19_SALARY_GROWTH, IAS19_DISCOUNT_RATE, IAS19_TURNOVER_RATE, IAS19_AVG_REMAINING_SERVICE); this proxy estimates the reporting liability, and a full actuarial valuation is still required for reporting. "
+         "the current balance at today's wage.")
     print_setup(ws)
     return ws

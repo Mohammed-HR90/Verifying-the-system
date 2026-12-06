@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 import formulas  # noqa: E402
 import openpyxl  # noqa: E402
+import lambda_guard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TMP = ROOT / "tmp"
@@ -43,9 +44,30 @@ def _key(reference):
             cell.group(1) + cell.group(2))
 
 
+def engine_safe(path):
+    """A copy without LAMBDA(...) names, which `formulas` 1.3.4 cannot parse.
+
+    Stripping is proved safe first: each LAMBDA name is checked against every
+    worksheet formula, and the call raises if any formula calls one, so the
+    copy can never change a computed value.
+    """
+    wb = openpyxl.load_workbook(str(path))
+    lam = lambda_guard.names(wb)
+    if not lam:
+        return path
+    used = lambda_guard.usage(wb, lam)
+    if used:
+        raise RuntimeError("worksheet formulas call LAMBDA names %s; engine check would be unsafe" % used[:5])
+    lambda_guard.strip(wb, lam)
+    fd, tmp = tempfile.mkstemp(suffix=".xlsx", prefix="engine_safe_")
+    os.close(fd)
+    wb.save(tmp)
+    return tmp
+
+
 def formula_values(path):
     """Every cell value, computed by the Python `formulas` engine."""
-    solution = formulas.ExcelModel().loads(str(path)).finish().calculate()
+    solution = formulas.ExcelModel().loads(str(engine_safe(path))).finish().calculate()
     values = {}
     for reference, cell in solution.items():
         key = _key(reference)

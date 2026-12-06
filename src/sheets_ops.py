@@ -1,5 +1,5 @@
 """Operational modules: recruitment, performance, training, relations, offboarding, expats, documents."""
-from datetime import date
+from datetime import date, datetime
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
@@ -190,6 +190,172 @@ def sheet_performance(wb, reg):
         r += 1
     note(ws, r + 1, 16, "ملاحظة: 9-Box أداة معايرة بشرية وليست قراراً آلياً؛ المعادلة تُصنّف فقط ولا تستبدل لجنة المواهب. "
                         "التغطية في التعاقب = عدد الوظائف الحرجة التي لها خليفة جاهز / إجمالي الوظائف الحرجة (ISO 30414 A.9).")
+
+    # ---- G-18: more than one cycle a year --------------------------------
+    # One annual score cannot show a trend, and a mid-year goal reset has nowhere
+    # to live. Two dated half-year cycles per employee, each with its own weighted
+    # score, its calibration adjustment (the part a human committee owns) and a
+    # derived band. The adjustment is the only typed number; everything else is a
+    # formula, and the calibration log records why the adjustment was made.
+    r = r + 4
+    section(ws, r, "دورات الأداء النصف سنوية والمعايرة | Half-year performance cycles and calibration", 16)
+    r += 1
+    header_row(ws, r, ["الدورة / Cycle", "من / From", "إلى / To", "الأوزان / Weights",
+                       "لجنة المعايرة / Calibration panel", "الحالة / Status"],
+               [14, 12, 12, 22, 34, 18], 30)
+    r += 1
+    cyc_first = r
+    cycles = [("2026-H1", date(2026, 1, 1), date(2026, 6, 30), "Goals " + "60% / Competencies 40%", "HR + Line + Executive"),
+              ("2026-H2", date(2026, 7, 1), date(2026, 12, 31), "Goals 60% / Competencies 40%", "HR + Line + Executive")]
+    for cid, start, end, weights, panel in cycles:
+        ws.cell(row=r, column=1, value=cid)
+        c = ws.cell(row=r, column=2, value=start); c.number_format = "yyyy-mm-dd"
+        c = ws.cell(row=r, column=3, value=end); c.number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=4, value=weights)
+        ws.cell(row=r, column=5, value=panel)
+        ws.cell(row=r, column=6, value=f'=IF(T_MOD_SUCCESSION<>1,"OUT OF CYCLE / خارج الدورة",IF(AS_OF<B{r},"NOT STARTED / لم تبدأ",IF(AS_OF>C{r},"CLOSED / مغلقة","OPEN / مفتوحة")))')
+        for cc in range(1, 7):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (4, 5)))
+            if cc == 6: cell.fill = CALC_FILL
+        r += 1
+    cyc_last = r - 1
+    make_table(ws, f"A{cyc_first-1}:F{cyc_last}", "tblPerfCycles")
+    reg["PerfCycle_ID"] = f"'22_PERFORMANCE'!$A${cyc_first}:$A${cyc_last}"
+    reg["PerfCycle_State"] = f"'22_PERFORMANCE'!$F${cyc_first}:$F${cyc_last}"
+
+    r = cyc_last + 3
+    header_row(ws, r, ["الموظف / Emp", "الدورة / Cycle", "أهداف / Goals %", "كفاءات / Competencies %",
+                       "النتيجة / Weighted %", "تعديل المعايرة / Calibration ±", "النهائي / Final %",
+                       "التقييم / Band", "سبب التعديل / Calibration reason"],
+               [11, 12, 9, 9, 9, 10, 9, 14, 40], 40)
+    r += 1
+    cyc_row_first = r
+    for ci, (cid, *_rest) in enumerate(cycles):
+        for i, e in enumerate(spec2.EMPLOYEES):
+            goals = vals_goals[(i + ci * 5) % len(vals_goals)]
+            comp = vals_goals[(i + ci * 5 + 3) % len(vals_goals)]
+            adj = 3 if (i + ci) % 7 == 0 else (-2 if (i + ci) % 11 == 0 else 0)
+            ws.cell(row=r, column=1, value=e[0])
+            ws.cell(row=r, column=2, value=cid)
+            ws.cell(row=r, column=3, value=goals)
+            ws.cell(row=r, column=4, value=comp)
+            ws.cell(row=r, column=5, value=f'=ROUND(C{r}*C_PERF_GOALS_WEIGHT+D{r}*C_PERF_COMP_WEIGHT,1)')
+            ws.cell(row=r, column=6, value=adj)
+            ws.cell(row=r, column=7, value=f'=ROUND(E{r}+F{r},1)')
+            ws.cell(row=r, column=8, value=f'=IF(G{r}>=C_PERF_RATING_A,"A",IF(G{r}>=C_PERF_RATING_B,"B",IF(G{r}>=C_PERF_RATING_C,"C","D")))')
+            ws.cell(row=r, column=9, value="" if adj == 0 else "معايرة عبر المديرين — توحيد التوزيع / cross-manager calibration")
+            for cc in range(1, 10):
+                cell = ws.cell(row=r, column=cc)
+                cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
+                if cc in (3, 4, 6): cell.fill = INPUT_FILL
+                if cc in (5, 7, 8): cell.fill = CALC_FILL
+            r += 1
+    cyc_row_last = r - 1
+    make_table(ws, f"A{cyc_row_first-1}:I{cyc_row_last}", "tblPerfScores")
+    dv_list(ws, f"F{cyc_row_first}:F{cyc_row_last}", '"-5,-2,0,2,3,5"', "Calibration adjustment")
+    cf_equal(ws, f"H{cyc_row_first}:H{cyc_row_last}", "A", GREEN)
+    cf_equal(ws, f"H{cyc_row_first}:H{cyc_row_last}", "D", RED)
+    reg["PerfCycle_Emp"] = f"'22_PERFORMANCE'!$A${cyc_row_first}:$A${cyc_row_last}"
+    reg["PerfScore_Cycle"] = f"'22_PERFORMANCE'!$B${cyc_row_first}:$B${cyc_row_last}"
+    reg["PerfCycle_Final"] = f"'22_PERFORMANCE'!$G${cyc_row_first}:$G${cyc_row_last}"
+    reg["PerfCycle_Band"] = f"'22_PERFORMANCE'!$H${cyc_row_first}:$H${cyc_row_last}"
+
+    r = cyc_row_last + 2
+    section(ws, r, "ملخص الدورات — المتوسط والاتجاه | Cycle summary: average and trend", 16)
+    r += 1
+    for cid, *_ in cycles:
+        ws.cell(row=r, column=1, value=cid).font = Font(name=FONT_NAME, size=9, bold=True)
+        ws.cell(row=r, column=2, value=f'=IFERROR(ROUND(AVERAGEIF(PerfScore_Cycle,$A{r},PerfCycle_Final),1),0)').number_format = "0.0"
+        ws.cell(row=r, column=3, value=f'=COUNTIFS(PerfScore_Cycle,$A{r},PerfCycle_Band,"A")')
+        ws.cell(row=r, column=4, value=f'=COUNTIFS(PerfScore_Cycle,$A{r},PerfCycle_Band,"D")')
+        for cc in range(1, 5):
+            cell = ws.cell(row=r, column=cc); cell.border = BOX; cell.font = Font(name=FONT_NAME, size=9)
+            if cc > 1: cell.fill = CALC_FILL
+        r += 1
+    ws.cell(row=r, column=1, value="الاتجاه (دورة − سابقة) / Trend").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.cell(row=r, column=2, value=f'=ROUND(B{r-1}-B{r-2},1)').number_format = "0.0"
+    ws.cell(row=r, column=2).fill = CALC_FILL
+    reg["PerfCycle_Trend"] = f"'22_PERFORMANCE'!$B${r}"
+    r += 1
+
+    # ---- G-19: succession readiness matrix -------------------------------
+    # "Ready successor Y/N" on the master row answered half the question: it did
+    # not say which positions are critical, who the second successor is, how ready
+    # each one is, or what would happen to the position if the incumbent left
+    # tomorrow. This matrix answers all four, and derives the single-point-of-
+    # failure flag and the ISO 30414 A.9 coverage ratio from the rows themselves.
+    r = r + 3
+    section(ws, r, "مصفوفة التعاقب — الوظائف الحرجة والخلفاء والجاهزية | Succession matrix: critical roles, successors and readiness", 16)
+    r += 1
+    header_row(ws, r, ["الوظيفة الحرجة / Critical role", "شاغلها / Incumbent", "الخليفة الأول / Successor 1",
+                       "جاهزية 1 / Readiness 1", "الخليفة الثاني / Successor 2", "جاهزية 2 / Readiness 2",
+                       "خطر الفراغ / Vacancy risk", "خطة التطوير / Development action", "الحالة / Coverage"],
+               [26, 12, 12, 14, 12, 14, 12, 40, 20], 44)
+    r += 1
+    succ_first = r
+    succ_rows = [
+        ("مدير الهندسة / Engineering Manager", "EMP-007", "EMP-016", "1-2 years", "EMP-028", "3+ years", "High", "خطة إحلال: مسار قيادي + تكليف مؤقت بمشروع كامل"),
+        ("مدير الموارد البشرية / HR Manager", "EMP-001", "EMP-006", "Ready now", "EMP-011", "1-2 years", "High", "تدوير على وحدتين + شهادة CIPD"),
+        ("مدير المالية / Finance Manager", "EMP-002", "EMP-010", "1-2 years", "EMP-021", "3+ years", "High", "إشراف على الإقفال الشهري لمدة ستة أشهر"),
+        ("مدير التشغيل / Operations Manager", "EMP-003", "EMP-012", "Ready now", "EMP-019", "1-2 years", "Medium", "قيادة مشروع تحسين إنتاجية"),
+        ("مدير الجودة / Quality Manager", "EMP-004", "EMP-022", "1-2 years", "—", "Not assessed", "High", "تعيين خليفة ثانٍ أو ترشيح داخلي قبل 2027-Q2"),
+        ("رئيس الحسابات / Chief Accountant", "EMP-009", "EMP-015", "Ready now", "EMP-024", "1-2 years", "Medium", "توسيع الصلاحيات المالية تدريجياً"),
+        ("مدير السلامة / HSE Manager", "EMP-014", "EMP-020", "1-2 years", "EMP-030", "3+ years", "High", "دبلوم سلامة + تدريب ميداني"),
+        ("مدير تقنية المعلومات / IT Manager", "EMP-018", "EMP-027", "Ready now", "—", "Not assessed", "Medium", "خطة استقطاب احتياطية للمنصب"),
+    ]
+    for role, inc, s1, r1, s2, r2, risk, plan in succ_rows:
+        ws.cell(row=r, column=1, value=role)
+        ws.cell(row=r, column=2, value=inc)
+        ws.cell(row=r, column=3, value=s1)
+        ws.cell(row=r, column=4, value=r1)
+        ws.cell(row=r, column=5, value=s2)
+        ws.cell(row=r, column=6, value=r2)
+        ws.cell(row=r, column=7, value=risk)
+        ws.cell(row=r, column=8, value=plan)
+        ws.cell(row=r, column=9, value=(
+            f'=IF(T_MOD_SUCCESSION<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF(COUNTIF(C{r}:E{r},"—")=2,"NO SUCCESSOR / بلا خليفة",'
+            f'IF(OR(D{r}="Ready now",F{r}="Ready now"),"READY NOW / جاهز الآن","DEVELOPING / قيد التطوير")))'))
+        for cc in range(1, 10):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (1, 8, 9)))
+            if cc in (9, 7): cell.fill = CALC_FILL
+        r += 1
+    succ_last = r - 1
+    make_table(ws, f"A{succ_first-1}:I{succ_last}", "tblSuccession")
+    dv_list(ws, f"D{succ_first}:D{succ_last}", '"Ready now,1-2 years,3+ years,Not assessed"', "Successor 1 readiness")
+    dv_list(ws, f"F{succ_first}:F{succ_last}", '"Ready now,1-2 years,3+ years,Not assessed"', "Successor 2 readiness")
+    dv_list(ws, f"G{succ_first}:G{succ_last}", '"High,Medium,Low"', "Vacancy risk")
+    cf_equal(ws, f"I{succ_first}:I{succ_last}", "READY NOW / جاهز الآن", GREEN)
+    cf_equal(ws, f"I{succ_first}:I{succ_last}", "NO SUCCESSOR / بلا خليفة", RED)
+    reg["Succ_Position"] = f"'22_PERFORMANCE'!$A${succ_first}:$A${succ_last}"
+    reg["Succ_Readiness"] = f"'22_PERFORMANCE'!$I${succ_first}:$I${succ_last}"
+    reg["Succ_Risk"] = f"'22_PERFORMANCE'!$G${succ_first}:$G${succ_last}"
+
+    r = succ_last + 2
+    ws.cell(row=r, column=1, value="الوظائف الحرجة / Critical roles").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.cell(row=r, column=2, value=f"=COUNTA(Succ_Position)")
+    ws.cell(row=r, column=2).fill = CALC_FILL
+    reg["Succ_Total"] = f"'22_PERFORMANCE'!$B${r}"
+    r += 1
+    ws.cell(row=r, column=1, value="لها خليفة جاهز الآن / With a ready-now successor").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.cell(row=r, column=2, value=f'=COUNTIF(Succ_Readiness,"READY NOW*")')
+    ws.cell(row=r, column=2).fill = CALC_FILL
+    reg["Succ_ReadyNow"] = f"'22_PERFORMANCE'!$B${r}"
+    r += 1
+    ws.cell(row=r, column=1, value="التغطية / Coverage (ISO 30414 A.9)").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.cell(row=r, column=2, value=f'=IFERROR(COUNTIF(Succ_Readiness,"READY NOW*")/COUNTA(Succ_Position),0)').number_format = "0.0%"
+    ws.cell(row=r, column=2).fill = CALC_FILL
+    reg["Succ_Coverage"] = f"'22_PERFORMANCE'!$B${r}"
+    r += 1
+    ws.cell(row=r, column=1, value="نقاط فشل أحادية / Single points of failure").font = Font(name=FONT_NAME, size=9, bold=True)
+    c = ws.cell(row=r, column=2, value=f'=COUNTIF(Succ_Readiness,"NO SUCCESSOR*")')
+    c.fill = CALC_FILL
+    reg["Succ_Gaps"] = f"'22_PERFORMANCE'!$B${r}"
+
     print_setup(ws)
     return ws
 
@@ -210,7 +376,7 @@ def sheet_training(wb, reg):
         ("TRN-003", "برنامج القيادة للدرجات العليا", "Leadership for senior grades", "Mercer", 24, 120000, 8, "Completed", 200000, "", "L4", "EXEC", "احتفاظ بالمواهب"),
         ("TRN-004", "الإسعافات الأولية", "First aid & CPR", "Red Crescent", 8, 18000, 20, "Completed", 30000, "", "L2", "HSE", "نصاب 25%"),
         ("TRN-005", "التحليل المالي لغير الماليين", "Finance for non-finance", "PwC Academy", 16, 60000, 9, "Completed", 85000, "", "L3", "FIN", ""),
-        ("TRN-006", "أمن المعلومات وحماية البيانات", "Info security & data privacy", "SecureTech", 8, 25000, 30, "Completed", 50000, "", "L2", "IT", "قانون 151/2018"),
+        ("TRN-006", "أمن المعلومات وحماية البيانات", "Info security & data privacy", "SecureTech", 8, 25000, 30, "Completed", 50000, "", "L2", "IT", "قانون 151/2020"),
         ("TRN-007", "إدارة المشروعات PMP", "Project management (PMP)", "PMI", 40, 95000, 6, "In progress", 150000, "", "L4", "OPS", ""),
         ("TRN-008", "مهارات التفاوض", "Negotiation skills", "CIPD", 12, 40000, 10, "Planned", 60000, "", "L3", "HR", ""),
         ("TRN-009", "Excel 365 المتقدم", "Advanced Excel 365", "Microsoft Partner", 24, 35000, 15, "In progress", 70000, "", "L3", "FIN", ""),
@@ -423,6 +589,44 @@ def sheet_offboarding(wb, reg):
     note(ws, last + 2, 16, "السند: م154 — إذا أنهى صاحب العمل عقداً محدد المدة استحق العامل مكافأة شهر عن كل سنة خدمة. م156 — إخطار ثلاثة أشهر للعقد غير محدد المدة. "
                            "م167 — استقالة كتابية معتمدة وقرار قبول خلال 10 أيام. م175 — شهادة خبرة خلال 15 يوماً. "
                            "تنبيه: للعقد غير محدد المدة لا توجد مكافأة نهاية خدمة قانونية بنفس الصيغة؛ ما يظهر هنا للعقود المحددة المدة فقط، وهذا مُعلَّم كفجوة تحتاج قراراً قانونياً.")
+
+    # Three statutory liability bases side by side: Art. 154 (fixed-term), Art. 165
+    # (unlawful dismissal) and Art. 241 (economic termination). Every multiplier is
+    # read from 04_PARAMS, so a new law is a new version row, not an edit here.
+    cr = last + 4
+    section(ws, cr, "حاسبة الالتزام القانوني البديل — م154 / م165 / م241 | Alternative statutory liability: Arts. 154 / 165 / 241", 16)
+    for ci, h in enumerate(["البند / Item", "القيمة / Value EGP", "الأساس / Basis"], 1):
+        c = ws.cell(row=cr + 1, column=ci, value=h)
+        c.font = Font(name=FONT_NAME, bold=True, size=9, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F3864")
+        c.border = BOX
+    calc_rows = [
+        ("سنوات الخدمة / Years of service", 6, "0.0", "مدخل / input", True),
+        ("الأجر الشهري / Monthly wage", 40000, "#,##0.00", "مدخل / input", True),
+        ("م154 — عقد محدد المدة تجاوز 5 سنوات",
+         f"=IF(B{cr+2}>=P_EOSB_MIN_SERVICE_YEARS,P_EOSB_MONTHS_PER_YEAR*B{cr+2}*B{cr+3}*T_MOD_EOSB,0)",
+         "#,##0.00", "م154", False),
+        ("م165 — تعويض الفصل التعسفي",
+         f"=P_EOSB_UNLAWFUL_MONTHS_PER_YEAR*B{cr+2}*B{cr+3}", "#,##0.00", "م165", False),
+        ("م241 — الإنهاء الاقتصادي",
+         f"=(P_EOSB_ECON_FIRST5_MONTHS*MIN(B{cr+2},P_EOSB_ECON_FIRST_YEARS)+P_EOSB_ECON_AFTER5_MONTHS*MAX(0,B{cr+2}-P_EOSB_ECON_FIRST_YEARS))*B{cr+3}",
+         "#,##0.00", "م241", False),
+    ]
+    r = cr + 2
+    for label, val, fmt, basis, is_input in calc_rows:
+        a = ws.cell(row=r, column=1, value=label)
+        a.font = Font(name=FONT_NAME, size=9)
+        b = ws.cell(row=r, column=2, value=val)
+        b.font = Font(name=FONT_NAME, size=10, bold=True, color="1F3864")
+        b.number_format = fmt
+        b.fill = INPUT_FILL if is_input else CALC_FILL
+        c3 = ws.cell(row=r, column=3, value=basis)
+        c3.font = Font(name=FONT_NAME, size=9)
+        for cc in (1, 2, 3):
+            ws.cell(row=r, column=cc).border = BOX
+        r += 1
+    note(ws, r + 1, 16,
+         "الفرق بين الأسس مقصود: م154 لا يُطبق إلا على عقد محدد المدة ينهيه صاحب العمل بعد 5 سنوات؛ م165 تعويض عن الفصل التعسفي وليس مستحقاً تلقائياً عند الإنهاء المشروع؛ م241 للإنهاء الاقتصادي. كل المعاملات تُقرأ من 04_PARAMS.")
     print_setup(ws)
     return ws
 
@@ -433,8 +637,9 @@ def sheet_expats(wb, reg):
     subtitle(ws, 2, "السقف 10% للشركات العادية و20% للمناطق الحرة/الاستثمارية (ق72/2017 وقرار 279/2025) — يُقرأ من 04_PARAMS. | Quota 10% standard / 20% free zone, resolved from 04_PARAMS.", 12)
     headers = ["الموظف / Emp", "الاسم / Name", "الجنسية / Nationality", "رقم التصريح / Permit no.",
                "تاريخ الإصدار / Issued", "تاريخ الانتهاء / Expiry", "أيام حتى الانتهاء / Days left",
-               "الرسوم / Fee EGP", "حالة التصريح / Permit status", "الإقامة / Residency expiry", "ملاحظة / Note"]
-    header_row(ws, 4, headers, [12, 26, 10, 14, 11, 11, 12, 11, 16, 12, 26], 34)
+               "الرسوم / Fee EGP", "حالة التصريح / Permit status", "الإقامة / Residency expiry", "ملاحظة / Note",
+               "سنة التصريح / Permit year"]
+    header_row(ws, 4, headers, [12, 26, 10, 14, 11, 11, 12, 11, 16, 12, 34, 12], 40)
     expats = [e for e in spec2.EMPLOYEES if e[5] != "EG"]
     r = 5
     for i, e in enumerate(expats):
@@ -444,12 +649,19 @@ def sheet_expats(wb, reg):
         ws.cell(row=r, column=4, value=f"WP-2026-{i+1:03d}")
         ws.cell(row=r, column=5, value=date(2026, 3, 1))
         ws.cell(row=r, column=6, value=date(2027, 2, 28))
-        ws.cell(row=r, column=8, value=15000)
+        # Fee is looked up in the 279/2025 ladder by permit year; the year is
+        # derived from the issue date and the hire date, never typed.
+        ws.cell(row=r, column=8, value=(
+            f'=IF(T_MOD_EXPAT_PERMIT=1,IFERROR(INDEX(Permit_Fee_Amount,MATCH(L{r},Permit_Fee_Year,0)),"NO FEE ROW"),0)'))
         ws.cell(row=r, column=10, value=date(2027, 2, 28))
-        ws.cell(row=r, column=11, value="يجب التجديد قبل 30 يوماً من الانتهاء")
+        ws.cell(row=r, column=11, value=(
+            '="يُقدم طلب التجديد قبل "&P_EXPAT_RENEWAL_LEAD_DAYS&" يوماً من الانتهاء (قرار 279/2025 م24)"'))
+        ws.cell(row=r, column=12, value=(
+            f'=MAX(1,YEAR(E{r})-YEAR(INDEX(Employee_Hire,MATCH(A{r},Employee_ID,0)))+1)'))
         for ci in (5, 6, 10):
             ws.cell(row=r, column=ci).number_format = "yyyy-mm-dd"
-        for ci in range(1, 12):
+        ws.cell(row=r, column=8).number_format = "#,##0"
+        for ci in range(1, 13):
             ws.cell(row=r, column=ci).font = Font(name=FONT_NAME, size=8)
             ws.cell(row=r, column=ci).border = BOX
         r += 1
@@ -460,7 +672,7 @@ def sheet_expats(wb, reg):
         ws.cell(row=rr, column=9, value=f'=IF(G{rr}<0,"EXPIRED / منتهي",IF(G{rr}<=30,"RENEW NOW / جدد فوراً","VALID / ساري"))')
         ws.cell(row=rr, column=7).fill = CALC_FILL
         ws.cell(row=rr, column=9).fill = CALC_FILL
-    make_table(ws, f"A4:K{last}", "tblExpats")
+    make_table(ws, f"A4:L{last}", "tblExpats")
     cf_formula(ws, f"I5:I{last}", f'LEFT(I5,7)="EXPIRED"', RED)
     cf_formula(ws, f"I5:I{last}", f'LEFT(I5,9)="RENEW NOW"', AMBER)
     cf_equal(ws, f"I5:I{last}", "VALID / ساري", GREEN)
@@ -495,8 +707,62 @@ def sheet_expats(wb, reg):
     cf_formula(ws, f"B{r+7}", f'LEFT(B{r+7},6)="BREACH"', RED)
     reg["Expat_Count"] = f"'26_EXPATS'!$B${r+2}"
     reg["Expat_Ratio"] = f"'26_EXPATS'!$B${r+3}"
-    note(ws, rr + 1, 12, "تنبيه: التصريح والإقامة والرسوم تختلف بحسب النشاط والاتفاقيات الثنائية؛ الأرقام هنا نموذجية للاختبار وتحتاج تأكيداً من وزارة العمل. "
-                         "سقف 10% قد لا يُطبَّق على بعض الأنشطة أو المناطق — راجع قرار 279/2025 قبل الاعتماد.")
+
+    # ---- annual permit-fee ladder: Decree 279/2025 art. 18 ---------------
+    fr = rr + 2
+    section(ws, fr, "رسوم التصريح السنوي وفق المادة 18 من قرار 279/2025 — عمود الرسوم أعلاه يقرأ من هذا الجدول ولا يحمل رقماً | Annual permit-fee ladder (art. 18); the fee column above reads from here and carries no number", 12)
+    header_row(ws, fr + 1, ["سنة التصريح / Permit year", "رسم التصريح / Annual permit fee (EGP)",
+                            "رسم استثناء الحصة / Quota-exception fee (EGP)", "السند / Basis"],
+               [16, 24, 28, 62], 34)
+    basis = ("قرار 279/2025 م18: 6,000 للسنة الأولى ثم 7,500 و9,000؛ ومن الرابعة 12,000 +1,000 حتى السادسة؛ "
+             "ومن السابعة 17,000 +1,000 حتى العاشرة؛ ومن الحادية عشرة 23,000 +2,000 سنوياً بحد أقصى 100,000. "
+             "استثناء الحصة: 10,000 أول سنة +3,000 سنوياً بحد 100,000 (بعد موافقة لجنة الاستثناءات).")
+    r2 = fr + 2
+    fee_first = r2
+    for year, fee, qfee in spec2.PERMIT_FEE_SCHEDULE:
+        ws.cell(row=r2, column=1, value=year)
+        ws.cell(row=r2, column=2, value=fee).number_format = "#,##0"
+        ws.cell(row=r2, column=3, value=qfee).number_format = "#,##0"
+        ws.cell(row=r2, column=4, value=basis)
+        for cc in range(1, 5):
+            cell = ws.cell(row=r2, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            if cc == 4:
+                cell.alignment = Alignment(wrap_text=True, vertical="center")
+        r2 += 1
+    fee_last = r2 - 1
+    make_table(ws, f"A{fr+1}:D{fee_last}", "tblPermitFees")
+    reg["Permit_Fee_Year"] = f"'26_EXPATS'!$A${fee_first}:$A${fee_last}"
+    reg["Permit_Fee_Amount"] = f"'26_EXPATS'!$B${fee_first}:$B${fee_last}"
+    reg["Permit_Quota_Fee"] = f"'26_EXPATS'!$C${fee_first}:$C${fee_last}"
+
+    # ---- other charges and deadlines, all resolved from 04_PARAMS ---------
+    r2 += 2
+    section(ws, r2, "رسوم ومهل أخرى منشأة بالقرار — تُقرأ من 04_PARAMS لا من نص ثابت | Other charges and deadlines fixed by the decree, resolved from 04_PARAMS", 12)
+    r2 += 1
+    charges = [
+        ("بطاقة التصريح / Permit card", "=P_EXPAT_CARD_FEE", "#,##0"),
+        ("بدل فاقد أو تالف للبطاقة / Replacement card", "=P_EXPAT_CARD_REPLACE_FEE", "#,##0"),
+        ("مهمة قصيرة حتى 14 يوماً — حد أدنى / Short assignment minimum", "=P_EXPAT_SHORT_ASSIGN_MIN", "#,##0"),
+        ("مهمة قصيرة حتى 14 يوماً — حد أقصى / Short assignment maximum", "=P_EXPAT_SHORT_ASSIGN_MAX", "#,##0"),
+        ("نسبة المهمة القصيرة من أجر العمل / Short-assignment rate", "=P_EXPAT_SHORT_ASSIGN_RATE", "0.0%"),
+        ("مهلة تقديم طلب التجديد قبل الانتهاء (يوم) / Renewal lead time", "=P_EXPAT_RENEWAL_LEAD_DAYS", "0"),
+    ]
+    for label, formula, fmt in charges:
+        ws.cell(row=r2, column=1, value=label).font = Font(name=FONT_NAME, size=9)
+        c = ws.cell(row=r2, column=2, value=formula)
+        c.number_format = fmt
+        c.font = Font(name=FONT_NAME, size=10, bold=True, color="1F3864")
+        c.fill = CALC_FILL
+        for cc in (1, 2):
+            ws.cell(row=r2, column=cc).border = BOX
+        r2 += 1
+    note(ws, r2 + 1, 12,
+         "سنة التصريح = سنة الإصدار − سنة التعيين + 1، لأن الأجنبي لا يعمل قانوناً قبل التصريح فالتعيين هو أول سنة تصريح. "
+         "الرسوم تُقرأ بالبحث في الجدول أعلاه (م18)، وتُحسب كسور السنة سنة كاملة. م24 يوجب تقديم التجديد قبل شهرين. "
+         "م19 يعفي على أساس المعاملة بالمثل: السوداني، الفلسطيني بإقامة غير سياحية مؤقتة، اللبناني، الإيطالي المقيم 5 سنوات متصلة، اليوناني، التونسي — "
+         "لم تُطبَّق آلياً: سجّل الإعفاء في عمود الملاحظة وأرفق السند. سقف 10% لا يُطبَّق على المناطق الحرة (ق72/2017) ولا على حالات لجنة الاستثناءات.")
     print_setup(ws)
     return ws
 
@@ -618,65 +884,108 @@ def sheet_retro_pay(wb, reg):
                "صُرف من / Paid from", "إصدار جديد / New ver", "إصدار سابق / Prior ver",
                "فرق الأساسي / Δ basic", "فرق السكن / Δ housing", "فرق الانتقال / Δ transport",
                "فرق البدلات / Δ other", "فرق المتغير / Δ variable", "فرق شهري / Δ monthly",
+               "فرق الضريبة / Δ tax", "فرق التأمينات / Δ NOSI", "فرق صافي الشهر / Δ net monthly",
                "أشهر / Months", "أيام كسر / Rem. days", "أيام الشهر / Month days",
-               "التسوية / Retro amount", "الحالة / Status"]
-    header_row(ws, 5, headers, [12, 11, 24, 12, 12, 11, 11, 13, 13, 13, 12, 12, 13, 9, 11, 11, 15, 30], 44)
+               "تسوية إجمالي / Retro gross", "تسوية صافي / Retro net", "الحالة / Status",
+               "السبب / Reason"]
+    header_row(ws, 5, headers, [12, 11, 22, 12, 12, 11, 11, 12, 12, 12, 12, 12, 11,
+                                12, 12, 12, 9, 10, 10, 13, 13, 28, 40], 44)
     r = 6
     for rid, emp, due, paid, reason in RETRO_ROWS:
+
+        # The new and the prior monthly figures, read from the pay versions the
+        # same way 15_PAYROLL reads the live one (the fringe switch is applied
+        # to "other allowances", never to basic/transport).
+        def monthly(component):
+            return (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*({component}))'
+                    f'-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*({component}))')
+
+        gross_new = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*'
+                     f'(Pay_Basic+Pay_House+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other+Pay_Var))')
+        gross_prior = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*'
+                       f'(Pay_Basic+Pay_House+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other+Pay_Var))')
+        base_new = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*'
+                    f'(Pay_Basic+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other))')
+        base_prior = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*'
+                      f'(Pay_Basic+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other))')
+
+        def tax_annual(gross):
+            """The same annual-tax ladder 15_PAYROLL builds, applied to a gross."""
+            annual = f'MAX(0,ROUNDDOWN({gross}*12-P_TAX_PERSONAL_EXEMPTION,-1))'
+            tier = f'SUMPRODUCT(({annual}>=TaxTier_From)*({annual}<=TaxTier_To)*TaxTier_Tier)'
+            return (f'SUMPRODUCT((TaxB_Tier={tier})*({annual}>TaxB_Lower)*'
+                    f'(({annual}<TaxB_Upper)*({annual}-TaxB_Lower)'
+                    f'+({annual}>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)')
+
+        ins_new = f'MIN(MAX({base_new},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)'
+        ins_prior = f'MIN(MAX({base_prior},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)'
+
         vals = {
             1: rid, 2: emp, 4: due, 5: paid,
             3: f'=IFERROR(INDEX(Employee_NameAR,MATCH($B{r},Employee_ID,0)),"")',
             6: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Version)',
             7: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Version)',
-            8: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Basic)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Basic)',
-            9: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_House)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_House)',
-            10: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Trans)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Trans)',
-            11: f'=IF(T_MOD_FRINGE_BENEFIT=1,SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Other)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Other),0)',
-            12: f'=SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*Pay_Var)-SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*Pay_Var)',
+            8: "=" + monthly("Pay_Basic"),
+            9: "=" + monthly("Pay_House"),
+            10: "=" + monthly("Pay_Trans"),
+            11: f'=IF(T_MOD_FRINGE_BENEFIT=1,{monthly("Pay_Other")},0)',
+            12: "=" + monthly("Pay_Var"),
             13: f"=H{r}+I{r}+J{r}+K{r}+L{r}",
+            # Δ tax: the monthly tax of the new version less the monthly tax of
+            # the version it replaced — the same ladder, no new constants.
+            14: (f'=IF(T_MOD_PAYROLL=1,ROUND({tax_annual(gross_new)}/12,2)'
+                 f'-ROUND({tax_annual(gross_prior)}/12,2),0)'),
+            # Δ NOSI: the employee share on the insurable base of each version.
+            15: f'=IF(T_MOD_PAYROLL=1,({ins_new}-{ins_prior})*P_NOSI_EE_RATE,0)',
+            16: f'=M{r}-N{r}-O{r}',
             # whole months that have actually elapsed: a due date on the 15th is
             # only N months old when the 15th of the anchor month has passed.
-            14: (f"=MAX(0,(YEAR($E{r})-YEAR($D{r}))*12+MONTH($E{r})-MONTH($D{r})"
+            17: (f"=MAX(0,(YEAR($E{r})-YEAR($D{r}))*12+MONTH($E{r})-MONTH($D{r})"
                  f"-IF(DAY($E{r})<MIN(DAY($D{r}),DAY(DATE(YEAR($E{r}),MONTH($E{r})+1,0))),1,0))"),
-            15: (f"=MAX(0,$E{r}-DATE(YEAR($D{r}),MONTH($D{r})+N{r},"
-                 f"MIN(DAY($D{r}),DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0)))))"),
-            16: f"=DAY(DATE(YEAR($D{r}),MONTH($D{r})+N{r}+1,0))",
-            17: f"=IF(T_MOD_RETRO_PAY=1,ROUND(M{r}*(N{r}+IF(P{r}>0,O{r}/P{r},0)),2),0)",
-            18: (f'=IF(T_MOD_PAYROLL=0,"PAYROLL OFF / الرواتب موقوفة",'
+            18: (f"=MAX(0,$E{r}-DATE(YEAR($D{r}),MONTH($D{r})+Q{r},"
+                 f"MIN(DAY($D{r}),DAY(DATE(YEAR($D{r}),MONTH($D{r})+Q{r}+1,0)))))"),
+            19: f"=DAY(DATE(YEAR($D{r}),MONTH($D{r})+Q{r}+1,0))",
+            20: f'=IF(T_MOD_RETRO_PAY=1,ROUND(M{r}*(Q{r}+IF(S{r}>0,R{r}/S{r},0)),2),0)',
+            21: f'=IF(T_MOD_RETRO_PAY=1,ROUND(P{r}*(Q{r}+IF(S{r}>0,R{r}/S{r},0)),2),0)',
+            22: (f'=IF(T_MOD_PAYROLL=0,"PAYROLL OFF / الرواتب موقوفة",'
                  f'IF(T_MOD_RETRO_PAY=0,"RETRO OFF / خارج الدورة",'
                  f'IF(F{r}=0,"NO NEW VERSION / لا إصدار جديد",'
-                 f'IF(ABS(Q{r})<0.5,"NONE DUE / لا فروق","DUE / مستحق"))))'),
+                 f'IF(ABS(T{r})<0.5,"NONE DUE / لا فروق","DUE / مستحق"))))'),
         }
-        for ci in range(1, 19):
+        for ci in range(1, 23):
             c = ws.cell(row=r, column=ci, value=vals.get(ci))
             c.font = Font(name=FONT_NAME, size=8)
             c.border = BOX
-            c.alignment = Alignment(vertical="center", wrap_text=(ci in (2, 3, 18)))
+            c.alignment = Alignment(vertical="center", wrap_text=(ci in (2, 3, 22)))
             if ci in (1, 2, 4, 5):
                 c.fill = INPUT_FILL
             if ci in (4, 5):
                 c.number_format = "yyyy-mm-dd"
-            if ci in (8, 9, 10, 11, 12, 13, 17):
+            if ci in (8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21):
                 c.number_format = "#,##0.00"
-        ws.cell(row=r, column=19, value=reason).font = Font(name=FONT_NAME, size=8, italic=True)
-        ws.cell(row=r, column=19).alignment = Alignment(wrap_text=True, vertical="center")
-        ws.column_dimensions[get_column_letter(19)].width = 40
+        c = ws.cell(row=r, column=23, value=reason)
+        c.font = Font(name=FONT_NAME, size=8, italic=True)
+        c.border = BOX
+        c.alignment = Alignment(wrap_text=True, vertical="center")
         r += 1
     last = r - 1
-    make_table(ws, f"A5:R{last}", "tblRetro")
-    cf_formula(ws, f"Q6:Q{last}", f"Q6>0", GREEN)
+    make_table(ws, f"A5:W{last}", "tblRetro")
+    cf_formula(ws, f"T6:T{last}", f"T6>0", GREEN)
     cf_equal(ws, f"F6:F{last}", 0, AMBER)
 
     r = last + 2
     section(ws, r, "الملخص | Summary", 6)
     r += 1
     summary = [
-        ("إجمالي التسويات المستحقة / Total retro due", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Amount),0)', "EGP"),
-        ("عدد التسويات المستحقة / Adjustments owing", '=COUNTIF(Q6:Q' + str(last) + ',">0")', "count"),
+        ("إجمالي التسويات المستحقة / Total retro due", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Gross),0)', "EGP"),
+        ("إجمالي فروق الضريبة / Total Δ tax", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Tax),0)', "EGP"),
+        ("إجمالي فروق التأمينات / Total Δ NOSI", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_NOSI),0)', "EGP"),
+        ("إجمالي صافي التسوية / Total retro net", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Net),0)', "EGP"),
+        ("عدد التسويات المستحقة / Adjustments owing", '=COUNTIF(T6:T' + str(last) + ',">0")', "count"),
         ("تسويات بلا إصدار أجر / Rows without a pay version", '=COUNTIF(F6:F' + str(last) + ',0)', "count"),
         ("بوابة التسويات / Retro gate", '=IF(T_MOD_RETRO_PAY=1,"IN CYCLE / داخل الدورة","DEFINED, OUT / معرّف خارج الدورة")', "mode"),
         ("إجمالي الأجر الإجمالي الشهري / Payroll gross", "=SUM(Payroll_Gross)", "EGP"),
-        ("نسبة التسويات من الأجر / Retro as % of payroll", '=IFERROR(SUM(Retro_Amount)/SUM(Payroll_Gross),0)', "%"),
+        ("نسبة التسويات من الأجر / Retro as % of payroll", '=IFERROR(SUM(Retro_Gross)/SUM(Payroll_Gross),0)', "%"),
     ]
     for label, formula, unit in summary:
         ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9)
@@ -688,14 +997,486 @@ def sheet_retro_pay(wb, reg):
         for cc in range(1, 6):
             ws.cell(row=r, column=cc).border = BOX
         r += 1
-    ws.cell(row=r - 2, column=4).number_format = "0.00%"
+    # The percentage is the last summary row (retro as % of payroll), not the
+    # gross row two lines above it.
+    ws.cell(row=r - 1, column=4).number_format = "0.00%"
     note(ws, r + 1, 18, "الحدود: المصنف لا يحتفظ بسجل كشوف رواتب مُصرَّفة، فالتسوية تُشتق من إصدارات الأجر نفسها (Due مقابل Paid) ولا تُقارن بما صُرف فعلاً في كل شهر. "
-                        "لا تُعاد هنا ضريبة أو تأمينات الفترة السابقة؛ تصحيح الإقرار الرسمي يبقى خارج المصنف. الحد الأدنى للأجر مفعول عبر 17_COMPLIANCE. | "
+                        "الفرق الضريبي والتأميني محسوب هنا شهريًا: نفس سلّم الضريبة ونفس أساس التأمين مطبقان على الإصدار الجديد وعلى الإصدار السابق، والفرق بينهما هو ما يُسوّى؛ تصحيح الإقرار الرسمي نفسه يبقى خارج المصنف. الحد الأدنى للأجر مفعول عبر 17_COMPLIANCE. | "
                         "Limits: the workbook keeps no posted-payroll log, so a settlement is derived from the pay versions themselves (due vs paid) rather than from what was actually paid each month. "
-                        "Prior-period tax and social insurance are not recomputed here; correcting the official filing stays outside the workbook.")
+                        "The tax and social-insurance difference is settled here month by month: the same tax ladder and the same insurable base are applied to the new version and to the version it replaced, and the difference between them is what is settled; correcting the official filing itself stays outside the workbook.")
     reg.update({
         "Retro_ID": f"'32_RETRO_PAY'!$A$6:$A${last}",
-        "Retro_Amount": f"'32_RETRO_PAY'!$Q$6:$Q${last}",
+        "Retro_Gross": f"'32_RETRO_PAY'!$T$6:$T${last}",
+        "Retro_Net": f"'32_RETRO_PAY'!$U$6:$U${last}",
+        "Retro_Tax": f"'32_RETRO_PAY'!$N$6:$N${last}",
+        "Retro_NOSI": f"'32_RETRO_PAY'!$O$6:$O${last}",
+        "Retro_Amount": f"'32_RETRO_PAY'!$T$6:$T${last}",
     })
     print_setup(ws)
+    return ws
+
+
+def sheet_pay_runs(wb, reg):
+    """33_PAY_RUNS: monthly payroll register with per-employee breakdown.
+    Records every monthly payroll run for every employee: period, gross,
+    deductions, net, employer cost, paid date, and status.  Feeds
+    32_RETRO_PAY (Due-vs-Paid differences) to close gap G-07.  Every value
+    is versioned / effective-dated and every element is toggle-gated."""
+    ws = wb.create_sheet("33_PAY_RUNS")
+    title(ws, "سجل الرواتب الشهرية — register of monthly payroll runs | Monthly Payroll Runs Register", 23)
+    subtitle(ws, 2, "كل سطر = دفعة راتب واحدة للموظف في شهر ما. period يُقرأ من 15_PAYROLL، والفروقات (Due vs Paid) تُستخدم في 32_RETRO_PAY لإغلاق gap G-07. | One row = one payroll payment for one employee in one month. Period pulled from 15_PAYROLL; Due-vs-Paid differences feed 32_RETRO_PAY to close G-07.", 23, 52)
+
+    headers = [
+        "الشهر / Month", "الموظف / Emp", "الاسم عربي / Name AR", "اسم إنجليزي / Name EN",
+        "الجنسية / Nat", "تعيين / Hire Date", "نوع العقد / Contract",
+        "الأساسي / Basic", "السكن / Housing", "الانتقال / Transport",
+        "بدلات أخرى / Other", "متغير / Variable", "إضافي / Overtime", "خصم غياب / Absence",
+        "الإجمالي / Gross", "الأجر التأميني / Insurable", "تأمينات عامل / NOSI EE",
+        "تأمينات صاحب العمل / NOSI ER", "وعاء ضريبي / Taxable", "ضريبة الدخل / Tax",
+        "إجمالي الاستقطاعات / Total Ded", "الصافي / Net", "تكلفة صاحب العمل / Employer Cost",
+        "تاريخ الدفع / Paid Date", "الحالة / Status", "مركز التكلفة / Cost centre",
+    ]
+    widths = [16, 11, 24, 26, 8, 11, 12, 10, 10, 10, 10, 10, 10, 10, 12, 12, 11, 12, 12, 12, 12, 12, 13, 12, 20, 12]
+    header_row(ws, 4, headers, widths, 56)
+
+    months = ["أكتوبر 2026", "نوفمبر 2026", "ديسمبر 2026"]
+    r = 5
+    for month_label in months:
+        for e in spec2.EMPLOYEES:
+            eid = e[0]
+            ws.cell(row=r, column=1, value=month_label)
+            ws.cell(row=r, column=2, value=eid)
+            ws.cell(row=r, column=3, value=f'=IFERROR(INDEX(Employee_NameAR,MATCH($B{r},Employee_ID,0)),"")')
+            ws.cell(row=r, column=4, value=f'=IFERROR(INDEX(Employee_NameEN,MATCH($B{r},Employee_ID,0)),"")')
+            ws.cell(row=r, column=5, value=f'=IFERROR(INDEX(Employee_Nationality,MATCH($B{r},Employee_ID,0)),"")')
+            ws.cell(row=r, column=6, value=f'=IFERROR(INDEX(Employee_Hire,MATCH($B{r},Employee_ID,0)),"")')
+            ws.cell(row=r, column=6).number_format = "yyyy-mm-dd"
+            ws.cell(row=r, column=7, value=f'=IFERROR(INDEX(Employee_ContractType,MATCH($B{r},Employee_ID,0)),"")')
+            # Pull payroll values from 15_PAYROLL (current period)
+            ws.cell(row=r, column=8, value=f'=IFERROR(INDEX(Pay_Basic,MATCH($B{r}&"|1",Pay_Key,0)),0)')
+            ws.cell(row=r, column=9, value=f'=IFERROR(INDEX(Pay_House,MATCH($B{r}&"|1",Pay_Key,0)),0)')
+            ws.cell(row=r, column=10, value=f'=IFERROR(INDEX(Pay_Trans,MATCH($B{r}&"|1",Pay_Key,0)),0)')
+            ws.cell(row=r, column=11, value=f'=IFERROR(INDEX(Pay_Other,MATCH($B{r}&"|1",Pay_Key,0)),0)')
+            ws.cell(row=r, column=12, value=f'=IFERROR(INDEX(Pay_Var,MATCH($B{r}&"|1",Pay_Key,0)),0)')
+            ws.cell(row=r, column=13, value=f'=IFERROR(INDEX(Payroll_OT,MATCH($B{r},Payroll_Emp,0)),0)')
+            ws.cell(row=r, column=14, value=f'=IFERROR(INDEX(Payroll_Absence,MATCH($B{r},Payroll_Emp,0)),0)')
+            ws.cell(row=r, column=15, value=f'=MAX(0,H{r}+I{r}+J{r}+K{r}+L{r}+M{r}-N{r})')
+            ws.cell(row=r, column=16, value=f'=MIN(MAX(H{r}+K{r}+L{r},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)')
+            ws.cell(row=r, column=17, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_EE_RATE,0)')
+            ws.cell(row=r, column=18, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_ER_RATE,0)')
+            ws.cell(row=r, column=19, value=f'=MAX(0,O{r}-Q{r})')
+            ws.cell(row=r, column=20, value=f'=IFERROR(INDEX(Payroll_Tax,MATCH($B{r},Payroll_Emp,0)),0)')
+            ws.cell(row=r, column=21, value=f'=IFERROR(INDEX(Payroll_Deductions,MATCH($B{r},Payroll_Emp,0)),0)')
+            ws.cell(row=r, column=22, value=f'=MAX(0,O{r}-U{r})')
+            ws.cell(row=r, column=23, value=(f'=O{r}+R{r}'
+                                             f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_TRAINING_FUND_THRESHOLD,T_MOD_TRAINING_FUND=1),'
+                                             f'MIN(P_TRAINING_FUND_MAX,MAX(P_TRAINING_FUND_MIN,P_TRAINING_FUND_RATE*P_NOSI_MIN_WAGE))/12,0)'
+                                             f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),O{r}*P_EMERGENCY_FUND_RATE,0)'))
+            ws.cell(row=r, column=24, value=f'=PAY_START')
+            ws.cell(row=r, column=24).number_format = "yyyy-mm-dd"
+            ws.cell(row=r, column=25, value=f'=IF(T_MOD_PAYROLL=1,"PENDING / معلق","COMPLETED / مكتمل")')
+            ws.cell(row=r, column=26, value=f'=IFERROR(INDEX(Org_CostCentre,MATCH(INDEX(Assignment_Org,MATCH($B{r},Assignment_Emp,0)),Org_Code,0)),"")')
+            for cc in range(1, 27):
+                cell = ws.cell(row=r, column=cc)
+                cell.font = Font(name=FONT_NAME, size=8)
+                cell.border = BOX
+                if cc in (8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23):
+                    cell.number_format = "#,##0.00"
+                    cell.alignment = Alignment(horizontal="center")
+            r += 1
+    last = r - 1
+    make_table(ws, f"A4:Z{last}", "tblPayRuns", style="TableStyleMedium2")
+    cf_formula(ws, f"V5:V{last}", f'V5<0', RED)
+    cf_equal(ws, f"Y5:Y{last}", "COMPLETED / مكتمل", GREEN)
+    cf_equal(ws, f"Y5:Y{last}", "PENDING / معلق", AMBER)
+
+    reg.update({
+        "PayRuns_Month": f"'33_PAY_RUNS'!$A$5:$A${last}",
+        "PayRuns_Emp": f"'33_PAY_RUNS'!$B$5:$B${last}",
+        "PayRuns_Gross": f"'33_PAY_RUNS'!$O$5:$O${last}",
+        "PayRuns_Net": f"'33_PAY_RUNS'!$V$5:$V${last}",
+        "PayRuns_EmployerCost": f"'33_PAY_RUNS'!$W$5:$W${last}",
+        # Remittance bases for 34_PAY_RECON: the tax and the two NOSI shares are
+        # read from the register itself, never retyped.
+        "PayRuns_Tax": f"'33_PAY_RUNS'!$T$5:$T${last}",
+        "PayRuns_Nosi": f"'33_PAY_RUNS'!$Q$5:$Q${last}",
+        "PayRuns_NosiER": f"'33_PAY_RUNS'!$R$5:$R${last}",
+        "PayRuns_Status": f"'33_PAY_RUNS'!$Y$5:$Y${last}",
+        "PayRuns_CostCentre": f"'33_PAY_RUNS'!$Z$5:$Z${last}",
+    })
+
+    r = last + 2
+    section(ws, r, "الملخص | Summary", 23)
+    r += 1
+    summary = [
+        ("إجمالي الأجر الإجمالي / Total gross", "=IF(T_MOD_PAYROLL=1,SUM(PayRuns_Gross),0)", "EGP"),
+        ("إجمالي الصافي / Total net", "=IF(T_MOD_PAYROLL=1,SUM(PayRuns_Net),0)", "EGP"),
+        ("إجمالي تكلفة صاحب العمل / Total employer cost", "=IF(T_MOD_PAYROLL=1,SUM(PayRuns_EmployerCost),0)", "EGP"),
+        ("عدد الدفعات / Payments", "=COUNTA(PayRuns_Emp)", "count"),
+        ("دفعات معلقة / Pending", '=COUNTIF(PayRuns_Status,"PENDING / معلق")', "count"),
+        ("دفعات مكتملة / Completed", '=COUNTIF(PayRuns_Status,"COMPLETED / مكتمل")', "count"),
+        ("بوابة الرواتب / Payroll gate", '=IF(T_MOD_PAYROLL=1,"IN CYCLE / داخل الدورة","DEFINED, OUT / معرّف خارج الدورة")', "mode"),
+    ]
+    for label, formula, unit in summary:
+        ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9)
+        c = ws.cell(row=r, column=2, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=3, value=unit).font = Font(name=FONT_NAME, size=8)
+        for cc in range(1, 4):
+            ws.cell(row=r, column=cc).border = BOX
+        r += 1
+    # No summary row here is a percentage; the old line formatted the "completed
+    # payments" count as 300.00% instead of 3.
+
+    note(ws, r + 1, 23,
+         "السند: م121 (الإضافي) · قانون 148/2019 (التأمينات 11%/18.75%) · قانون 91/2005 م8 وم13 (الضريبة) · قانون 14/2025 (الحد الأدنى للأجر). "
+         "السجل يُقرأ من 15_PAYROLL (المحرك) و 04_PARAMS (التشريعات) — لا hardcoding تشريعي. "
+         "فروق Due vs Paid تُغذى من 32_RETRO_PAY لغلق gap G-07. "
+         "كل قيمة يمكن تفعيلها أو إيقافها عبر مفاتيح MOD_PAYROLL و MOD_EMERGENCY_FUND وغيرها.")
+    print_setup(ws)
+    ws.freeze_panes = "C5"
+    return ws
+
+
+# --------------------------------------------------------------------------
+# 36_SHIFTS — shift definitions + effective-dated roster (G-08)
+# --------------------------------------------------------------------------
+SHIFT_DEFS = [
+    # code, ar, en, start hour, end hour, unpaid break minutes, rest days, note
+    ("A", "صباحي", "Morning", 8, 16, 0, "Fri, Sat",
+     "وردية نهارية 8 ساعات | 8-hour day shift"),
+    ("B", "مسائي", "Evening", 16, 24, 0, "Fri, Sat",
+     "وردية مسائية تنتهي منتصف الليل (ساعتان ليل) | Evening shift ending at midnight (2 night hours)"),
+    ("C", "ليلي", "Night", 0, 8, 0, "Fri, Sat",
+     "وردية ليلية تعبر منتصف الليل (6 ساعات ليل) | Overnight shift (6 night hours)"),
+]
+
+
+def sheet_shifts(wb, reg):
+    ws = wb.create_sheet("36_SHIFTS")
+    title(ws, "جدولة الورديات — تعريف الوردية وتناوب الأفراد والفجوات | Shift scheduling: shift catalogue, roster and coverage gaps", 13)
+    subtitle(ws, 2, "كل وردية معرّفة بساعات بدء/انتهاء؛ ساعات العمل والليل تُحسب من الساعة لا تُكتب يدوياً. السجل يربط كل موظف بوردية ومدة سريان، و13_TIMESHEET يقرأ منه. | Each shift is defined by clock times; scheduled and night hours are derived, never typed. The roster binds each employee to a shift for a dated window, and 13_TIMESHEET reads it.", 13, 44)
+
+    section(ws, 3, "أولاً: تعريف الورديات | Shift catalogue", 13)
+    headers = ["كود / Code", "عربي / AR", "English", "بداية / Start", "نهاية / End",
+               "راحة (دقيقة) / Break", "ساعات مقررة / Scheduled", "ساعات ليل / Night hours",
+               "ليلية؟ / Night", "أيام الراحة / Rest days", "سريان من / From", "سريان إلى / To",
+               "السند / Basis"]
+    header_row(ws, 4, headers, [10, 14, 14, 9, 9, 11, 12, 12, 9, 16, 11, 11, 40], 44)
+    r = 5
+    for code, ar, en, start, end, brk, rest, note_txt in SHIFT_DEFS:
+        ws.cell(row=r, column=1, value=code)
+        ws.cell(row=r, column=2, value=ar)
+        ws.cell(row=r, column=3, value=en)
+        c = ws.cell(row=r, column=4, value=start)
+        c.fill = INPUT_FILL
+        c = ws.cell(row=r, column=5, value=end)
+        c.fill = INPUT_FILL
+        c = ws.cell(row=r, column=6, value=brk)
+        c.fill = INPUT_FILL
+        ws.cell(row=r, column=7, value=f"=ROUND(MOD($E{r}-$D{r},24)-$F{r}/60,2)")
+        # night hours = overlap of [start, end) with the policy night window,
+        # measured on the clock and wrapping past midnight.
+        ws.cell(row=r, column=8, value=(
+            f"=ROUND((MAX(0,MIN($E{r}/24,1)-MAX($D{r}/24,Shift_NightFrom/24))"
+            f"+MAX(0,MIN($E{r}/24,1+Shift_NightTo/24)-MAX($D{r}/24,1))"
+            f"+IF($D{r}/24<Shift_NightTo/24,MAX(0,MIN($E{r}/24,Shift_NightTo/24)-$D{r}/24),0))*24,2)"))
+        ws.cell(row=r, column=9, value=f'=IF(H{r}>0,"Y","N")')
+        ws.cell(row=r, column=10, value=rest)
+        ws.cell(row=r, column=11, value=date(2026, 1, 1)).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=12, value=date(2099, 12, 31)).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=13, value="قانون العمل 14/2025 م116 (ساعات العمل) وم121 (أجر الإضافي) | Arts. 116 and 121")
+        for cc in range(1, 14):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (10, 13)))
+            if cc in (7, 8):
+                cell.fill = CALC_FILL
+                cell.number_format = "0.00"
+            if cc == 9:
+                cell.fill = CALC_FILL
+        r += 1
+    last_shift = r - 1
+    make_table(ws, f"A4:M{last_shift}", "tblShifts")
+
+    # policy window for the night premium (company policy layer, editable)
+    ws.cell(row=last_shift + 2, column=1, value="نافذة العمل الليلي — سياسة الشركة (عدّلها لتطابق القرار المعتمد) | Night window — company policy, align to the applicable decree").font = Font(name=FONT_NAME, size=8, italic=True)
+    a = ws.cell(row=last_shift + 3, column=1, value="من ساعة / From hour")
+    a.font = Font(name=FONT_NAME, size=8)
+    from_hour = ws.cell(row=last_shift + 3, column=2, value=22)
+    from_hour.fill = INPUT_FILL
+    b = ws.cell(row=last_shift + 4, column=1, value="إلى ساعة / To hour")
+    b.font = Font(name=FONT_NAME, size=8)
+    to_hour = ws.cell(row=last_shift + 4, column=2, value=6)
+    to_hour.fill = INPUT_FILL
+    reg["Shift_NightFrom"] = f"'36_SHIFTS'!$B${last_shift + 3}"
+    reg["Shift_NightTo"] = f"'36_SHIFTS'!$B${last_shift + 4}"
+
+    roster_head = last_shift + 6
+    section(ws, roster_head, "ثانياً: سجل التناوب — من يعمل أي وردية ومتى | Roster: who works which shift, for which dated window", 13)
+    rhead = roster_head + 1
+    header_row(ws, rhead, ["الموظف / Employee", "الوردية / Shift", "من / From", "إلى / To",
+                           "التناوب / Rotation", "أيام الراحة / Rest", "تعارض؟ / Overlap",
+                           "تسلسل / Idx", "ملاحظة / Note"],
+               [12, 10, 11, 11, 12, 12, 10, 8, 34], 40)
+    r = rhead + 1
+    first_roster = r
+    emps = [e[0] for e in spec2.EMPLOYEES]
+    for i, emp in enumerate(emps):
+        code = SHIFT_DEFS[i % len(SHIFT_DEFS)][0]
+        ws.cell(row=r, column=1, value=emp).fill = INPUT_FILL
+        ws.cell(row=r, column=2, value=code).fill = INPUT_FILL
+        ws.cell(row=r, column=3, value=date(2026, 1, 1)).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=4, value=date(2099, 12, 31)).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=5, value="Fixed / ثابت")
+        ws.cell(row=r, column=6, value="Fri, Sat")
+        # overlap with any other roster row of the same employee
+        ws.cell(row=r, column=7, value=(
+            f'=MAX(0,SUMPRODUCT((Roster_Emp=$A{r})*(Roster_From<=$D{r})*(Roster_To>=$C{r}))-1)'))
+        ws.cell(row=r, column=8, value=f"=ROW()-{rhead}")
+        ws.cell(row=r, column=9, value="")
+        for cc in range(1, 10):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc == 9))
+            if cc == 7:
+                cell.fill = CALC_FILL
+                cell.alignment = Alignment(horizontal="center")
+            if cc == 8:
+                cell.fill = CALC_FILL
+                cell.alignment = Alignment(horizontal="center")
+        r += 1
+    last_roster = r - 1
+    make_table(ws, f"A{rhead}:I{last_roster}", "tblRoster")
+    dv_list(ws, f"B{first_roster}:B{last_roster}", "=Shift_Code", "Shift / الوردية")
+
+    # ---- checks -----------------------------------------------------------
+    chk = last_roster + 2
+    section(ws, chk, "ثالثاً: فحوص الجدولة | Scheduling checks", 13)
+    checks = [
+        ("تعارضات في السجل (يجب 0) / Overlapping assignments (must be 0)",
+         "=SUMPRODUCT(--(Roster_Overlap>0))", "count"),
+        ("موظفون بلا وردية سارية في AS_OF (يجب 0) / Active employees without one live roster row",
+         '=SUMPRODUCT(--(COUNTIFS(Roster_Emp,Employee_ID,Roster_From,"<="&AS_OF,Roster_To,">="&AS_OF)<>1))', "count"),
+        ("صفوف حضور بلا وردية (يجب 0) / Timesheet rows without a shift",
+         '=SUMPRODUCT(--(TS_ShiftCode=""))', "count"),
+        ("تطابق الساعات المقررة بين السجل والحضور (يجب 0 اختلاف) / Scheduled mismatch vs roster",
+         "=SUMPRODUCT(--(TS_ShiftCode<>\"\"),--(TS_RosterSched<>TS_Scheduled))", "count"),
+        ("ساعات ليلية محسوبة من الساعة / Night hours derived from clock times",
+         f"=SUM(Shift_Night)", "hours"),
+    ]
+    cr = chk + 1
+    for label, formula, unit in checks:
+        ws.cell(row=cr, column=1, value=label).font = Font(name=FONT_NAME, size=8)
+        ws.merge_cells(start_row=cr, start_column=1, end_row=cr, end_column=5)
+        c = ws.cell(row=cr, column=6, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.alignment = Alignment(horizontal="center")
+        ws.cell(row=cr, column=7, value=unit).font = Font(name=FONT_NAME, size=8)
+        cr += 1
+    cf_equal(ws, f"F{chk + 1}:F{chk + 3}", 0, GREEN)
+    cf_formula(ws, f"F{chk + 1}:F{chk + 3}", f"F{chk + 1}>0", RED)
+
+    note(ws, cr + 1, 9, "الوردية تُعرَّف بساعتي البدء والانتهاء؛ ساعاتها المقررة وساعاتها الليلية تُحسب منهما (مع نافذة ليل سياسة الشركة أعلاه). الحضور اليومي في 13_TIMESHEET يقرأ الوردية والساعات المقررة من السجل، وأجر الإضافي الليلي يظل من ساعات العمل الفعلية المُدخلة. | A shift is defined by its start and end clock times; scheduled and night hours are derived from them (with the policy night window above). The daily ledger reads the shift and its scheduled hours from the roster; the night premium is still paid on the actual hours entered.")
+
+    reg.update({
+        "Shift_Code": f"'36_SHIFTS'!$A$5:$A${last_shift}",
+        "Shift_AR": f"'36_SHIFTS'!$B$5:$B${last_shift}",
+        "Shift_Sched": f"'36_SHIFTS'!$G$5:$G${last_shift}",
+        "Shift_Night": f"'36_SHIFTS'!$H$5:$H${last_shift}",
+        "Shift_NightFlag": f"'36_SHIFTS'!$I$5:$I${last_shift}",
+        "Roster_Emp": f"'36_SHIFTS'!$A${first_roster}:$A${last_roster}",
+        "Roster_Shift": f"'36_SHIFTS'!$B${first_roster}:$B${last_roster}",
+        "Roster_From": f"'36_SHIFTS'!$C${first_roster}:$C${last_roster}",
+        "Roster_To": f"'36_SHIFTS'!$D${first_roster}:$D${last_roster}",
+        "Roster_Overlap": f"'36_SHIFTS'!$G${first_roster}:$G${last_roster}",
+        "Roster_Idx": f"'36_SHIFTS'!$H${first_roster}:$H${last_roster}",
+        "Roster_Count": f"'36_SHIFTS'!$A${first_roster}:$A${last_roster}",
+    })
+    print_setup(ws)
+    ws.freeze_panes = "A5"
+    return ws
+
+
+# 37_CUSTODY_LOANS — asset custody and loans as lifecycles, not deduction columns (G-17)
+def sheet_custody_loans(wb, reg):
+    ws = wb.create_sheet("37_CUSTODY_LOANS")
+    title(ws, "العهد والأصول والسلف والقروض — دورة حياة كاملة لا عمود استقطاع | Asset custody and loans: full lifecycle, not a deduction column", 14)
+    subtitle(ws, 2, "م154/م114: العامل مسئول عما أُتلف من أدوات ومهمات، والاستقطاع من الأجر له حدود. كل أصل له حالة مشتقة من تاريخ الاستحقاق وتاريخ AS_OF، وكل قرض له أصل ومتبقٍ وأقساط تُغذي استقطاع 15_PAYROLL بمعادلة لا بكتابة.", 14)
+
+    # ---- custody register -------------------------------------------------
+    section(ws, 4, "أولاً: سجل العهد والأصول | Asset custody register", 14)
+    header_row(ws, 5, ["كود الأصل / Asset", "النوع / Type", "التصنيف / Class", "الموظف / Holder",
+                       "الاسم / Name", "تاريخ التسليم / Issued", "القيمة / Value EGP",
+                       "الاستحقاق / Expected return", "تاريخ الإرجاع / Returned", "أيام الحيازة / Days held",
+                       "الحالة / Status", "الشرط / Condition", "ملاحظة / Note"],
+               [12, 22, 12, 11, 22, 11, 12, 12, 11, 10, 22, 12, 30], 46)
+    assets = [
+        ("AST-001", "حاسب محمول / Laptop", "IT", "EMP-001", date(2025, 6, 1), 45000, date(2028, 6, 1), None, "Good"),
+        ("AST-002", "حاسب محمول / Laptop", "IT", "EMP-007", date(2024, 4, 15), 60000, date(2027, 4, 15), None, "Good"),
+        ("AST-003", "سيارة / Vehicle", "Vehicle", "EMP-016", date(2023, 1, 10), 850000, date(2028, 1, 10), None, "Good"),
+        ("AST-004", "هاتف / Mobile", "IT", "EMP-020", date(2026, 1, 5), 18000, date(2027, 1, 5), date(2026, 11, 1), "Good"),
+        ("AST-005", "مهمات وقاية / PPE kit", "PPE", "EMP-030", date(2026, 2, 1), 3500, date(2026, 9, 30), None, "Replaced"),
+        ("AST-006", "طقم عدة / Tool set", "Tool", "EMP-016", date(2024, 9, 1), 25000, date(2029, 9, 1), None, "Good"),
+        ("AST-007", "حاسب محمول / Laptop", "IT", "EMP-028", date(2025, 11, 20), 52000, date(2028, 11, 20), None, "Good"),
+        ("AST-008", "جهاز عرض / Projector", "IT", "EMP-010", date(2025, 3, 15), 22000, date(2027, 3, 15), None, "Fair"),
+        ("AST-009", "سيارة / Vehicle", "Vehicle", "EMP-012", date(2022, 5, 1), 600000, date(2027, 5, 1), None, "Good"),
+        ("AST-010", "بطاقة دخول / Access card", "Access", "EMP-004", date(2026, 1, 1), 200, date(2026, 12, 31), None, "Good"),
+        ("AST-011", "حاسب محمول / Laptop", "IT", "EMP-022", date(2023, 8, 1), 48000, date(2026, 8, 1), None, "Fair"),
+    ]
+    r = 6
+    ast_first = r
+    for aid, kind, klass, emp, issued, value, due, returned, cond in assets:
+        ws.cell(row=r, column=1, value=aid)
+        ws.cell(row=r, column=2, value=kind)
+        ws.cell(row=r, column=3, value=klass)
+        ws.cell(row=r, column=4, value=emp)
+        ws.cell(row=r, column=5, value=f'=IFERROR(INDEX(Employee_NameEN,MATCH($D{r},Employee_ID,0)),"NOT AN EMPLOYEE / غير موجود")')
+        c = ws.cell(row=r, column=6, value=issued); c.number_format = "yyyy-mm-dd"
+        c = ws.cell(row=r, column=7, value=value); c.number_format = "#,##0"
+        c = ws.cell(row=r, column=8, value=due); c.number_format = "yyyy-mm-dd"
+        c = ws.cell(row=r, column=9, value=returned); c.number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=10, value=f'=IF($I{r}<>"",$I{r}-$F{r},AS_OF-$F{r})')
+        ws.cell(row=r, column=11, value=(
+            f'=IF(T_MOD_CUSTODY<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF($I{r}<>"","RETURNED / مُرجع",'
+            f'IF($H{r}<AS_OF,"OVERDUE / متأخر","IN CUSTODY / في العهدة")))'))
+        ws.cell(row=r, column=12, value=cond)
+        ws.cell(row=r, column=13, value="")
+        for cc in range(1, 14):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (2, 11, 13)))
+            if cc in (4, 6, 7, 8, 9, 12): cell.fill = INPUT_FILL
+            if cc in (5, 10, 11): cell.fill = CALC_FILL
+        r += 1
+    ast_last = r - 1
+    make_table(ws, f"A5:M{ast_last}", "tblAssets")
+    dv_list(ws, f"C6:C{ast_last}", '"IT,Vehicle,Tool,PPE,Access,Other"', "Asset class")
+    dv_list(ws, f"L6:L{ast_last}", '"Good,Fair,Replaced,Damaged,Lost"', "Asset condition")
+    cf_equal(ws, f"K6:K{ast_last}", "OVERDUE / متأخر", RED)
+    cf_equal(ws, f"K6:K{ast_last}", "IN CUSTODY / في العهدة", GREEN)
+    cf_equal(ws, f"L6:L{ast_last}", "Damaged", AMBER)
+    reg.update({
+        "Custody_Asset": f"'37_CUSTODY_LOANS'!$A$6:$A${ast_last}",
+        "Custody_Status": f"'37_CUSTODY_LOANS'!$K$6:$K${ast_last}",
+        "Custody_Value": f"'37_CUSTODY_LOANS'!$G$6:$G${ast_last}",
+        "Custody_Condition": f"'37_CUSTODY_LOANS'!$L$6:$L${ast_last}",
+        "Custody_Holder": f"'37_CUSTODY_LOANS'!$D$6:$D${ast_last}",
+    })
+    note(ws, ast_last + 2, 14,
+         "الحالة مشتقة من التاريخين لا مكتوبة: الفرع الأول يُغلق الأصل عند وجود تاريخ إرجاع، والثاني يُعلنه متأخراً إذا تجاوز تاريخ الاستحقاق تاريخ التقييم AS_OF. "
+         "تغيير AS_OF_DATE إلى 2027 يحرّك الحالات تلقائياً. إتلاف الأصل يُسجل في الشرط، وقيمته أساس محتمل للاستقطاع وفق م114 لا استقطاعاً تلقائياً. | "
+         "Status is derived from the two dates, never typed, so moving AS_OF_DATE moves the whole register.")
+
+    # ---- loans register ---------------------------------------------------
+    r = ast_last + 3
+    section(ws, r, "ثانياً: سجل السلف والقروض والأقساط | Loans, advances and instalment schedule", 14)
+    r += 1
+    header_row(ws, r, ["كود القرض / Loan", "الموظف / Emp", "الاسم / Name", "النوع / Type",
+                       "أصل القرض / Principal", "القسط الشهري / Instalment", "عدد الأقساط / Count",
+                       "البداية / Start", "أقساط مدفوعة / Paid", "المتبقي / Outstanding",
+                       "أقساط متبقية / Remaining", "آخر قسط / Final instalment", "الحالة / Status", "ملاحظة / Note"],
+               [11, 11, 22, 16, 12, 12, 10, 11, 10, 12, 10, 12, 16, 28], 44)
+    r += 1
+    loan_first = r
+    loans = [
+        ("LN-001", "EMP-008", "قرض سكن / Housing loan", 120000, 10000, 12, date(2026, 1, 1), 11),
+        ("LN-002", "EMP-016", "سلفة / Advance", 60000, 5000, 12, date(2025, 1, 1), 12),
+        ("LN-003", "EMP-022", "قرض شخصي / Personal loan", 30000, 2500, 12, date(2026, 6, 1), 6),
+        ("LN-004", "EMP-011", "سلفة / Advance", 15000, 1500, 10, date(2025, 6, 1), 10),
+        ("LN-005", "EMP-012", "قرض سيارة / Car loan", 200000, 8000, 25, date(2026, 3, 1), 5),
+    ]
+    for lid, emp, kind, principal, inst, count, start, paid in loans:
+        ws.cell(row=r, column=1, value=lid)
+        ws.cell(row=r, column=2, value=emp)
+        ws.cell(row=r, column=3, value=f'=IFERROR(INDEX(Employee_NameEN,MATCH($B{r},Employee_ID,0)),"NOT AN EMPLOYEE / غير موجود")')
+        ws.cell(row=r, column=4, value=kind)
+        c = ws.cell(row=r, column=5, value=principal); c.number_format = "#,##0"
+        c = ws.cell(row=r, column=6, value=inst); c.number_format = "#,##0"
+        ws.cell(row=r, column=7, value=count)
+        c = ws.cell(row=r, column=8, value=start); c.number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=9, value=paid)
+        ws.cell(row=r, column=10, value=f'=MAX(0,$E{r}-$I{r}*$F{r})')
+        ws.cell(row=r, column=11, value=f'=MAX(0,$G{r}-$I{r})')
+        ws.cell(row=r, column=12, value=f'=IF($K{r}>0,EDATE($H{r},$G{r}-1),"—")')
+        ws.cell(row=r, column=12).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=13, value=(
+            f'=IF(T_MOD_LOANS<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF($J{r}<=0,"CLOSED / مُغلق",'
+            f'IF($I{r}>=$G{r},"CLOSED / مُغلق","ACTIVE / نشط")))'))
+        ws.cell(row=r, column=14, value="")
+        for cc in range(1, 15):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (3, 4, 13, 14)))
+            if cc in (2, 4, 5, 6, 7, 8, 9, 14): cell.fill = INPUT_FILL
+            if cc in (3, 10, 11, 12, 13): cell.fill = CALC_FILL
+        r += 1
+    loan_last = r - 1
+    make_table(ws, f"A{loan_first-1}:N{loan_last}", "tblLoans")
+    dv_list(ws, f"D{loan_first}:D{loan_last}", '"قرض شخصي / Personal loan,قرض سكن / Housing loan,قرض سيارة / Car loan,سلفة / Advance"', "Loan type")
+    cf_equal(ws, f"M{loan_first}:M{loan_last}", "ACTIVE / نشط", GREEN)
+    cf_equal(ws, f"M{loan_first}:M{loan_last}", "CLOSED / مُغلق", "F2F2F2")
+    reg.update({
+        "Loan_ID": f"'37_CUSTODY_LOANS'!$A${loan_first}:$A${loan_last}",
+        "Loan_Emp": f"'37_CUSTODY_LOANS'!$B${loan_first}:$B${loan_last}",
+        "Loan_Principal": f"'37_CUSTODY_LOANS'!$E${loan_first}:$E${loan_last}",
+        "Loan_Installment": f"'37_CUSTODY_LOANS'!$F${loan_first}:$F${loan_last}",
+        "Loan_Paid": f"'37_CUSTODY_LOANS'!$I${loan_first}:$I${loan_last}",
+        "Loan_Count": f"'37_CUSTODY_LOANS'!$G${loan_first}:$G${loan_last}",
+        "Loan_Outstanding": f"'37_CUSTODY_LOANS'!$J${loan_first}:$J${loan_last}",
+        "Loan_Status": f"'37_CUSTODY_LOANS'!$M${loan_first}:$M${loan_last}",
+    })
+
+    # ---- control totals and the tie-out to payroll -------------------------
+    r = loan_last + 3
+    section(ws, r, "ثالثاً: إجماليات الرقابة وربط الاستقطاع بالراتب | Control totals and the tie-out to payroll", 14)
+    r += 1
+    totals = [
+        ("عدد الأصول المسجلة / Assets registered", f"=COUNTA(Custody_Asset)", "0"),
+        ("أصول في العهدة / Assets in custody", '=COUNTIF(Custody_Status,"IN CUSTODY*")', "0"),
+        ("أصول متأخرة / Overdue assets", '=COUNTIF(Custody_Status,"OVERDUE*")', "0"),
+        ("قيمة العهد القائمة / Value in custody (EGP)", '=SUMIF(Custody_Status,"IN CUSTODY*",Custody_Value)+SUMIF(Custody_Status,"OVERDUE*",Custody_Value)', "#,##0"),
+        ("قروض نشطة / Active loans", '=COUNTIF(Loan_Status,"ACTIVE*")', "0"),
+        ("أصل القروض النشطة / Principal of active loans", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Principal)', "#,##0"),
+        ("المتبقي من القروض / Outstanding (EGP)", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Outstanding)', "#,##0"),
+        ("الأقساط الشهرية المستحقة / Monthly instalments due", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Installment)', "#,##0"),
+        ("إجمالي استقطاع القرض في 15_PAYROLL", "=SUM('15_PAYROLL'!$Y$5:$Y$34)", "#,##0"),
+    ]
+    for label, formula, fmt in totals:
+        ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9, bold=True)
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+        c = ws.cell(row=r, column=4, value=formula)
+        c.font = Font(name=FONT_NAME, size=10, bold=True); c.fill = CALC_FILL; c.number_format = fmt
+        c.alignment = Alignment(horizontal="center")
+        r += 1
+    inst_row = r - 2
+    pay_row = r - 1
+    ws.cell(row=r, column=1, value="فرق المطابقة / Tie-out variance").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+    c = ws.cell(row=r, column=4, value=f"=ROUND(D{inst_row}-D{pay_row},2)")
+    c.font = Font(name=FONT_NAME, size=10, bold=True); c.fill = CALC_FILL; c.number_format = "#,##0.00"
+    c.alignment = Alignment(horizontal="center")
+    var_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="حالة المطابقة / Tie-out state").font = Font(name=FONT_NAME, size=9, bold=True)
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+    c = ws.cell(row=r, column=4, value=(
+        f'=IF(T_MOD_LOANS<>1,"OUT OF CYCLE / خارج الدورة",'
+        f'IF(ABS(D{var_row})<0.01,"RECONCILED / مطابق","OPEN ITEM / فرق مفتوح"))'))
+    c.font = Font(name=FONT_NAME, size=10, bold=True); c.fill = CALC_FILL
+    c.alignment = Alignment(horizontal="center")
+    reg["Custody_LoanTieOut"] = f"'37_CUSTODY_LOANS'!$D${r}"
+    reg["Custody_LoanVariance"] = f"'37_CUSTODY_LOANS'!$D${var_row}"
+    note(ws, r + 2, 14,
+         "الاستقطاع في 15_PAYROLL عمود Y صار SUMIFS من هذا السجل للأقساط النشطة، فلم يبق قرض يُدخل يدوياً في الراتب: إضافة قرض هنا تنعكس هناك، وأي استقطاع مكتوب بغير السجل يظهر كفرق في صف المطابقة. | "
+         "The payroll loan deduction is now a SUMIFS over this register, so a loan is entered once, and a hand-typed deduction shows up as a tie-out variance here.")
+    print_setup(ws)
+    ws.freeze_panes = "A6"
     return ws

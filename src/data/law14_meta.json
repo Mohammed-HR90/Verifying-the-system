@@ -1,0 +1,33 @@
+{
+ "law": "قانون العمل رقم 14 لسنة 2025 — القانون المرافق",
+ "articles": 298,
+ "extracted_utc": "2026-12-05T16:00:00Z",
+ "sources": {
+  "wikisource": {
+   "url": "https://ar.wikisource.org/wiki/قانون_العمل_14_لسنة_2025_-_مصر",
+   "file": "src/data/law14_wikisource.wiki",
+   "note": "288 of 298 articles; 14 reproduce a summary ending in an ellipsis"
+  },
+  "lawhub": {
+   "url": "https://lawhub.info/eg?p=11848",
+   "file": "src/data/law14_lawhub.html.gz",
+   "note": "all 298 articles in full"
+  },
+  "egyptlaw": {
+   "url": "https://egyptlaw.ai/ar/laws/eg-egyptian-labour-law-law-14-2025",
+   "file": "src/data/law14_egyptlaw.html.gz",
+   "note": "282 articles inline; 16 are chunk references and are ignored"
+  },
+  "gazette": {
+   "url": "https://www.labour.gov.eg — الجريدة الرسمية العدد 18 (تابع) 3 مايو 2025",
+   "note": "the text of record; the three digital copies above are reproductions"
+  }
+ },
+ "problems": [],
+ "counts": {
+  "articles": 298,
+  "text_complete": 298,
+  "corroborated_by_two": 143,
+  "with_figure": 234
+ }
+}

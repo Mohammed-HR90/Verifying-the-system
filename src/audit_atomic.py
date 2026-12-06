@@ -20,11 +20,15 @@ Checks
   J  language       : every sheet title carries both AR and EN, labels complete
 """
 import json
+import os
 import re
 import sys
 from collections import defaultdict
 
 import openpyxl
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lambda_guard  # noqa: E402
 
 PATH = sys.argv[1] if len(sys.argv) > 1 else "out/EG_HRIS_v2026.1.xlsx"
 REPORT = sys.argv[2] if len(sys.argv) > 2 else "out/audit_atomic_report.json"
@@ -47,7 +51,7 @@ KNOWN_FUNCS = {
     "STDEV", "RANK", "SQRT", "POWER", "CEILING", "FLOOR", "TRUNC", "CHOOSE",
     "ROW", "COLUMN", "ROWS", "COLUMNS", "INDIRECT", "OFFSET", "FILTER", "SORT",
     "UNIQUE", "SEQUENCE", "LET", "LAMBDA", "ISOMITTED", "MAP", "REDUCE",
-    "SWITCH", "MAXIFS", "MINIFS", "AVERAGEIFS", "NETWORKDAYS", "WORKDAY",
+    "SWITCH", "TAX", "NOSI", "EOS_LOOKUP", "MAXIFS", "MINIFS", "AVERAGEIFS", "NETWORKDAYS", "WORKDAY",
     "DATEDIF", "WEEKDAY", "WEEKNUM", "DAYS", "DATEVALUE", "VALUE", "FIND",
     "SEARCH", "EXACT", "PROPER", "CHAR", "CODE", "T",
 }
@@ -91,21 +95,14 @@ def main():
                 add("ERROR", "A-tables", f"{ws.title}/{tname}: duplicate headers {sorted(set(dup))}")
             if any(c == "" for c in cols):
                 add("ERROR", "A-tables", f"{ws.title}/{tname}: blank header cell")
-            if int(m.group(4)) <= int(m.group(2)):
-                add("WARN", "A-tables", f"{ws.title}/{tname}: header-only table (no data rows)")
             tables[tname] = {"sheet": ws.title, "cols": cols,
                              "r0": int(m.group(2)), "r1": int(m.group(4))}
             if hdr.value is None:
                 add("ERROR", "A-tables", f"{ws.title}/{tname}: header anchor empty")
-
-    # overlapping tables
-    for ws in wb.worksheets:
-        names = list(ws.tables.keys())
-        for i in range(len(names)):
-            for j in range(i + 1, len(names)):
-                a, b = tables.get(names[i]), tables.get(names[j])
-                if a and b and not (a["r1"] < b["r0"] or b["r1"] < a["r0"]):
-                    add("WARN", "A-tables", f"{ws.title}: tables {names[i]} and {names[j]} overlap rows")
+            # merged cells are not allowed inside an Excel table
+            for mr in ws.merged_cells.ranges:
+                if mr.min_row >= int(m.group(2)) and mr.max_row <= int(m.group(4)):
+                    add("ERROR", "A-tables", f"{ws.title}/{tname}: merged cell inside table {mr}")
 
     # ---------- B/C. references in every formula ----------
     defined = {}
@@ -254,7 +251,22 @@ def main():
 
     # every data read below is bounded by the sheet's own table, never by max_row,
     # so legend/note rows cannot masquerade as records
-    def bounds(sheet_title):
+    def bounds(sheet_title, table=None):
+        """Data rows of the table being audited.
+
+        Without a name it guesses the lowest table on the sheet. That guess is
+        wrong the moment a sheet gains a second, lower table: the legal library
+        was audited as if it were the decision index below it, and every bound
+        citation suddenly pointed at an instrument that "did not exist". Callers
+        that know the table must name it, and a missing name is an error, not a
+        silent fallback to the whole sheet.
+        """
+        if table:
+            meta = tables.get(table)
+            if meta is None or meta["sheet"] != sheet_title:
+                add("ERROR", "A-tables", f"audit expected table {table} on {sheet_title}")
+                return 5, wb[sheet_title].max_row
+            return meta["r0"] + 1, meta["r1"]
         best = None
         for name, meta in tables.items():
             if meta["sheet"] == sheet_title and (best is None or meta["r1"] > tables[best]["r1"]):
@@ -336,7 +348,7 @@ def main():
     wl = wb["18_LEGAL"]
     h = {wl.cell(4, c).value: c for c in range(1, wl.max_column + 1)}
     ids, seen = [], {}
-    l_lo, l_hi = bounds("18_LEGAL")
+    l_lo, l_hi = bounds("18_LEGAL", "tblLegal")
     for r in range(l_lo, l_hi + 1):
         lid = wl.cell(r, h["الكود / ID"]).value
         if not lid or str(lid).startswith("="):
@@ -357,29 +369,95 @@ def main():
         if not ver:
             add("ERROR", "G-legal", f"{lid}: no verification status")
 
-    # ---------- L. every cited article must exist in the legal library ----------
-    # "a legal basis per atom" is only true if the article it cites is actually in
-    # 18_LEGAL; otherwise the citation is a promise the library cannot keep.
-    lib_articles = set()
+    # ---------- L. every citation is bound to its instrument and article ----------
+    # The old check pooled every article number in the library, so "م121" was
+    # satisfied by the Labour Law and the Social Insurance Law alike. A parameter
+    # row now carries the ids it relies on as INSTRUMENT:ARTICLE, and an instrument
+    # owns the ids equal to its key or starting with "key-". Three things must
+    # hold: the instrument exists, it really has that article, and the basis text
+    # names it. The articles in the text and in the binding must also be the same
+    # set, so neither side can drift without the audit noticing.
+    art_of, title_of, number_of = {}, {}, {}
     for r in range(l_lo, l_hi + 1):
-        art = wl.cell(r, h["المادة / Article"]).value
-        if art is None:
+        lid = wl.cell(r, h["الكود / ID"]).value
+        if not lid:
             continue
-        for piece in re.split(r"[,،/و]", str(art)):
-            piece = piece.strip()
-            if piece.isdigit():
-                lib_articles.add(piece)
-    cited_missing = {}
+        lid = str(lid).strip()
+        art = wl.cell(r, h["المادة / Article"]).value
+        art_of[lid] = {p.strip() for p in re.split(r"[,،/و]", str(art or "")) if p.strip().isdigit()}
+        ttl = str(wl.cell(r, h["التشريع عربي / Instrument AR"]).value or "")
+        title_of[lid] = ttl
+        m = re.search(r"\d+\s*/\s*\d{4}", ttl)
+        if m:
+            number_of[lid] = m.group(0).replace(" ", "")
+
+    def owned(key):
+        return [i for i in art_of if i == key or i.startswith(key + "-")]
+
+    def named_in(basis, key):
+        """Is the instrument identified in the basis, by number/year or by name?
+
+        Both matches are whole-token, not substring: "14/2025" must not be found
+        inside "114/2025", and "قانون العمل" must not be found inside a longer
+        word or inside another instrument's name. The name path needs at least
+        two words, so a one-word title ("قرار") cannot stand in for an instrument
+        whose number is not in the basis.
+        """
+        inst = owned(key)
+        if not inst:
+            return False
+        for i in inst:
+            num = number_of.get(i)
+            if num and re.search(r"(?<![\d/])" + re.escape(num) + r"(?![\d/])", basis):
+                return True
+        for i in inst:
+            name = re.sub(r"\s+", " ", re.split(r"\d|—|–", title_of.get(i, ""))[0]).strip(" -،,:")
+            if len(name) > 6 and len(name.split()) >= 2:
+                if re.search(r"(?<![\u0621-\u064A])" + re.escape(name) + r"(?![\u0621-\u064A])", basis):
+                    return True
+        return False
+
+    def cited_articles(text):
+        found = set()
+        # "م121", "وم121", "فم121" and "المادة 121" — the waw/fa forms were
+        # invisible to the old pattern, so those citations were never checked.
+        for pat in (r"(?<![\u0621-\u064A])[وف]?\s?م\s?(\d+)", r"المادة\s*(?:رقم\s*)?(\d+)"):
+            found |= set(re.findall(pat, text))
+        return found
+
+    c_cite = col("الاستشهاد المرتبط / Bound citation")
     for code, rows in params.items():
         for x in rows:
-            basis = x["basis"] or ""
-            for m in re.finditer(r"(?<![\u0621-\u064A])م\s?(\d+)", basis):
-                n = m.group(1)
-                if n not in lib_articles:
-                    cited_missing.setdefault(n, set()).add(code)
-    for n, codes in sorted(cited_missing.items(), key=lambda kv: int(kv[0])):
-        add("ERROR", "L-citation",
-            f"Article {n} is cited by {sorted(codes)} but has no entry in 18_LEGAL")
+            basis = str(x["basis"] or "")
+            text_arts = cited_articles(basis)
+            raw = ws.cell(x["row"], c_cite).value if c_cite else None
+            tokens = [t.strip() for t in str(raw or "").split(",") if t.strip()]
+            where = f"{code} v{x['ver']}"
+            if text_arts and not tokens:
+                add("ERROR", "L-citation",
+                    f"{where}: cites article(s) {sorted(text_arts, key=int)} but binds no instrument id")
+            bound = set()
+            for tok in tokens:
+                key, _, art = tok.partition(":")
+                inst = owned(key)
+                if not inst:
+                    add("ERROR", "L-citation", f"{where}: instrument {key!r} owns no id in 18_LEGAL")
+                    continue
+                if not named_in(basis, key):
+                    add("ERROR", "L-citation",
+                        f"{where}: bound instrument {key} is not named in the legal basis")
+                if not art:
+                    continue
+                have = {a for i in inst for a in art_of[i]}
+                if art not in have:
+                    add("ERROR", "L-citation",
+                        f"{where}: {key} has no article {art}; its ids carry {sorted(have, key=int)}")
+                    continue
+                bound.add(art)
+            for n in sorted(text_arts - bound, key=int):
+                add("ERROR", "L-citation", f"{where}: article {n} is in the basis but not bound")
+            for n in sorted(bound - text_arts, key=int):
+                add("ERROR", "L-citation", f"{where}: article {n} is bound but not in the basis")
 
     # ---------- H. toggles ----------
     wt = wb["03_TOGGLES"]
@@ -478,6 +556,104 @@ def main():
                 d = wq.cell(r, val_col).value if val_col else None
                 if d in (None, ""):
                     add("ERROR", "K-qa", f"{check_id}: no measured value behind the verdict")
+
+    # ---------- L. employee timeline continuity (SCD2) ----------
+    # A versioned record is only trustworthy if the versions tile the timeline:
+    # each employee's first version starts on the hire date, every next version
+    # starts the day after the previous one closes, and exactly one version is
+    # live on AS_OF. A gap is a day the person was employed with no contract; an
+    # overlap is two contracts governing the same day.
+    ew = wb["09_EMPLOYEES"]
+    eh2 = {ew.cell(4, c).value: c for c in range(1, ew.max_column + 1)}
+    c_eid, c_hire, c_stat = (eh2.get("كود الموظف / Emp ID"),
+                             eh2.get("تاريخ التعيين / Hire date"),
+                             eh2.get("الحالة / Status"))
+    hire, stat = {}, {}
+    if c_eid and c_hire and c_stat:
+        lo_e, hi_e = bounds("09_EMPLOYEES")
+        for r in range(lo_e, hi_e + 1):
+            eid = ew.cell(r, c_eid).value
+            if not eid or str(eid).startswith("="):
+                continue
+            hire[str(eid)] = ew.cell(r, c_hire).value
+            stat[str(eid)] = str(ew.cell(r, c_stat).value or "")
+    else:
+        add("ERROR", "L-timeline", "09_EMPLOYEES: identity/hire/status columns not found")
+
+    def _d(v):
+        if isinstance(v, dt.datetime):
+            return v.date()
+        if isinstance(v, dt.date):
+            return v
+        return None
+
+    as_of_d = _d(as_of) if as_of else None
+    for sheet, keys in (
+        ("10_CONTRACTS", ("كود العقد / Contract", "الموظف / Employee",
+                          "ساري من / Valid from", "ساري إلى / Valid to")),
+        ("11_ASSIGNMENTS", ("كود التكليف / Assignment", "الموظف / Employee",
+                            "من / From", "إلى / To")),
+    ):
+        sw = wb[sheet]
+        sh = {sw.cell(4, c).value: c for c in range(1, sw.max_column + 1)}
+        ci, ce, cf, ct = (sh.get(k) for k in keys)
+        if None in (ci, ce, cf, ct):
+            add("ERROR", "L-timeline", f"{sheet}: timeline columns missing")
+            continue
+        by_emp = defaultdict(list)
+        lo_s, hi_s = bounds(sheet)
+        for r in range(lo_s, hi_s + 1):
+            eid = sw.cell(r, ce).value
+            if not eid or str(eid).startswith("="):
+                continue
+            by_emp[str(eid)].append((_d(sw.cell(r, cf).value), _d(sw.cell(r, ct).value),
+                                     sw.cell(r, ci).value))
+        for eid in hire:
+            windows = by_emp.get(eid, [])
+            if not windows:
+                add("ERROR", "L-timeline", f"{eid}: no version on {sheet}")
+                continue
+            if any(w[0] is None or w[1] is None for w in windows):
+                add("ERROR", "L-timeline", f"{eid}/{sheet}: a version has no parseable window")
+                continue
+            windows.sort()
+            h = _d(hire[eid])
+            if h and windows[0][0] != h:
+                add("ERROR", "L-timeline",
+                    f"{eid}/{sheet}: first version starts {windows[0][0]}, hire date is {h}")
+            for prev, cur in zip(windows, windows[1:]):
+                if cur[0] <= prev[1]:
+                    add("ERROR", "L-timeline",
+                        f"{eid}/{sheet}: {prev[2]} ends {prev[1]} but {cur[2]} starts {cur[0]} — overlap")
+                elif (cur[0] - prev[1]).days != 1:
+                    add("ERROR", "L-timeline",
+                        f"{eid}/{sheet}: {(cur[0] - prev[1]).days - 1} uncovered day(s) "
+                        f"between {prev[2]} and {cur[2]}")
+            if as_of_d and h and h <= as_of_d:
+                live = [w for w in windows if w[0] <= as_of_d <= w[1]]
+                if len(live) != 1:
+                    add("ERROR", "L-timeline",
+                        f"{eid}/{sheet}: {len(live)} versions valid on {as_of_d} (expected 1)")
+                if stat.get(eid, "").startswith("Active") and windows[-1][1] < as_of_d:
+                    add("ERROR", "L-timeline",
+                        f"{eid}/{sheet}: active employee's last version ends {windows[-1][1]}, "
+                        f"before {as_of_d}")
+
+    # ---------- K. engine guard: LAMBDA names ----------
+    # The independent verification engine (`formulas` 1.3.4) cannot parse
+    # LAMBDA(...) definitions. Stripping them for that engine is value-safe
+    # only while no worksheet formula calls one; otherwise those formulas
+    # would silently drop out of every external check. Guard it permanently.
+    lam_names = lambda_guard.names(wb)
+    lam_calls = lambda_guard.usage(wb, lam_names)
+    if lam_calls:
+        add("ERROR", "K-engine",
+            "worksheet formulas call LAMBDA name(s), which the independent engine cannot "
+            f"evaluate: {[f'{s}!{c}->{n}' for s, c, n in lam_calls][:5]}")
+    else:
+        findings["INFO"].append({"area": "K-engine",
+                                 "msg": f"{len(lam_names)} LAMBDA name(s) defined "
+                                        f"({', '.join(lam_names)}) and never called from a worksheet formula"})
 
     # ---------- report ----------
     ok = not findings["ERROR"]

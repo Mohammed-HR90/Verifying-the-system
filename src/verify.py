@@ -6,17 +6,21 @@ import re
 import sys
 import time
 import warnings
+from datetime import timedelta
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
 
 import openpyxl  # noqa: E402
+from openpyxl.utils import get_column_letter  # noqa: E402
 import formulas  # noqa: E402
 import spec  # noqa: E402
 import calc  # noqa: E402
 import export_pii  # noqa: E402
 import retro  # noqa: E402
 import sheets_ops  # noqa: E402
+import xlsxcalc  # noqa: E402
+import lambda_guard  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out", "EG_HRIS_v2026.1.xlsx")
@@ -24,7 +28,7 @@ OUT = os.path.join(ROOT, "out", "EG_HRIS_v2026.1.xlsx")
 
 def load_values():
     t0 = time.time()
-    xl = formulas.ExcelModel().loads(OUT).finish()
+    xl = formulas.ExcelModel().loads(xlsxcalc.engine_safe(OUT)).finish()
     sol = xl.calculate()
     vals = {}
     for k, v in sol.items():
@@ -176,8 +180,8 @@ def main():
     qa_pairs = [(i, q) for i, q in qa_pairs if q is not None]
     qa_pass = sum(1 for _, q in qa_pairs if q == "PASS")
     qa_fail = [i for i, q in qa_pairs if q != "PASS"]
-    check("V08", "QA audit checks", qa_pass == len(qa_pairs) and len(qa_pairs) == 33,
-          "33", f"{qa_pass}/{len(qa_pairs)} fail={qa_fail}", "28_QA_AUDIT")
+    check("V08", "QA audit checks", qa_pass == len(qa_pairs) and len(qa_pairs) == 37,
+          "37", f"{qa_pass}/{len(qa_pairs)} fail={qa_fail}", "28_QA_AUDIT")
 
     # 5b. the QA summary must be live, correctly named, and clear of the audit table
     book = openpyxl.load_workbook(OUT)
@@ -231,7 +235,164 @@ def main():
             continue
         expected_retro += settled[0]
     retro_rows = len(sheets_ops.RETRO_ROWS)
-    actual_retro = sum(num(get("32_RETRO_PAY", f"Q{r}")) or 0 for r in range(6, 6 + retro_rows))
+    actual_retro = sum(num(get("32_RETRO_PAY", f"T{r}")) or 0 for r in range(6, 6 + retro_rows))
+    # 5f. the tax and social-insurance legs of the same settlement, recomputed
+    # here from the versions and the bracket table rather than read back.
+    exempt = num(get("01_CONTROL", f"C{row_of.get('TAX_PERSONAL_EXEMPTION', 0)}")) or 20000
+    nosi_min = num(get("01_CONTROL", f"C{row_of.get('NOSI_MIN_WAGE', 0)}")) or 2700
+    nosi_max = num(get("01_CONTROL", f"C{row_of.get('NOSI_MAX_WAGE', 0)}")) or 16700
+    nosi_ee = num(get("01_CONTROL", f"C{row_of.get('NOSI_EE_RATE', 0)}")) or 0.11
+
+    def tax_month(total):
+        net = max(0, int((total * 12 - exempt) // 10) * 10)  # ROUNDDOWN(x,-1)
+        return round(calc.tax_annual(net)[0] / 12, 2)
+
+    def flag(name):
+        ref = book.defined_names[name].attr_text  # e.g. '03_TOGGLES'!$L$29
+        sheet_ref, cell_ref = ref.split("!")
+        # L holds =IF(E="Y",1,0); read the typed switch in E, not the formula text.
+        row_ref = re.sub(r"[A-Z$]", "", cell_ref)
+        value = book[sheet_ref.strip("'")][f"E{row_ref}"].value
+        return 1 if str(value).strip().upper() in ("Y", "YES", "1", "TRUE") else 0
+
+    # "other allowances" only enters the insurable base when the fringe-benefit
+    # module is switched on — the same switch 15_PAYROLL applies.
+    fringe = flag("T_MOD_FRINGE_BENEFIT")
+
+    def insurable(version):
+        base = version["parts"]["F"] + version["parts"]["H"] + fringe * version["parts"]["I"]
+        return min(max(base, nosi_min), nosi_max)
+
+    tax_bad, nosi_bad, checked = [], [], 0
+    for i, (_rid, emp, due, paid, _reason) in enumerate(sheets_ops.RETRO_ROWS):
+        r = 6 + i
+        new_v = [v for v in versions if v["emp"] == emp and v["from"] == paid]
+        old_v = [v for v in versions if v["emp"] == emp and v["to"] == paid - timedelta(days=1)]
+        if not new_v or not old_v:
+            checked += 1
+            if abs(num(get("32_RETRO_PAY", f"N{r}")) or 0) > 0.005:
+                tax_bad.append(_rid)
+            if abs(num(get("32_RETRO_PAY", f"O{r}")) or 0) > 0.005:
+                nosi_bad.append(_rid)
+            continue
+        exp_tax = round(tax_month(sum(v["total"] for v in new_v))
+                        - tax_month(sum(v["total"] for v in old_v)), 2)
+        exp_nosi = round((insurable(new_v[0]) - insurable(old_v[0])) * nosi_ee, 2)
+        got_tax = num(get("32_RETRO_PAY", f"N{r}"))
+        got_nosi = num(get("32_RETRO_PAY", f"O{r}"))
+        if got_tax is None or abs(got_tax - exp_tax) > 0.02:
+            tax_bad.append(f"{_rid}:{got_tax}!={exp_tax}")
+        if got_nosi is None or abs(got_nosi - exp_nosi) > 0.02:
+            nosi_bad.append(f"{_rid}:{got_nosi}!={exp_nosi}")
+        checked += 1
+    check("V24", "G-07: retro Δ tax and Δ NOSI = independent recomputation per version",
+          checked == len(sheets_ops.RETRO_ROWS) and not tax_bad and not nosi_bad
+          and any((num(get("32_RETRO_PAY", f"N{6 + i}")) or 0) > 0 for i in range(len(sheets_ops.RETRO_ROWS))),
+          f"{len(sheets_ops.RETRO_ROWS)} rows, tax and NOSI differ by 0",
+          f"tax problems={tax_bad[:3] or 0}, NOSI problems={nosi_bad[:3] or 0}",
+          "brackets (05_TAX) + insurable base")
+
+    # 5g. G-08: the shift catalogue arithmetic, the roster and the ledger binding
+    def named_number(name):
+        ref = book.defined_names[name].attr_text
+        sheet_ref, cell_ref = ref.split("!")
+        return num(get(sheet_ref.strip("'"), cell_ref.replace("$", "")))
+
+    night_from = named_number("Shift_NightFrom") or 22
+    night_to = named_number("Shift_NightTo") or 6
+
+    def clock_night(start, end):
+        """Hours of [start, end) that fall inside the night window, wrapping 24:00."""
+        s0, e0 = start / 24, end / 24
+        hours = (max(0, min(e0, 1) - max(s0, night_from / 24))
+                 + max(0, min(e0, 1 + night_to / 24) - max(s0, 1))
+                 + (max(0, min(e0, night_to / 24) - s0) if s0 < night_to / 24 else 0))
+        return round(hours * 24, 2)
+
+    shift_ws = book["36_SHIFTS"]
+    codes, shift_bad = set(), []
+    for r in range(5, 5 + len(sheets_ops.SHIFT_DEFS)):
+        code = get("36_SHIFTS", f"A{r}")
+        if not code:
+            shift_bad.append(f"row {r}: no code")
+            continue
+        codes.add(code)
+        start = num(get("36_SHIFTS", f"D{r}"))
+        end = num(get("36_SHIFTS", f"E{r}"))
+        brk = num(get("36_SHIFTS", f"F{r}")) or 0
+        exp_sched = round(((end - start) % 24) - brk / 60, 2)
+        exp_night = clock_night(start, end)
+        got_sched = num(get("36_SHIFTS", f"G{r}"))
+        got_night = num(get("36_SHIFTS", f"H{r}"))
+        if got_sched is None or abs(got_sched - exp_sched) > 0.02:
+            shift_bad.append(f"{code} sched {got_sched}!={exp_sched}")
+        if got_night is None or abs(got_night - exp_night) > 0.02:
+            shift_bad.append(f"{code} night {got_night}!={exp_night}")
+
+    def named_value(name):
+        ref = book.defined_names[name].attr_text
+        sheet_ref, cell_ref = ref.split("!")
+        return book[sheet_ref.strip("'")][cell_ref.replace("$", "")].value
+
+    as_of = named_value("AS_OF")
+    if hasattr(as_of, "date"):
+        as_of = as_of.date()
+    ref = shift_ws.tables["tblRoster"].ref.split(":")
+    roster_first = int(re.sub(r"[A-Z]", "", ref[0]))
+    roster_last = int(re.sub(r"[A-Z]", "", ref[1]))
+    roster = []
+    for r in range(roster_first + 1, roster_last + 1):
+        emp = get("36_SHIFTS", f"A{r}")
+        if not emp:
+            continue
+        # dates come from the stored cells: the evaluated solution may hand back
+        # serial numbers for date-formatted cells.
+        roster.append((emp, shift_ws[f"B{r}"].value,
+                       shift_ws[f"C{r}"].value, shift_ws[f"D{r}"].value))
+
+    def as_day(value):
+        return value.date() if hasattr(value, "date") else value
+
+    def covers(row, day):
+        try:
+            return as_day(row[2]) <= as_day(day) <= as_day(row[3])
+        except TypeError:
+            return False
+
+    employees_ws = book["09_EMPLOYEES"]
+    active = [employees_ws[f"A{r}"].value for r in range(5, employees_ws.max_row + 1)
+              if str(employees_ws[f"A{r}"].value or "").startswith("EMP-")]
+    coverage_bad = [e for e in active
+                    if sum(1 for row in roster if row[0] == e and covers(row, as_of)) != 1]
+    overlap_bad = 0
+    for i, a in enumerate(roster):
+        for b in roster[i + 1:]:
+            if a[0] == b[0] and as_day(a[2]) <= as_day(b[3]) and as_day(b[2]) <= as_day(a[3]):
+                overlap_bad += 1
+
+    ts_last = table_last_row(book["13_TIMESHEET"], "tblTimesheet")
+    bound, unbound, mismatch = 0, 0, 0
+    for r in range(5, ts_last + 1):
+        code = get("13_TIMESHEET", f"O{r}")
+        if code:
+            bound += 1
+            if code not in codes:
+                unbound += 1
+            sched = num(get("13_TIMESHEET", f"D{r}"))
+            rostered = num(get("13_TIMESHEET", f"Q{r}"))
+            if sched is None or rostered is None or abs(sched - rostered) > 0.02:
+                mismatch += 1
+        else:
+            unbound += 1
+
+    check("V35", "G-08: shift hours derived, roster covers every employee once, ledger bound to it",
+          not shift_bad and not coverage_bad and overlap_bad == 0 and unbound == 0 and mismatch == 0
+          and len(codes) == len(sheets_ops.SHIFT_DEFS) and bound == ts_last - 4,
+          f"{len(codes)} shifts, {len(active)} employees covered once, {ts_last - 4} rows bound, 0 mismatch",
+          f"shift={shift_bad[:2] or 0}, uncovered={coverage_bad[:2] or 0}, overlaps={overlap_bad}, "
+          f"unbound={unbound}, sched mismatch={mismatch}",
+          "clock arithmetic + roster coverage")
+
     check("V23", "G-07: retro settlements = independent recomputation from the pay versions",
           abs(actual_retro - expected_retro) < 0.01 and actual_retro > 0,
           f"{expected_retro:,.2f} (python, calendar arithmetic)",
@@ -287,6 +448,500 @@ def main():
           expats == 2 and cap == 3 and isinstance(quota_status, str) and quota_status.startswith("COMPLIANT"),
           "2 / 3 / COMPLIANT", f"{expats} / {cap} / {quota_status}", "10% quota")
 
+    # 11b. the permit fee is looked up in the Decree 279/2025 ladder
+    import spec2
+    fee_hdr = None
+    for r in range(1, 140):
+        if get("26_EXPATS", f"A{r}") == "سنة التصريح / Permit year":
+            fee_hdr = r
+            break
+    ladder = {}
+    if fee_hdr:
+        for r in range(fee_hdr + 1, fee_hdr + 200):
+            y = num(get("26_EXPATS", f"A{r}"))
+            if y is None:
+                break
+            ladder[int(y)] = num(get("26_EXPATS", f"B{r}"))
+    ladder_ok = (len(ladder) >= 11
+                 and all(ladder.get(y) == spec2.permit_fee(y) for y in range(1, len(ladder) + 1))
+                 and ladder.get(1) == 6000 and ladder.get(3) == 9000
+                 and ladder.get(10) == 20000 and ladder.get(11) == 23000
+                 and max(ladder.values()) == 100000)
+    check("V25", "Permit-fee ladder published in the sheet equals Decree 279/2025 art. 18",
+          ladder_ok, "6,000/9,000/20,000/23,000 → cap 100,000",
+          f"{len(ladder)} years, max {max(ladder.values()) if ladder else None}", "26_EXPATS")
+
+    fee_ok, year_ok = True, True
+    checked_fees = 0
+    for r in range(5, 12):
+        eid = get("26_EXPATS", f"A{r}")
+        if not eid:
+            break
+        yr, fee = num(get("26_EXPATS", f"L{r}")), num(get("26_EXPATS", f"H{r}"))
+        want = spec2.permit_fee(int(yr)) if yr else None
+        fee_ok = fee_ok and want is not None and fee == want
+        year_ok = year_ok and yr is not None and yr >= 1
+        checked_fees += 1
+    check("V26", "Every expat fee equals the ladder value for that permit year",
+          checked_fees > 0 and fee_ok, "ladder value", "match" if fee_ok else "mismatch", "26_EXPATS H")
+    check("V27", "Permit year is derived, never typed", checked_fees > 0 and year_ok,
+          ">=1", "derived" if year_ok else "invalid", "26_EXPATS L")
+
+    # 11c. the in-sheet tax proof must be a real cross-check
+    tax_proof = []
+    for r in range(40, 70):
+        v = get("05_TAX", f"F{r}")
+        if v in ("OK", "FAIL"):
+            tax_proof.append(v)
+    check("V28", "Independent tax recomputation agrees on every worked example",
+          bool(tax_proof) and all(v == "OK" for v in tax_proof),
+          "all OK", f"{tax_proof.count('OK')}/{len(tax_proof)} OK", "05_TAX proof block")
+
+    # 11d. the renewal lead time is a dated parameter, not text
+    lead = None
+    for r in range(15, 95):
+        if get("01_CONTROL", f"A{r}") == "EXPAT_RENEWAL_LEAD_DAYS":
+            lead = num(get("01_CONTROL", f"C{r}"))
+            break
+    check("V29", "Permit renewal lead time resolves to 60 days (art. 24)", lead == 60, 60, lead,
+          "01_CONTROL snapshot")
+
+    # 11e. G-23: every party must tie on its own basis, inside the dated tolerance.
+    # Recomputed here from the raw system and external amounts, so the sheet's own
+    # verdict is never the only witness.
+    tol = num(get("01_CONTROL", f"C{row_of['RECON_TOLERANCE_EGP']}"))
+    recon_rows, recon_bad = 0, []
+
+    def tbl_bounds(sheet, table):
+        """First and last data row of an Excel table, from its own ref.
+
+        Fixed row windows silently stop checking the moment a register grows a
+        row past the window; the table knows its own extent.
+        """
+        head, foot = book[sheet].tables[table].ref.split(":")
+        return int(re.sub(r"\D", "", head)) + 1, int(re.sub(r"\D", "", foot))
+
+    r0, r1 = tbl_bounds("34_PAY_RECON", "tblRecon")
+    for r in range(r0, r1 + 1):
+        party = get("34_PAY_RECON", f"B{r}")
+        if not party:
+            continue
+        recon_rows += 1
+        sys_amt = num(get("34_PAY_RECON", f"D{r}"))
+        ext_amt = num(get("34_PAY_RECON", f"E{r}"))
+        var = num(get("34_PAY_RECON", f"F{r}"))
+        status = get("34_PAY_RECON", f"I{r}")
+        if None in (sys_amt, ext_amt, var) or tol is None:
+            recon_bad.append(f"row {r}: missing amount")
+            continue
+        if abs(var - (ext_amt - sys_amt)) > 0.005:
+            recon_bad.append(f"row {r}: variance {var} != {ext_amt} - {sys_amt}")
+        if abs(ext_amt - sys_amt) > tol:
+            recon_bad.append(f"row {r}: {party} outside tolerance {tol}")
+        if not (isinstance(status, str) and status.startswith("RECONCILED")):
+            recon_bad.append(f"row {r}: {party} status {status}")
+    check("V30", "G-23: five-party reconciliation ties every period inside the dated tolerance",
+          recon_rows >= 15 and not recon_bad and tol is not None,
+          "15 legs, 0 outside tolerance",
+          f"{recon_rows} legs, tol={tol}, problems={recon_bad[:3] or 0}", "34_PAY_RECON")
+
+    # 11f. G-24: the statutory privacy deadlines must be met and the state COMPLIANT.
+    pdpl_bad, breaches_seen = [], 0
+    b0, b1 = tbl_bounds("35_PDPL", "tblBreach")
+    for r in range(b0, b1 + 1):
+        bid = get("35_PDPL", f"A{r}")
+        if not (isinstance(bid, str) and bid.startswith("BR-")):
+            continue
+        breaches_seen += 1
+        hours = num(get("35_PDPL", f"F{r}"))
+        deadline = num(get("35_PDPL", f"G{r}"))
+        if hours is None or deadline is None or hours > deadline:
+            pdpl_bad.append(f"{bid}: {hours}h vs {deadline}h")
+        for col, label in (("H", "centre"), ("K", "subject")):
+            st = get("35_PDPL", f"{col}{r}")
+            if not (isinstance(st, str) and (st.startswith("WITHIN SLA") or st.startswith("ON TIME"))):
+                pdpl_bad.append(f"{bid} {label}: {st}")
+    requests_seen = 0
+    d0, d1 = tbl_bounds("35_PDPL", "tblDSR")
+    for r in range(d0, d1 + 1):
+        rid = get("35_PDPL", f"A{r}")
+        if not (isinstance(rid, str) and rid.startswith("DSR-")):
+            continue
+        requests_seen += 1
+        st = get("35_PDPL", f"H{r}")
+        if not (isinstance(st, str) and st.startswith("ON TIME")):
+            pdpl_bad.append(f"{rid}: {st}")
+    pdpl_at = named_target("PDPL_Status")
+    pdpl_state = get(*pdpl_at) if pdpl_at else None
+    check("V31", "G-24: breach (72h / 3 working days) and request (6 working days) deadlines met",
+          breaches_seen >= 3 and requests_seen >= 4 and not pdpl_bad
+          and isinstance(pdpl_state, str) and pdpl_state.startswith("COMPLIANT"),
+          "3+ breaches, 4+ requests, COMPLIANT",
+          f"{breaches_seen} breaches, {requests_seen} requests, {pdpl_state}, {pdpl_bad[:3] or 0}",
+          "35_PDPL")
+
+    # 11g. named-decision index: every decision the library holds is indexed, and
+    # every instrument any parameter cites resolves to a library id. The second
+    # half is the one that matters: a citation pointing outside the library would
+    # otherwise read as a satisfied basis.
+    import spec2
+    dec_bad, dec_seen = [], 0
+    k0, k1 = tbl_bounds("18_LEGAL", "tblDecisions")
+    indexed = {}
+    for r in range(k0, k1 + 1):
+        key = get("18_LEGAL", f"A{r}")
+        if not key:
+            continue
+        dec_seen += 1
+        indexed[key] = (num(get("18_LEGAL", f"G{r}")), num(get("18_LEGAL", f"H{r}")),
+                        get("18_LEGAL", f"I{r}"))
+    expected = [row[0] for row in spec2.LEGAL
+                if row[0].startswith("NWC-") or re.fullmatch(r"DEC-\d+-\d{4}", row[0])]
+    for key in expected:
+        if key not in indexed:
+            dec_bad.append(f"{key} not indexed")
+        else:
+            arts, cites, status = indexed[key]
+            if arts is None or arts < 1:
+                dec_bad.append(f"{key}: article rows {arts}")
+            if not (isinstance(status, str) and status.startswith("INDEXED")):
+                dec_bad.append(f"{key}: status {status}")
+    lt0, lt1 = tbl_bounds("18_LEGAL", "tblLegal")
+    lib_ids = {get("18_LEGAL", f"A{r}") for r in range(lt0, lt1 + 1)}
+    p0, p1 = tbl_bounds("04_PARAMS", "tblParams")
+    orphan_cites = 0
+    for r in range(p0, p1 + 1):
+        citation = get("04_PARAMS", f"P{r}")
+        if not isinstance(citation, str) or not citation:
+            continue
+        for token in re.split(r"\s*,\s*", citation):
+            if not token:
+                continue
+            instrument = token.split(":")[0]
+            if not any(i == instrument or (isinstance(i, str) and i.startswith(instrument + "-"))
+                       for i in lib_ids):
+                orphan_cites += 1
+    check("V32", "Named decisions are indexed and every bound citation resolves inside the library",
+          dec_seen == len(expected) and not dec_bad and orphan_cites == 0,
+          f"{len(expected)} decisions indexed, 0 citations outside the library",
+          f"{dec_seen} indexed, problems={dec_bad[:3] or 0}, orphan citations={orphan_cites}",
+          "18_LEGAL index")
+
+    # 11g2. legal coverage: the annexed Labour Law has 298 articles, each one must
+    # have a coverage row, the five Books must partition 1..298 without a gap, and
+    # the converted count must equal the library's own L14 rows. Every value here
+    # is produced by the workbook's formulas, so this checks the derivation too.
+    c0, c1 = tbl_bounds("18_LEGAL", "tblArticleCoverage")
+    l0, l1 = tbl_bounds("18_LEGAL", "tblLegal")
+    articles = [num(get("18_LEGAL", f"A{r}")) for r in range(c0, c1 + 1)]
+    statuses = [get("18_LEGAL", f"F{r}") for r in range(c0, c1 + 1)]
+    books = [get("18_LEGAL", f"B{r}") for r in range(c0, c1 + 1)]
+    converted = sum(1 for s in statuses if isinstance(s, str) and s.startswith("CONVERTED"))
+    library_l14 = sum(1 for r in range(l0, l1 + 1)
+                      if str(get("18_LEGAL", f"A{r}") or "").startswith("L14-"))
+    book_edges = {1: "Book One", 16: "Book Two", 86: "Book Three", 242: "Book Four", 275: "Book Five"}
+    book_bad = [n for n, prefix in book_edges.items()
+                if n - 1 >= len(books) or not str(books[n - 1] or "").startswith(prefix)]
+    cov_bad = []
+    if len(articles) != 298 or articles != list(range(1, 299)):
+        cov_bad.append(f"rows={len(articles)} expected 298 numbered 1..298")
+    if any(not (isinstance(s, str) and (s.startswith("CONVERTED") or s.startswith("NOT CONVERTED")))
+           for s in statuses):
+        cov_bad.append("a status is neither CONVERTED nor NOT CONVERTED")
+    if converted != library_l14:
+        cov_bad.append(f"converted={converted} but library holds {library_l14} L14 rows")
+    if book_bad:
+        cov_bad.append(f"book mapping wrong at articles {book_bad}")
+
+    # The map must now carry the article itself, not only its number: a verbatim
+    # excerpt, the Bab/Fasl path, a domain, and whether the text carries a statutory
+    # figure. Those four columns are what turns "241 articles are not converted"
+    # into a corpus counsel can read article by article.
+    import law14
+    allowed_domains = set(law14.DOMAIN_NAMES)
+    texts, domains, figures, sources = [], [], [], []
+    for r in range(c0, c1 + 1):
+        texts.append(get("18_LEGAL", f"L{r}"))
+        domains.append(get("18_LEGAL", f"J{r}"))
+        figures.append(get("18_LEGAL", f"K{r}"))
+        sources.append(get("18_LEGAL", f"M{r}"))
+    text_bad = [n for n, t in zip(articles, texts) if not isinstance(t, str) or len(t.strip()) < 40]
+    domain_bad = [n for n, d in zip(articles, domains) if d not in allowed_domains]
+    figure_bad = [n for n, f in zip(articles, figures) if f not in ("Yes", "No")]
+    source_bad = [n for n, s in zip(articles, sources)
+                  if not (isinstance(s, str) and re.search(r"\((?:1|2|3)/3\)$", s))]
+    if text_bad:
+        cov_bad.append(f"{len(text_bad)} articles carry no text (first: {text_bad[:3]})")
+    if domain_bad:
+        cov_bad.append(f"{len(domain_bad)} articles have a domain outside the triage list")
+    if figure_bad:
+        cov_bad.append(f"{len(figure_bad)} articles have no Yes/No figure flag")
+    if source_bad:
+        cov_bad.append(f"{len(source_bad)} articles have no source/corroboration stamp")
+    text_count = num(get("18_LEGAL", f"D{c1 + 6}"))
+    corroborated = num(get("18_LEGAL", f"D{c1 + 7}"))
+    figures_count = num(get("18_LEGAL", f"D{c1 + 8}"))
+    if text_count != 298:
+        cov_bad.append(f"text counter reads {text_count}, expected 298")
+    if not corroborated or corroborated < 100:
+        cov_bad.append(f"only {corroborated} articles are corroborated by two or more sources")
+    if not figures_count or figures_count < 100:
+        cov_bad.append(f"only {figures_count} articles flagged as carrying a statutory figure")
+
+    check("V36", "G-01: all 298 annexed-law articles carry their text, path, domain and source stamp",
+          not cov_bad and converted > 0,
+          f"298 rows with text, {library_l14} cited, {int(corroborated or 0)} corroborated 2+/3, "
+          f"{int(figures_count or 0)} with a statutory figure",
+          f"{len(articles)} rows, {converted} cited of {library_l14} in library, "
+          f"text={text_count}, corroborated={corroborated}, figures={figures_count}, problems={cov_bad[:2] or 0}",
+          "18_LEGAL tblArticleCoverage")
+
+    # 11g3. G-17: custody and loans are lifecycles. Every asset status must follow
+    # from its own two dates and AS_OF, and the loan register must tie to the payroll
+    # deduction for the same month — a register that says one thing and a payslip
+    # that says another is exactly the defect this module exists to remove.
+    a0, a1 = tbl_bounds("37_CUSTODY_LOANS", "tblAssets")
+    as_of = get("01_CONTROL", "C4")  # AS_OF_DATE, the first control on 01_CONTROL
+    asset_bad, in_custody = [], 0
+    for r in range(a0, a1 + 1):
+        aid = get("37_CUSTODY_LOANS", f"A{r}")
+        issued = get("37_CUSTODY_LOANS", f"F{r}")
+        returned = get("37_CUSTODY_LOANS", f"I{r}")
+        due = get("37_CUSTODY_LOANS", f"H{r}")
+        days = num(get("37_CUSTODY_LOANS", f"J{r}"))
+        status = get("37_CUSTODY_LOANS", f"K{r}")
+        holder = get("37_CUSTODY_LOANS", f"D{r}")
+        if not aid or not holder:
+            asset_bad.append(f"row {r}: asset or holder missing")
+        if days is None or days < 0:
+            asset_bad.append(f"{aid}: days held {days}")
+        if isinstance(status, str) and status.startswith("IN CUSTODY"):
+            in_custody += 1
+            if not (due and as_of and due >= as_of):
+                asset_bad.append(f"{aid}: in custody but past its return date")
+        elif isinstance(status, str) and status.startswith("OVERDUE"):
+            in_custody += 1
+            if not (due and as_of and due < as_of):
+                asset_bad.append(f"{aid}: marked overdue but not past its return date")
+        elif isinstance(status, str) and status.startswith("RETURNED"):
+            if not returned or (issued and returned < issued):
+                asset_bad.append(f"{aid}: returned without a valid return date")
+        else:
+            asset_bad.append(f"{aid}: status {status!r} is not a custody state")
+    l0, l1 = tbl_bounds("37_CUSTODY_LOANS", "tblLoans")
+    loan_bad, monthly, outstanding, active = [], 0.0, 0.0, 0
+    for r in range(l0, l1 + 1):
+        lid = get("37_CUSTODY_LOANS", f"A{r}")
+        principal = num(get("37_CUSTODY_LOANS", f"E{r}"))
+        inst = num(get("37_CUSTODY_LOANS", f"F{r}"))
+        count = num(get("37_CUSTODY_LOANS", f"G{r}"))
+        paid = num(get("37_CUSTODY_LOANS", f"I{r}"))
+        out = num(get("37_CUSTODY_LOANS", f"J{r}"))
+        remaining = num(get("37_CUSTODY_LOANS", f"K{r}"))
+        status = get("37_CUSTODY_LOANS", f"M{r}")
+        if None in (principal, inst, count, paid, out, remaining):
+            loan_bad.append(f"row {r}: a loan figure is missing")
+            continue
+        if abs(out - max(0.0, principal - paid * inst)) > 0.005:
+            loan_bad.append(f"{lid}: outstanding {out} != principal - paid x instalment")
+        if abs(remaining - max(0.0, count - paid)) > 0.005:
+            loan_bad.append(f"{lid}: remaining {remaining} != count - paid")
+        if out > principal + 0.005 or out < -0.005:
+            loan_bad.append(f"{lid}: outstanding {out} outside 0..principal")
+        if isinstance(status, str) and status.startswith("ACTIVE"):
+            active += 1
+            monthly += inst
+            outstanding += out
+            if out <= 0:
+                loan_bad.append(f"{lid}: active with nothing outstanding")
+        elif isinstance(status, str) and status.startswith("CLOSED"):
+            if out > 0.005:
+                loan_bad.append(f"{lid}: closed with {out} outstanding")
+        else:
+            loan_bad.append(f"{lid}: status {status!r} is not a loan state")
+    pay_loans = sum(num(get("15_PAYROLL", f"Y{r}")) or 0 for r in range(5, 35))
+    if abs(pay_loans - monthly) > 0.01:
+        loan_bad.append(f"payroll loan deductions {pay_loans} != instalments due {monthly}")
+    tie = None
+    for r in range(l1 + 1, l1 + 20):
+        label = get("37_CUSTODY_LOANS", f"A{r}")
+        if isinstance(label, str) and "Tie-out variance" in label:
+            tie = r
+            break
+    if tie is None:
+        loan_bad.append("tie-out row not found")
+    taper = num(get("37_CUSTODY_LOANS", f"D{tie}")) if tie else None
+    tstate = get("37_CUSTODY_LOANS", f"D{tie + 1}") if tie else None
+    if taper is None or abs(taper) > 0.01:
+        loan_bad.append(f"tie-out variance {taper}")
+    if not (isinstance(tstate, str) and tstate.startswith("RECONCILED")):
+        loan_bad.append(f"tie-out state {tstate!r}")
+    check("V37", "G-17: custody status derives from dates and loans tie to the payroll deduction",
+          not asset_bad and not loan_bad and in_custody > 0 and active > 0,
+          f"{a1 - a0 + 1} assets ({in_custody} held), {active} active loans, "
+          f"instalments {monthly:,.0f} = payroll, variance 0",
+          f"{a1 - a0 + 1} assets ({in_custody} held), {active} active loans, "
+          f"instalments {monthly:,.0f}, payroll {pay_loans:,.0f}, outstanding {outstanding:,.0f}, "
+          f"problems={(asset_bad + loan_bad)[:3] or 0}",
+          "37_CUSTODY_LOANS")
+
+    # 11g4. G-18/G-19: two dated cycles per employee with a calibration adjustment,
+    # and a succession matrix whose coverage ratio is derived from its own rows.
+    p0, p1 = tbl_bounds("22_PERFORMANCE", "tblPerfScores")
+    cycle_bad, finals, cycles_seen, band_of = [], [], set(), {}
+    for r in range(p0, p1 + 1):
+        cycle = get("22_PERFORMANCE", f"B{r}")
+        goals = num(get("22_PERFORMANCE", f"C{r}"))
+        comp = num(get("22_PERFORMANCE", f"D{r}"))
+        weighted = num(get("22_PERFORMANCE", f"E{r}"))
+        adj = num(get("22_PERFORMANCE", f"F{r}"))
+        final = num(get("22_PERFORMANCE", f"G{r}"))
+        band = get("22_PERFORMANCE", f"H{r}")
+        if None in (goals, comp, weighted, adj, final):
+            cycle_bad.append(f"row {r}: a cycle figure is missing")
+            continue
+        cycles_seen.add(cycle)
+        if abs(final - round(weighted + adj, 1)) > 0.05:
+            cycle_bad.append(f"row {r}: final {final} != weighted + calibration")
+        if weighted < 0 or weighted > 100:
+            cycle_bad.append(f"row {r}: weighted {weighted} outside 0..100")
+        # The thresholds themselves live in 04_PARAMS; what must hold here is that the
+        # band is monotone in the final score: the same score never lands in two
+        # bands, and a lower score never earns a higher band.
+        if band not in ("A", "B", "C", "D"):
+            cycle_bad.append(f"row {r}: band {band!r} is not A-D")
+        if final in band_of and band_of[final] != band:
+            cycle_bad.append(f"final {final} maps to both {band_of[final]} and {band}")
+        band_of[final] = band
+        finals.append(final)
+    rank = {"A": 3, "B": 2, "C": 1, "D": 0}
+    for lo, hi in ((min(finals), max(finals)),):
+        for f1, b1 in band_of.items():
+            for f2, b2 in band_of.items():
+                if f1 < f2 and rank[b1] > rank[b2]:
+                    cycle_bad.append(f"band not monotone: {f1}->{b1} but {f2}->{b2}")
+    if len(cycles_seen) < 2 or (p1 - p0 + 1) < 60:
+        cycle_bad.append(f"only {len(cycles_seen)} cycles and {p1 - p0 + 1} cycle rows")
+    s0, s1 = tbl_bounds("22_PERFORMANCE", "tblSuccession")
+    succ_bad, ready, roles = [], 0, 0
+    for r in range(s0, s1 + 1):
+        role = get("22_PERFORMANCE", f"A{r}")
+        inc = get("22_PERFORMANCE", f"B{r}")
+        s1c = get("22_PERFORMANCE", f"C{r}")
+        r1c = get("22_PERFORMANCE", f"D{r}")
+        status = get("22_PERFORMANCE", f"I{r}")
+        if not role or not inc:
+            succ_bad.append(f"row {r}: role or incumbent missing")
+            continue
+        roles += 1
+        if not s1c or s1c == "—":
+            succ_bad.append(f"{role}: no first successor")
+        if isinstance(status, str) and status.startswith("READY NOW"):
+            ready += 1
+        elif not (isinstance(status, str) and status.startswith("DEVELOPING")):
+            succ_bad.append(f"{role}: coverage state {status!r}")
+        if isinstance(status, str) and status.startswith("READY NOW") and r1c != "Ready now":
+            succ_bad.append(f"{role}: ready-now label with readiness {r1c!r}")
+    coverage_cell = None
+    for r in range(s1 + 1, s1 + 12):
+        label = get("22_PERFORMANCE", f"A{r}")
+        if isinstance(label, str) and "Coverage" in label:
+            coverage_cell = num(get("22_PERFORMANCE", f"B{r}"))
+            break
+    want_cov = (ready / roles) if roles else 0
+    if coverage_cell is None or abs(coverage_cell - want_cov) > 0.005:
+        succ_bad.append(f"coverage {coverage_cell} != {want_cov:.3f}")
+    check("V38", "G-18/G-19: two calibrated cycles per employee and a derived succession coverage",
+          not cycle_bad and not succ_bad and roles >= 6 and want_cov >= 0.25,
+          f"{p1 - p0 + 1} cycle rows over 2 cycles, {roles} critical roles, coverage {want_cov:.0%}",
+          f"{p1 - p0 + 1} rows, cycles={sorted(cycles_seen)}, roles={roles}, ready={ready}, "
+          f"coverage={want_cov:.3f}, problems={(cycle_bad + succ_bad)[:3] or 0}",
+          "22_PERFORMANCE")
+
+    # 11h. leave liability: the ledger must roll forward month by month and close at
+    # the same statutory balance the leave engine computes, with the liability valued
+    # at the daily wage. Both sides are recomputed here from the sheet's own inputs.
+    lv0, lv1 = tbl_bounds("14_LEAVE", "tblLeave")
+    balance = {get("14_LEAVE", f"A{r}"): num(get("14_LEAVE", f"O{r}")) for r in range(lv0, lv1 + 1)}
+    day_tol = num(get("01_CONTROL", f"C{row_of['LEAVE_LIABILITY_TOLERANCE_DAYS']}"))
+    liab_bad, liab_rows, liab_total = [], 0, 0.0
+    q0, q1 = tbl_bounds("14_LEAVE", "tblLeaveLiability")
+    for r in range(q0, q1 + 1):
+        emp = get("14_LEAVE", f"A{r}")
+        if not emp:
+            continue
+        liab_rows += 1
+        accrual = num(get("14_LEAVE", f"C{r}"))
+        prev = 0.0
+        for m in range(12):
+            taken = num(get("14_LEAVE", f"{get_column_letter(4 + 2*m)}{r}"))
+            closing = num(get("14_LEAVE", f"{get_column_letter(5 + 2*m)}{r}"))
+            if None in (accrual, taken, closing):
+                liab_bad.append(f"row {r}: missing figure")
+                break
+            if abs(closing - (prev + accrual - taken)) > 0.005:
+                liab_bad.append(f"row {r} month {m+1}: {closing} != {prev}+{accrual}-{taken}")
+                break
+            # A month may close negative: taking leave before it is accrued is
+            # advance leave, which the statute allows. Only the closing balance is
+            # held to the engine's figure.
+            prev = closing
+        want = balance.get(emp)
+        if want is None or day_tol is None or abs(prev - want) > day_tol:
+            liab_bad.append(f"{emp}: ledger {prev} vs engine {want}")
+        daily = num(get("14_LEAVE", f"AB{r}"))
+        value = num(get("14_LEAVE", f"AC{r}"))
+        if daily is None or value is None or abs(value - round(prev * daily, 2)) > 0.02:
+            liab_bad.append(f"{emp}: liability {value} != {prev}x{daily}")
+        else:
+            liab_total += value
+        status = get("14_LEAVE", f"AD{r}")
+        if not (isinstance(status, str) and status.startswith("RECONCILED")):
+            liab_bad.append(f"{emp}: status {status}")
+    liab_at = named_target("LeaveLiab_State")
+    liab_state = get(*liab_at) if liab_at else None
+    gl_at = named_target("LeaveLiab_GL")
+    gl_total = num(get(*gl_at)) if gl_at else None
+    egp_tol = num(get("01_CONTROL", f"C{row_of['LEAVE_LIABILITY_TOLERANCE_EGP']}"))
+    check("V33", "Leave-liability ledger rolls forward and closes at the statutory balance",
+          liab_rows >= 30 and not liab_bad and day_tol is not None and egp_tol is not None
+          and gl_total is not None and abs(gl_total - liab_total) <= egp_tol
+          and isinstance(liab_state, str) and liab_state.startswith("RECONCILED"),
+          f"{len(balance)} employees, daily tolerance {day_tol}",
+          f"{liab_rows} rows, value {round(liab_total, 2)}, GL {gl_total}, state {liab_state}, "
+          f"problems={liab_bad[:3] or 0}", "14_LEAVE ledger")
+
+    # 11i. G-25: every sampled document line must carry one reference and agree across
+    # the voucher, the bank statement and the ledger inside the dated tolerance.
+    ln0, ln1 = tbl_bounds("34_PAY_RECON", "tblLineMatch")
+    refs, line_bad, line_rows = set(), [], 0
+    for r in range(ln0, ln1 + 1):
+        line_id = get("34_PAY_RECON", f"A{r}")
+        if not line_id:
+            continue
+        line_rows += 1
+        ref = get("34_PAY_RECON", f"D{r}")
+        reg_amt = num(get("34_PAY_RECON", f"E{r}"))
+        bank = num(get("34_PAY_RECON", f"F{r}"))
+        gl = num(get("34_PAY_RECON", f"G{r}"))
+        status = get("34_PAY_RECON", f"J{r}")
+        if ref in refs:
+            line_bad.append(f"{line_id}: duplicate reference {ref}")
+        refs.add(ref)
+        if None in (reg_amt, bank, gl) or tol is None:
+            line_bad.append(f"{line_id}: missing amount")
+        elif abs(bank - reg_amt) > tol or abs(gl - reg_amt) > tol:
+            line_bad.append(f"{line_id}: bank {bank} / GL {gl} vs register {reg_amt}")
+        if not (isinstance(status, str) and (status.startswith("MATCHED") or status.startswith("ROUNDING"))):
+            line_bad.append(f"{line_id}: status {status}")
+    recon_at = named_target("Recon_State")
+    recon_state = get(*recon_at) if recon_at else None
+    check("V34", "G-25: document lines match by reference across voucher, bank and ledger",
+          line_rows >= 12 and not line_bad
+          and isinstance(recon_state, str) and recon_state.startswith("ALL PARTIES"),
+          "12 lines, all matched, state ALL PARTIES RECONCILED",
+          f"{line_rows} lines, state {recon_state}, problems={line_bad[:3] or 0}", "34_PAY_RECON lines")
+
     # 12. feature-flag integrity: no orphan toggle, no ungated module formula
     def qa_row(num):
         for r in range(5, 60):
@@ -308,6 +963,17 @@ def main():
     missing_refs = integrity.undefined_names(openpyxl.load_workbook(OUT))
     check("V19", "Every name used in a formula is defined", not missing_refs, 0,
           len(missing_refs), "static name audit")
+
+    # V39: permanent guard for the engine gap. `formulas` 1.3.4 cannot parse
+    # LAMBDA definitions, so the engine-safe copy strips them; that is only
+    # value-identical while no worksheet formula calls a LAMBDA name. If one
+    # ever does, this check fails loudly instead of the pipeline breaking.
+    guard_book = openpyxl.load_workbook(OUT)
+    lam_names = lambda_guard.names(guard_book)
+    lam_calls = lambda_guard.usage(guard_book, lam_names)
+    check("V39", "LAMBDA name(s) %s are defined and never called from a worksheet formula "
+          "(the engine-safe copy stays value-identical)" % (", ".join(lam_names) or "(none)"),
+          not lam_calls, 0, len(lam_calls), "static LAMBDA guard")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

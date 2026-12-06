@@ -16,7 +16,10 @@ Exit status is non-zero when any comparable cell disagrees. Cells produced by
 only one engine are counted, not failed: the Python engine skips some text and
 empty results, which is a coverage fact worth seeing, not a contradiction.
 """
+import hashlib
 import json
+import numbers
+import time
 import os
 import sys
 import warnings
@@ -42,8 +45,15 @@ def number(value):
         return (datetime(value.year, value.month, value.day) - EPOCH).days
     if isinstance(value, clock):
         return (value.hour * 3600 + value.minute * 60 + value.second) / 86400.0
-    if isinstance(value, (int, float)):
-        return float(value)
+    # numbers.Real also covers the numpy scalars the `formulas` engine returns
+    # for NETWORKDAYS.INTL and friends; without this they fell through to a
+    # string comparison against LibreOffice's number and looked like a
+    # disagreement when both engines had computed the same value.
+    if isinstance(value, numbers.Real) and not isinstance(value, bool):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
     return None
 
 
@@ -99,6 +109,8 @@ def main():
 
     report = {
         "workbook": os.path.basename(SRC),
+        "checked_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "workbook_sha256": hashlib.sha256(open(str(SRC), "rb").read()).hexdigest(),
         "libreoffice_seconds": round(office_seconds, 1),
         "libreoffice_cells": len(office),
         "formulas_cells": len(python_engine),

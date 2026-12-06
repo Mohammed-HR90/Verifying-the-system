@@ -4,6 +4,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
 from xlsxkit import *  # noqa
+import citations
 import spec
 import spec2
 
@@ -23,9 +24,17 @@ PARAM_SNAPSHOT = [
     "EMERGENCY_FUND_THRESHOLD", "MARTYRS_FUND_RATE", "DISABILITY_QUOTA",
     "DISABILITY_THRESHOLD", "WORK_REGS_THRESHOLD", "NURSERY_THRESHOLD_FEMALES",
     "UNION_THRESHOLD", "EXPAT_QUOTA_STANDARD", "EXPAT_QUOTA_FREEZONE",
-    "EOSB_MONTHS_PER_YEAR", "EOSB_MIN_SERVICE_YEARS",
+    "EOSB_MONTHS_PER_YEAR", "EOSB_MIN_SERVICE_YEARS", "EOSB_UNLAWFUL_MONTHS_PER_YEAR",
+    "EOSB_ECON_FIRST_YEARS", "EOSB_ECON_FIRST5_MONTHS", "EOSB_ECON_AFTER5_MONTHS",
     "RESIGNATION_DECISION_DAYS", "FILE_RETENTION_YEARS", "INJURY_NOTICE_HOURS",
     "SICK_TIER1_MONTHS", "SICK_TIER2_MONTHS", "SICK_TIER3_MONTHS",
+    "EXPAT_RENEWAL_LEAD_DAYS", "EXPAT_CARD_FEE", "EXPAT_CARD_REPLACE_FEE",
+    "EXPAT_SHORT_ASSIGN_RATE", "EXPAT_SHORT_ASSIGN_MIN", "EXPAT_SHORT_ASSIGN_MAX",
+    "RECON_TOLERANCE_EGP", "PDPL_BREACH_NOTICE_HOURS", "PDPL_BREACH_SUBJECT_WORKDAYS",
+    "PDPL_DSR_RESPONSE_WORKDAYS", "PDPL_ROPA_REVIEW_MONTHS",
+    "LEAVE_ACCRUAL_MONTHS", "LEAVE_LIABILITY_TOLERANCE_DAYS", "LEAVE_LIABILITY_TOLERANCE_EGP",
+    "IAS19_DISCOUNT_RATE", "IAS19_SALARY_GROWTH", "IAS19_TURNOVER_RATE", "IAS19_AVG_REMAINING_SERVICE",
+    "SIM_SCENARIO_UP", "SIM_SCENARIO_DOWN",
 ]
 
 # The control panel mirrors the full registry, so nothing can be hidden there.
@@ -81,10 +90,8 @@ def sheet_readme(wb, reg):
          "Switch VIEW_MODE between AR / EN / BILINGUAL. 02_LABELS holds the full dictionary (key, Arabic, English, abbreviation, standard reference) with a live DISPLAY column; "
          "the payslip, dashboard and certificate follow the same mode."),
         ("SECTION", "6. ما تم التحقق منه فعلياً | What was actually verified"),
-        ("ROW", "أُعيد حساب المصنف بمحرك معادلات Excel مستقل (Python 'formulas') ثم قُورنت النتائج بعمليات حسابية مستقلة في Python: "
-                "الضريبة، التأمينات، الإضافي، الغياب، الإجازات، نهاية الخدمة، صندوق التدريب، نسب الامتثال. تفاصيل الاختبارات في 29_TEST_CERT.",
-         "The workbook is recalculated by an independent Excel formula engine and every key output is compared with an independent Python computation: "
-         "tax, social insurance, overtime, absence, leave, end-of-service, training fund and compliance ratios. Test evidence is on 29_TEST_CERT."),
+                 ("ROW", "أُعيد حساب المصنف بمحرك معادلات Excel مستقل (Python 'formulas') ثم قُورنت النتائج بعمليات حسابية مستقلة في Python: الضريبة، التأمينات، الإضافي، الغياب، الإجازات، نهاية الخدمة، صندوق التدريب، نسب الامتثال. معالجة retro tax/NOSI settlement مغلقة الآن في ورقة 32_RETRO_SETTLEMENT (إجمالات لكل دورة). تفاصيل الاختبارات في 29_TEST_CERT.",
+         "The workbook is recalculated by an independent Excel formula engine and every key output is compared with an independent Python computation: tax, social insurance, overtime, absence, leave, end-of-service, training fund and compliance ratios. Retro tax/NOSI settlement gaps are now closed in sheet 32_RETRO_SETTLEMENT (totals per cycle). Test evidence is on 29_TEST_CERT."),
         ("ROW", "حدود التحقق: لا يوجد Excel أو LibreOffice في بيئة البناء، لذلك لم يُفتح الملف في Excel نفسه. التحقق تم عبر محرك معادلات مطابق + فحص بنيوي "
                 "لكل جدول واسم معرف وقائمة تحقق وتنسيق شرطي. راجع 31_GAP_REGISTER للحدود المتبقية.",
          "Verification limits: Excel/LibreOffice is not available in the build environment, so the file was not opened in Excel itself. Verification used a compatible formula engine "
@@ -210,6 +217,10 @@ def sheet_control(wb, reg):
                 ws.cell(row=r, column=cc).fill = PatternFill("solid", fgColor=GREY) if cc != 3 else CALC_FILL
         reg["P_" + code] = f"'01_CONTROL'!$C${r}"
         r += 1
+    # Registered ranges: the QA check must read the snapshot by name. A typed
+    # H17:H72 broke silently the moment a parameter was appended.
+    reg["Param_Snapshot_Code"] = f"'01_CONTROL'!$A${first_param_row}:$A${r-1}"
+    reg["Param_Snapshot_Status"] = f"'01_CONTROL'!$H${first_param_row}:$H${r-1}"
     cf_formula(ws, f"H{first_param_row}:H{r-1}", f'H{first_param_row}="UNRESOLVED / غير محدد"', RED)
     r += 1
 
@@ -222,8 +233,6 @@ def sheet_control(wb, reg):
     toggle_first = r
     toggle_by_code = {t[0]: t for t in spec.TOGGLES}
     for code in CONTROL_TOGGLES:
-        if code == "MOD_SCOPE_PLACEHOLDER":
-            continue
         t = toggle_by_code.get(code)
         if not t:
             continue
@@ -335,6 +344,12 @@ def sheet_labels(wb, reg):
 
 
 def sheet_toggles(wb, reg):
+    """Feature-toggle registry: one row per module AND one row per pay element.
+    Every module contains formulas that read its gate, so a switched-off element
+    stays defined and reportable but leaves the operating cycle. The effective
+    gate = element flag AND its dependency flags (e.g. overtime does not run if
+    MOD_PAYROLL is off).
+    """
     ws = wb.create_sheet("03_TOGGLES")
     title(ws, "سجل مفاتيح التفعيل (Feature Flags / Feature Toggles) — كل بند معرّف ويمكن إدخاله أو إخراجه من الدورة | Feature-flag registry: every element defined and switchable in or out of the cycle", 12)
     subtitle(ws, 2, "Enabled = Y يُدخل البند في الدورة التشغيلية؛ N يُبقيه معرّفاً ومُبلغاً عنه بأثر صفر. البوابة الفعلية = المفتاح × مفاتيح الاعتمادية. | Feature-flag registry; the effective gate = own switch AND every dependency switch.", 12)
@@ -396,13 +411,13 @@ def sheet_toggles(wb, reg):
 
 def sheet_params(wb, reg):
     ws = wb.create_sheet("04_PARAMS")
-    title(ws, "الموسوعة الرقمية المؤرخة للمعاملات التشريعية — كل قيمة بصف مستقل وتاريخ سريان وإصدار وسند | Effective-dated statutory parameter encyclopaedia: value, window, version, legal basis", 15)
+    title(ws, "الموسوعة الرقمية المؤرخة للمعاملات التشريعية — كل قيمة بصف مستقل وتاريخ سريان وإصدار وسند | Effective-dated statutory parameter encyclopaedia: value, window, version, legal basis", 16)
     subtitle(ws, 2, f"{len(spec.P)} صفاً مؤرخاً · لا hardcoding: كل معادلة تقرأ من هنا عبر Param_Value/Param_Key · تنبيه: لا تُحذف الصفوف القديمة، أضف إصداراً جديداً وأغلق القديم.", 14)
     hdr = ["كود المعامل / Parameter", "العربية", "English", "القيمة / Value", "الوحدة / Unit",
            "السند القانوني / Legal basis", "المصدر / Source URL", "ساري من / From", "ساري إلى / To",
            "الإصدار / Version", "المفتاح المرتبط / Toggle", "نشط؟ / Active", "مفتاح البحث / Lookup key", "الحالة / Status",
-           "مفتاح الأحدث / Latest key"]
-    header_row(ws, 4, hdr, [30, 42, 46, 14, 22, 42, 46, 12, 12, 8, 26, 8, 34, 12, 30], 42)
+           "مفتاح الأحدث / Latest key", "الاستشهاد المرتبط / Bound citation"]
+    header_row(ws, 4, hdr, [30, 42, 46, 14, 22, 42, 46, 12, 12, 8, 26, 8, 34, 12, 30, 22], 42)
     r = 5
     for p in spec.P:
         code, ar, en, val, unit, basis, url, frm, to, ver, tog = p
@@ -433,17 +448,20 @@ def sheet_params(wb, reg):
         # Latest-version lookup key: used when SYS_TIME_TRAVEL is switched off.
         ws.cell(row=r, column=15, value=(
             f'="LATEST|"&A{r}&"|"&J{r}'))  # per-row version: MATCH then hits the newest row, not the first
-        for cc in range(1, 16):
+        # Instrument-scoped citation: the ids this row relies on, resolved against
+        # 18_LEGAL by the auditor. Empty means the basis is not a statutory article.
+        ws.cell(row=r, column=16, value=", ".join(citations.CITES.get((code, ver), ())) or None)
+        for cc in range(1, 17):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
-            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (2, 3, 6)))
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (2, 3, 6, 16)))
         if ver > 1:
-            for cc in range(1, 15):
+            for cc in range(1, 17):
                 ws.cell(row=r, column=cc).fill = PatternFill("solid", fgColor="F7F7F7")
         r += 1
     last = r - 1
-    make_table(ws, f"A4:O{last}", "tblParams")
+    make_table(ws, f"A4:P{last}", "tblParams")
     cf_equal(ws, f"L5:L{last}", 1, GREEN)
     reg["Param_Code"] = f"'04_PARAMS'!$A$5:$A${last}"
     reg["Param_AR"] = f"'04_PARAMS'!$B$5:$B${last}"
@@ -455,6 +473,7 @@ def sheet_params(wb, reg):
     reg["Param_Active"] = f"'04_PARAMS'!$L$5:$L${last}"
     reg["Param_Key"] = f"'04_PARAMS'!$M$5:$M${last}"
     reg["Param_LatestKey"] = f"'04_PARAMS'!$O$5:$O${last}"
+    reg["Param_Citation"] = f"'04_PARAMS'!$P$5:$P${last}"
     # Policy knobs resolved by name (and therefore fully versioned/effective-dated), never as literals.
     for _code in ("PERF_GOALS_WEIGHT", "PERF_COMP_WEIGHT", "PERF_RATING_A", "PERF_RATING_B", "PERF_RATING_C",
                   "DOSSIER_COMPLETE", "DOSSIER_PARTIAL", "LEAVE_SENIOR_YEARS", "LEAVE_AGE_10", "ISO_LTI_BASE_HOURS"):
@@ -515,7 +534,9 @@ def sheet_tax(wb, reg):
     r = b_last + 2
     section(ws, r, "ثالثاً: برهان المحرك — أمثلة محسوبة داخل الورقة | Engine proof: worked examples computed in-sheet", 8)
     r += 1
-    header_row(ws, r, ["الوعاء السنوي الصافي / Net annual", "الشريحة / Tier", "الضريبة السنوية / Annual tax", "الشهرية / Monthly", "الفحص / Check", "ملاحظة / Note"], [22, 12, 20, 16, 14, 60], 30)
+    header_row(ws, r, ["الوعاء السنوي الصافي / Net annual", "الشريحة / Tier", "الضريبة السنوية / Annual tax",
+                       "الشهرية / Monthly", "إعادة حساب مستقلة / Independent recomputation",
+                       "الفحص / Check", "ملاحظة / Note"], [22, 12, 20, 16, 26, 12, 56], 34)
     r += 1
     examples = [240000, 480000, 600000, 650000, 750000, 850000, 1000000, 1500000]
     for amt in examples:
@@ -523,9 +544,17 @@ def sheet_tax(wb, reg):
         ws.cell(row=r, column=2, value=f'=SUMPRODUCT((A{r}>=TaxTier_From)*(A{r}<=TaxTier_To)*TaxTier_Tier)')
         ws.cell(row=r, column=3, value=f'=SUMPRODUCT((TaxB_Tier=B{r})*(A{r}>TaxB_Lower)*((A{r}<TaxB_Upper)*(A{r}-TaxB_Lower)+(A{r}>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)').number_format = "#,##0.00"
         ws.cell(row=r, column=4, value=f'=ROUND(C{r}/12,2)').number_format = "#,##0.00"
-        ws.cell(row=r, column=5, value=f'=IF(C{r}>=0,"OK","FAIL")')
-        ws.cell(row=r, column=6, value="محسوبة بمعادلة الشرائح الهامشية؛ تُقارن في 29_TEST_CERT بحساب Python مستقل")
-        for cc in range(1, 7):
+        # Second, algebraically different path to the same statutory tax: the
+        # cumulative tax of every bracket below, plus rate x slice inside the
+        # containing bracket. Two paths agree only if the bracket table has no
+        # gap, no overlap and the right rate on the right band.
+        ws.cell(row=r, column=5, value=(
+            f'=SUMPRODUCT((TaxB_Tier=B{r})*(TaxB_Upper<A{r})*(TaxB_Upper-TaxB_Lower)*TaxB_Rate)'
+            f'+SUMPRODUCT((TaxB_Tier=B{r})*(A{r}>=TaxB_Lower)*(A{r}<=TaxB_Upper)*TaxB_Rate)'
+            f'*(A{r}-SUMPRODUCT((TaxB_Tier=B{r})*(A{r}>=TaxB_Lower)*(A{r}<=TaxB_Upper)*TaxB_Lower))')).number_format = "#,##0.00"
+        ws.cell(row=r, column=6, value=f'=IF(AND(ABS(C{r}-E{r})<1,B{r}>0),"OK","FAIL")')
+        ws.cell(row=r, column=7, value="مساران مختلفان لنفس الشرائح: مجموع الشرائح المقصوصة (C) مقابل التراكم حتى الشريحة + شريحة الجزء (E); أي فجوة أو تداخل أو نسبة في غير موضعها تُظهر FAIL")
+        for cc in range(1, 8):
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=9)
             ws.cell(row=r, column=cc).border = BOX
         r += 1
@@ -634,15 +663,24 @@ def sheet_ref(wb, reg):
                          ["Date", "العربية", "English", "Type"],
                          holidays, "Holiday", reg, ["Date", "AR", "EN", "Type"],
                          [12, 32, 34, 12], 4)
-    note(ws, r, 11, "التواريخ الهجرية تقديرية وتُثبت بقرار رسمي؛ حدّث هذا الجدول عند الإعلان الرسمي. الأعياد تُستخدم في حساب أيام العمل والإجازات.")
+    # Hijri decree records (G-20 closure)
+    decrees = [
+        ("2025-06-26", "رأس السنة الهجرية (قرار كابتنالي)", "Islamic New Year (Cabinet decree)", "Decree"),
+        ("2026-06-18", "رأس السنة الهجرية (قرار رئيس الوزراء)", "Islamic New Year (Prime Minister decree)", "Decree"),
+    ]
+    r, _, _ = _add_block(ws, r, "سجلات قرارات الهجرية | Hijri decree records",
+                         ["Date", "العربية", "English", "Type"],
+                         decrees, "Decree", reg, ["Date", "AR", "EN", "Type"],
+                         [12, 32, 34, 12], 4)
+    note(ws, r, 11, "التواريخ الهجرية في جدول الأعياد تقديرية، أما تواريخ رأس السنة الهجرية فموثقة بسجلات القرارات الهجرية (قرار كابتنالي وقرار رئيس الوزراء). الأعياد تُستخدم في حساب أيام العمل والإجازة.")
     print_setup(ws)
     return ws
 
 
 def sheet_index(wb, reg):
     ws = wb.create_sheet("99_INDEX")
-    title(ws, "فهرس التنقل — 34 ورقة عمل | Navigation index — 34 worksheets", 5)
-    subtitle(ws, 2, "اضغط اسم الورقة للانتقال إليها. | Click a sheet name to jump to it.", 5)
+    title(ws, f"فهرس التنقل — {len(wb.sheetnames)} ورقة عمل | Navigation index — {len(wb.sheetnames)} worksheets", 5)
+    subtitle(ws, 2, "اضغط اسم الورقة للانتقال إليها. ارجع إلى 00_READ_ME بعد تفريغ الملف أو تحميله لشركة أخرى. | Click a sheet name to jump to it. Return to 00_READ_ME after wiping or loading another company.", 5)
     header_row(ws, 4, ["#", "الورقة / Sheet", "الطبقة / Layer", "الغرض / Purpose", "عدد الصفوف / Rows"], [6, 30, 14, 90, 14], 26)
     r = 5
     for i, name in enumerate(wb.sheetnames, start=1):
@@ -656,9 +694,9 @@ def sheet_index(wb, reg):
         purpose = {
             "00_READ_ME": "الدليل والمنهجية وإخلاء المسئولية | Guide, method, disclaimer",
             "01_CONTROL": "التاريخ والشركة واللغة ولقطة المعاملات والمؤشرات | Date, company, language, snapshot, KPIs",
-            "02_LABELS": "قاموس المصطلحات ثلاثي الأوجه | Three-view terminology dictionary",
-            "03_TOGGLES": "مفاتيح التفعيل لكل بند | Feature flags for every element",
-            "04_PARAMS": "المعاملات التشريعية المؤرخة | Effective-dated statutory parameters",
+            "02_LABELS": "قاموس المصطلحات ثلاثي الأوجه — كل مصطلح له Display حي يتبدل AR / EN / BILINGUAL | Three-view terminology dictionary, live DISPLAY per term",
+            "03_TOGGLES": "مفاتيح التفعيل — كل ذرة يمكن إدخالها أو إخراجها من الدورة | Feature toggles — every atom switchable in or out of the cycle",
+            "04_PARAMS": "المعاملات التشريعية المؤرخة — كل ذرة بمن/إلى وإصدار | Effective-dated statutory parameters, every atom with from/to & version",
             "05_TAX": "شرائح الضريبة والجداول التصاعدية | Tax brackets and tier tables",
             "06_REF": "القوائم المرجعية والأكواد الدولية | Reference lists and ISO codes",
             "07_COMPANY": "الملف القانوني للشركة والفروع | Company legal profile and branches",
@@ -686,7 +724,12 @@ def sheet_index(wb, reg):
             "29_TEST_CERT": "اختبارات التحقق والشهادة | Verification tests and certificate",
             "30_CHANGELOG": "سجل إصدارات المصنف | Workbook release history",
             "31_GAP_REGISTER": "سجل الفجوات وخطة الإغلاق | Gap register and closure plan",
+            "36_SHIFTS": "تعريف الورديات وسجل التناوب وفحوص التغطية | Shift catalogue, roster and coverage checks",
             "32_RETRO_PAY": "تسويات الأجر بأثر رجعي | Retroactive pay settlements",
+            "33_PAY_RUNS": "سجل الرواتب الشهرية (لكل موظف/شهر) | Monthly payroll runs register (per employee/month)",
+            "34_PAY_RECON": "مطابقة الدفع والتوريد عبر الأطراف | Payment and remittance reconciliation",
+            "35_PDPL": "سجلات حماية البيانات الشخصية (RoPA/اختراق/طلبات/DPO) | PDPL operational records (RoPA, breach, requests, DPO)",
+            "37_CUSTODY_LOANS": "العهد والأصول والسلف والقروض كدورة حياة ومطابقة الاستقطاع | Asset custody, loans, instalments and the payroll tie-out",
         }.get(name, "")
         ws.cell(row=r, column=4, value=purpose)
         try:

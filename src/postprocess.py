@@ -25,7 +25,7 @@ ZERO = "0"
 
 # How many checks add_qa_checks appends after the authored table. sheets_qa
 # reads it so the sheet title can state the real total instead of a typed number.
-EXTRA_QA_COUNT = 4
+EXTRA_QA_COUNT = 8
 
 # ---------------------------------------------------------------- gates ------
 COMPLIANCE_GATES = {
@@ -257,6 +257,29 @@ def add_qa_checks(wb, reg, info):
          info.get("title_miss", 0), 0, "structural", "أعد البناء", "Display"),
         ("QA-34", "بنود محسوبة بلا بوابة", "Every module calculation honours its feature flag",
          info.get("gate_miss", 0), 0, "structural", "أضف مفتاح التفعيل للمعادلة", "Feature flags"),
+        ("QA-35", "فروق مفتوحة في مطابقة الدفع والتوريد",
+         "No open variance or rounding adjustment in 34_PAY_RECON",
+         '=IF(T_MOD_PAYROLL=1,COUNTIF(Recon_Status,"OPEN ITEM*")+COUNTIF(ReconAdj_Status,"OPEN*")'
+         '+COUNTIF(ReconAdj_Status,"REVIEW*"),0)', 0, "formula",
+         "سوّ الفرق أو افتح قيد تسوية", "Reconciliation"),
+        ("QA-36", "مهل PDPL غير محققة",
+         "Breach, data-subject and RoPA deadlines in 35_PDPL are all met",
+         '=IF(T_MOD_DATA_PRIVACY=1,COUNTIF(Breach_Status,"LATE*")'
+         '+COUNTIF(Breach_Subject_Status,"LATE*")'
+         '+COUNTIF(DSR_Status,"OVERDUE*")+COUNTIF(DSR_Status,"LATE*")'
+         '+COUNTIF(RoPA_Status,"INCOMPLETE*")+COUNTIF(RoPA_Status,"REVIEW DUE*"),0)', 0, "formula",
+         "أغلق الاختراق/الطلب أو استكمل سجل المعالجة", "Privacy"),
+        ("QA-37", "التزام الإجازات غير مطابق",
+         "The monthly leave-liability ledger ties to the leave engine and the GL accrual",
+         '=IF(T_MOD_LEAVE_LIABILITY=1,COUNTA(LeaveLiab_Emp)-COUNTIF(LeaveLiab_Status,"RECONCILED*")'
+         '+IF(ABS(LeaveLiab_Variance)>P_LEAVE_LIABILITY_TOLERANCE_EGP,1,0),0)', 0, "formula",
+         "راجع الأيام المأخوذة أو رصيد حساب الالتزام", "Leave"),
+        ("QA-38", "أسطر مستندية غير مطابقة",
+         "Every document line matches its voucher, bank and GL entry, and every exception is closed",
+         '=IF(T_MOD_PAYROLL=1,COUNTA(LineMatch_Status)-COUNTIF(LineMatch_Status,"MATCHED*")'
+         '-COUNTIF(LineMatch_Status,"ROUNDING*")'
+         '+COUNTIF(LineAdj_Status,"OPEN*")+COUNTIF(LineAdj_Status,"REVIEW*"),0)', 0, "formula",
+         "طابق المرجع أو افتح استثناءً وأغلقه", "Reconciliation"),
     ]
     if len(new) != EXTRA_QA_COUNT:
         raise RuntimeError(f"EXTRA_QA_COUNT={EXTRA_QA_COUNT} but {len(new)} checks are appended")

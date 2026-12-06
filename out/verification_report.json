@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 37.0,
-  "nodes": 25024,
-  "cells_captured": 24325,
+  "calculation_seconds": 59.9,
+  "nodes": 37924,
+  "cells_captured": 36971,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -122,8 +122,8 @@
       "id": "V08",
       "desc": "QA audit checks",
       "pass": true,
-      "expected": "33",
-      "actual": "33/33 fail=[]",
+      "expected": "37",
+      "actual": "37/37 fail=[]",
       "method": "28_QA_AUDIT"
     },
     {
@@ -131,7 +131,7 @@
       "desc": "QA pass rate = 100% and quality score = 100, named cells below tblQA",
       "pass": true,
       "expected": "1.0 / 100 below the table",
-      "actual": "1.0 / 100.0 @ ('28_QA_AUDIT', 'D39') / ('28_QA_AUDIT', 'D40')",
+      "actual": "1.0 / 100.0 @ ('28_QA_AUDIT', 'D43') / ('28_QA_AUDIT', 'D44')",
       "method": "named summary"
     },
     {
@@ -141,6 +141,22 @@
       "expected": 0,
       "actual": 0,
       "method": "static QA audit"
+    },
+    {
+      "id": "V24",
+      "desc": "G-07: retro Δ tax and Δ NOSI = independent recomputation per version",
+      "pass": true,
+      "expected": "4 rows, tax and NOSI differ by 0",
+      "actual": "tax problems=0, NOSI problems=0",
+      "method": "brackets (05_TAX) + insurable base"
+    },
+    {
+      "id": "V35",
+      "desc": "G-08: shift hours derived, roster covers every employee once, ledger bound to it",
+      "pass": true,
+      "expected": "3 shifts, 30 employees covered once, 660 rows bound, 0 mismatch",
+      "actual": "shift=0, uncovered=0, overlaps=0, unbound=0, sched mismatch=0",
+      "method": "clock arithmetic + roster coverage"
     },
     {
       "id": "V23",
@@ -215,6 +231,110 @@
       "method": "10% quota"
     },
     {
+      "id": "V25",
+      "desc": "Permit-fee ladder published in the sheet equals Decree 279/2025 art. 18",
+      "pass": true,
+      "expected": "6,000/9,000/20,000/23,000 → cap 100,000",
+      "actual": "60 years, max 100000.0",
+      "method": "26_EXPATS"
+    },
+    {
+      "id": "V26",
+      "desc": "Every expat fee equals the ladder value for that permit year",
+      "pass": true,
+      "expected": "ladder value",
+      "actual": "match",
+      "method": "26_EXPATS H"
+    },
+    {
+      "id": "V27",
+      "desc": "Permit year is derived, never typed",
+      "pass": true,
+      "expected": ">=1",
+      "actual": "derived",
+      "method": "26_EXPATS L"
+    },
+    {
+      "id": "V28",
+      "desc": "Independent tax recomputation agrees on every worked example",
+      "pass": true,
+      "expected": "all OK",
+      "actual": "8/8 OK",
+      "method": "05_TAX proof block"
+    },
+    {
+      "id": "V29",
+      "desc": "Permit renewal lead time resolves to 60 days (art. 24)",
+      "pass": true,
+      "expected": 60,
+      "actual": 60.0,
+      "method": "01_CONTROL snapshot"
+    },
+    {
+      "id": "V30",
+      "desc": "G-23: five-party reconciliation ties every period inside the dated tolerance",
+      "pass": true,
+      "expected": "15 legs, 0 outside tolerance",
+      "actual": "15 legs, tol=0.05, problems=0",
+      "method": "34_PAY_RECON"
+    },
+    {
+      "id": "V31",
+      "desc": "G-24: breach (72h / 3 working days) and request (6 working days) deadlines met",
+      "pass": true,
+      "expected": "3+ breaches, 4+ requests, COMPLIANT",
+      "actual": "3 breaches, 4 requests, COMPLIANT / ممتثل, 0",
+      "method": "35_PDPL"
+    },
+    {
+      "id": "V32",
+      "desc": "Named decisions are indexed and every bound citation resolves inside the library",
+      "pass": true,
+      "expected": "5 decisions indexed, 0 citations outside the library",
+      "actual": "5 indexed, problems=0, orphan citations=0",
+      "method": "18_LEGAL index"
+    },
+    {
+      "id": "V36",
+      "desc": "G-01: all 298 annexed-law articles carry their text, path, domain and source stamp",
+      "pass": true,
+      "expected": "298 rows with text, 57 cited, 143 corroborated 2+/3, 234 with a statutory figure",
+      "actual": "298 rows, 57 cited of 57 in library, text=298.0, corroborated=143.0, figures=234.0, problems=0",
+      "method": "18_LEGAL tblArticleCoverage"
+    },
+    {
+      "id": "V37",
+      "desc": "G-17: custody status derives from dates and loans tie to the payroll deduction",
+      "pass": true,
+      "expected": "11 assets (10 held), 3 active loans, instalments 20,500 = payroll, variance 0",
+      "actual": "11 assets (10 held), 3 active loans, instalments 20,500, payroll 20,500, outstanding 185,000, problems=0",
+      "method": "37_CUSTODY_LOANS"
+    },
+    {
+      "id": "V38",
+      "desc": "G-18/G-19: two calibrated cycles per employee and a derived succession coverage",
+      "pass": true,
+      "expected": "60 cycle rows over 2 cycles, 8 critical roles, coverage 50%",
+      "actual": "60 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0",
+      "method": "22_PERFORMANCE"
+    },
+    {
+      "id": "V33",
+      "desc": "Leave-liability ledger rolls forward and closes at the statutory balance",
+      "pass": true,
+      "expected": "30 employees, daily tolerance 0.05",
+      "actual": "30 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0",
+      "method": "14_LEAVE ledger"
+    },
+    {
+      "id": "V34",
+      "desc": "G-25: document lines match by reference across voucher, bank and ledger",
+      "pass": true,
+      "expected": "12 lines, all matched, state ALL PARTIES RECONCILED",
+      "actual": "12 lines, state ALL PARTIES RECONCILED / مطابقة تامة, problems=0",
+      "method": "34_PAY_RECON lines"
+    },
+    {
       "id": "V16",
       "desc": "Every feature flag is consumed by a formula",
       "pass": true,
@@ -245,10 +365,18 @@
       "expected": 0,
       "actual": 0,
       "method": "static name audit"
+    },
+    {
+      "id": "V39",
+      "desc": "LAMBDA name(s) TAX, NOSI, EOS_LOOKUP are defined and never called from a worksheet formula (the engine-safe copy stays value-identical)",
+      "pass": true,
+      "expected": 0,
+      "actual": 0,
+      "method": "static LAMBDA guard"
     }
   ],
-  "checks_passed": 30,
-  "checks_total": 30,
+  "checks_passed": 46,
+  "checks_total": 46,
   "payroll_rows": 30,
   "payroll_sample": [
     {

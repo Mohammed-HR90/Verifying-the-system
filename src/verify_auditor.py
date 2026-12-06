@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import datetime as dt
+import re
 
 import openpyxl
 from openpyxl.workbook.defined_name import DefinedName
@@ -33,7 +34,6 @@ def hdr(ws, row=4):
 def table_rows(ws):
     t = list(ws.tables.items())[0]
     ref = t[1].ref if hasattr(t[1], "ref") else str(t[1])
-    import re
     m = re.match(r"\$?[A-Z]+\$?(\d+):\$?[A-Z]+\$?(\d+)", ref)
     return int(m.group(1)) + 1, int(m.group(2))
 
@@ -133,7 +133,6 @@ def m_qa_typed_pass(wb):
 
 def m_missing_citation(wb):
     """A parameter cites an article that the legal library no longer holds."""
-    import re as _re
     wp = wb["04_PARAMS"]
     h = hdr(wp)
     lo, hi = table_rows(wp)
@@ -147,11 +146,73 @@ def m_missing_citation(wb):
             lib[str(art).strip()] = r
     for r in range(lo, hi + 1):
         basis = wp.cell(r, h["السند القانوني / Legal basis"]).value or ""
-        for m in _re.finditer(r"(?<![\u0621-\u064A])م\s?(\d+)", str(basis)):
+        for m in re.finditer(r"(?<![\u0621-\u064A])م\s?(\d+)", str(basis)):
             if m.group(1) in lib:
                 wl.cell(lib[m.group(1)], hl["المادة / Article"]).value = "999"
                 return "L-citation"
     raise RuntimeError("no parameter cites a library article — check L is untested")
+
+
+def m_wrong_law_citation(wb):
+    """Same article number, wrong instrument.
+
+    Article 121 exists in both the Labour Law and the Social Insurance Law, so
+    the old union-of-all-articles check passed this mutation. The binding is what
+    makes it fail: the parameter is bound to the insurance law, not the labour law.
+    """
+    wp = wb["04_PARAMS"]
+    h = hdr(wp)
+    lo, hi = table_rows(wp)
+    cite = h["الاستشهاد المرتبط / Bound citation"]
+    for r in range(lo, hi + 1):
+        if wp.cell(r, h["كود المعامل / Parameter"]).value == "NOSI_PAYMENT_GRACE_DAYS":
+            if "L148:121" not in str(wp.cell(r, cite).value):
+                raise RuntimeError("NOSI_PAYMENT_GRACE_DAYS is not bound to L148:121")
+            wp.cell(r, cite).value = "L14:121"
+            return "L-citation"
+    raise RuntimeError("NOSI_PAYMENT_GRACE_DAYS not found in 04_PARAMS")
+
+
+def m_number_inside_number(wb):
+    """The law number survives only as a fragment of a longer number.
+
+    "279/2025" written inside "1279/2025" used to satisfy the instrument check,
+    because the basis was flattened and searched as a substring. A decree is named
+    by its number alone (its title's only other word is "قرار"), so once the
+    number no longer matches as a whole token nothing identifies the instrument —
+    the tightened match must report it.
+    """
+    wp = wb["04_PARAMS"]
+    h = hdr(wp)
+    lo, hi = table_rows(wp)
+    cite = h["الاستشهاد المرتبط / Bound citation"]
+    basis = h["السند القانوني / Legal basis"]
+    for r in range(lo, hi + 1):
+        text = str(wp.cell(r, basis).value or "")
+        if "279/2025" in text and "DEC-279-2025:" in str(wp.cell(r, cite).value or ""):
+            wp.cell(r, basis).value = text.replace("279/2025", "1279/2025")
+            return "L-citation"
+    raise RuntimeError("no decree row with a numbered citation — check the mutation")
+
+
+def m_lambda_call(wb):
+    """A worksheet formula calls a LAMBDA defined name.
+
+    `formulas` 1.3.4 cannot parse LAMBDA definitions, so every engine check runs
+    on a copy with those names stripped. That is value-identical only while no
+    formula calls one, which is why lambda_guard exists. Here the guard itself
+    must be what fails, and it must point at the offending cell: if this slips
+    through, the engine-safe copy silently changes values.
+    """
+    wb["06_REF"]["Z62"] = "=TAX(1)"
+    return "K-engine"
+
+
+def m_merged_in_table(wb):
+    """A merged cell range inside an Excel table (invalid OOXML for Excel)."""
+    ws = wb["33_PAY_RUNS"]
+    ws.merge_cells("A6:B6")
+    return "A-tables"
 
 
 MUTATIONS = [
@@ -166,6 +227,10 @@ MUTATIONS = [
     ("toggle without a consumer", m_toggle_orphan),
     ("typed PASS in the QA audit", m_qa_typed_pass),
     ("cited article missing from the library", m_missing_citation),
+    ("article bound to the wrong law", m_wrong_law_citation),
+    ("law number hidden inside a longer number", m_number_inside_number),
+    ("merged cell inside an Excel table", m_merged_in_table),
+    ("worksheet formula calls a LAMBDA name", m_lambda_call, "06_REF!Z62->TAX"),
 ]
 
 
@@ -189,17 +254,24 @@ def main():
         for e in base_errs[:10]:
             print("   base error:", e["area"], e["msg"])
 
-    # 2. every injected defect must be caught in its own area
-    for name, fn in MUTATIONS:
+    # 2. every injected defect must be caught in its own area; an optional third
+    #    element pins the message to the injected detail (not just the area)
+    for name, fn, *must in MUTATIONS:
+        must_say = must[0] if must else None
         wb = openpyxl.load_workbook(BASE)
         expected_area = fn(wb)
         wb.save(MUT)
         rc, data = run_audit(MUT, REP)
-        areas = {e["area"] for e in data["ERROR"]}
-        caught = expected_area in areas and rc != 0
+        hit = [e for e in data["ERROR"] if e["area"] == expected_area]
+        precise = must_say is None or any(must_say in str(e["msg"]) for e in hit)
+        caught = bool(hit) and rc != 0 and precise
         print(f"  {'CAUGHT ' if caught else 'MISSED '} {expected_area:10s} <- {name}")
         if not caught:
-            failures.append(f"{name}: expected {expected_area}, audit exit={rc}, areas={sorted(areas)}")
+            failures.append(f"{name}: expected {expected_area}"
+                            + (f" naming {must_say!r}" if must_say else "")
+                            + f", audit exit={rc}, areas={sorted({e['area'] for e in data['ERROR']})}")
+            for e in hit:
+                print("     got:", e["msg"][:120])
 
     print()
     if failures:

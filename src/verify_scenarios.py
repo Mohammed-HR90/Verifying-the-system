@@ -162,20 +162,21 @@ def main():
     def check_row(cid, title, vals, offset, case):
         _name, due, paid = case
         r = FIRST_DATA_ROW + offset
-        q = num(vals.get(("32_RETRO_PAY", f"Q{r}")))
-        n = num(vals.get(("32_RETRO_PAY", f"N{r}")))
-        o = num(vals.get(("32_RETRO_PAY", f"O{r}")))
-        p = num(vals.get(("32_RETRO_PAY", f"P{r}")))
+        # 32_RETRO_PAY layout: Q months, R remaining days, S days in month, T gross settlement.
+        amount_cell = num(vals.get(("32_RETRO_PAY", f"T{r}")))
+        months_cell = num(vals.get(("32_RETRO_PAY", f"Q{r}")))
+        rest_cell = num(vals.get(("32_RETRO_PAY", f"R{r}")))
+        days_cell = num(vals.get(("32_RETRO_PAY", f"S{r}")))
         expected, _ = settle(RETRO_EMP, due, paid)
-        actual = f"{q} months={n} rest={o}/{p}"
+        actual = f"{amount_cell} months={months_cell} rest={rest_cell}/{days_cell}"
         if expected is None:  # no version pair: nothing may be owed
             check(cid, f"{title}: {due} to {paid} has no version pair, so nothing is owed",
-                  q == 0 and n == 0, "0", actual)
+                  amount_cell == 0 and months_cell == 0, "0", actual)
             return
         amount, months, rest, days = expected
         check(cid, f"{title}: {due} to {paid} settles {months} months + {rest}/{days} days",
-              q is not None and abs(q - amount) < 0.01
-              and n == months and o == rest and p == days,
+              amount_cell is not None and abs(amount_cell - amount) < 0.01
+              and months_cell == months and rest_cell == rest and days_cell == days,
               f"{amount:,.2f} = delta x ({months} + {rest}/{days})", actual)
 
     c = run(make_retro(os.path.join(ROOT, "out", "_scn_retro_first.xlsx"), FIRST_OF_MONTH))
@@ -194,8 +195,9 @@ def main():
     breaks = []
     for offset in range(len(MID_MONTH)):
         r = FIRST_DATA_ROW + offset
-        cells = {k: num(d.get(("32_RETRO_PAY", f"{k}{r}"))) for k in "MNOPQ"}
-        monthly, months, rest, days, amount = (cells[k] for k in "MNOPQ")
+        cells = {k: num(d.get(("32_RETRO_PAY", f"{k}{r}"))) for k in "MQRST"}
+        # M = monthly delta, Q = whole months, R = remaining days, S = days in month, T = amount.
+        monthly, months, rest, days, amount = (cells[k] for k in "MQRST")
         if None in (monthly, months, rest, days, amount):
             breaks.append(f"row {r}: missing {cells}")
             continue
@@ -208,7 +210,7 @@ def main():
     # ---- the retro gate --------------------------------------------------------
     e = run(make_retro(os.path.join(ROOT, "out", "_scn_retro_off.xlsx"), MID_MONTH,
                        gate_on=False))
-    off = [num(e.get(("32_RETRO_PAY", f"Q{FIRST_DATA_ROW + i}"))) for i in range(len(MID_MONTH))]
+    off = [num(e.get(("32_RETRO_PAY", f"T{FIRST_DATA_ROW + i}"))) for i in range(len(MID_MONTH))]
     check("S15", "Retro gate MOD_RETRO_PAY off: every settlement drops to zero",
           all(v == 0 for v in off), "every settlement 0", off)
 

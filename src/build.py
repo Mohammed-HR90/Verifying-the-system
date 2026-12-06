@@ -17,6 +17,7 @@ import sheets_core
 import sheets_people
 import sheets_engine
 import sheets_ops
+import sheets_extra
 import sheets_qa
 import postprocess
 from xlsxkit import FONT
@@ -30,6 +31,18 @@ def build():
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     reg = {}
+
+    # Named LAMBDA functions (G-05 closure): the repeated tax / NOSI / EOS
+    # logic is encapsulated in workbook-scope lambda names (Excel 365, no VBA).
+    # TAX: annual tax from a taxable amount, via the tier and bracket tables.
+    reg["TAX"] = ("=LAMBDA(Amount) SUMPRODUCT((TaxB_Tier="
+                   "SUMPRODUCT((Amount>=TaxTier_From)*(Amount<=TaxTier_To)*TaxTier_Tier))"
+                   "*(Amount>TaxB_Lower)*((Amount<TaxB_Upper)*(Amount-TaxB_Lower)"
+                   "+(Amount>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)")
+    # NOSI: insurable base * rate.
+    reg["NOSI"] = "=LAMBDA(Base,Rate) Base*Rate"
+    # EOS_LOOKUP: end-of-service settlement of an employee id.
+    reg["EOS_LOOKUP"] = "=LAMBDA(EmployeeID) XLOOKUP(EmployeeID,Separation_ID,Separation_EOSB,0,0)"
 
     sheets_core.sheet_readme(wb, reg)
     sheets_core.sheet_control(wb, reg)
@@ -63,7 +76,14 @@ def build():
     tests_ws, cert_cells = sheets_qa.sheet_tests(wb, reg)
     sheets_qa.sheet_changelog(wb, reg)
     sheets_qa.sheet_gaps(wb, reg)
+    # 32 before 33: the tab order follows the numbers, and the register names
+    # both tie-out blocks read are wired at the end anyway.
     sheets_ops.sheet_retro_pay(wb, reg)
+    sheets_ops.sheet_pay_runs(wb, reg)
+    sheets_extra.sheet_pay_recon(wb, reg)
+    sheets_extra.sheet_pdpl(wb, reg)
+    sheets_ops.sheet_shifts(wb, reg)
+    sheets_ops.sheet_custody_loans(wb, reg)
     sheets_core.sheet_index(wb, reg)
 
     # -------- post-build wiring: gates, consumption map, extra QA -------
@@ -148,10 +168,10 @@ def build():
         25: bare_count, 26: 1 if has_vba else 0, 27: len(wb.worksheets),
     }
     expectations = {20: "> 10", 21: "> 20", 22: "> 30", 23: "> 100", 24: "> 1000",
-                    25: 0, 26: 0, 27: 34}
+                    25: 0, 26: 0, 27: 39}
     results = {20: tables > 10, 21: dvs > 20, 22: cfs > 30, 23: names > 100,
                24: len(formulas) > 1000, 25: bare_count == 0, 26: not has_vba,
-               27: len(wb.worksheets) == 34}
+               27: len(wb.worksheets) == 39}
     if set(deferred) != set(values):
         raise RuntimeError(f"QA evidence rows {sorted(deferred)} do not match {sorted(values)}")
     for idx, cellref in deferred.items():
@@ -171,6 +191,15 @@ def build():
     for k in ("جداول Excel / Tables", "أسماء معرفة / Defined names",
               "قوائم تحقق / Validations", "تنسيقات شرطية / Conditional formats"):
         tests_ws[cert_cells[k]].number_format = "0"
+
+    # Recount from the workbook as it will be saved: the evidence injection and the
+    # certificate block replace nine placeholder formulas with values, so a count
+    # taken earlier overstates the delivered file. Reported numbers must describe
+    # the artifact, not an intermediate state.
+    final_formulas = sum(1 for ws in wb.worksheets for row in ws.iter_rows() for c in row
+                         if isinstance(c.value, str) and c.value.startswith("="))
+    stats["formulas"] = final_formulas
+    qa_ws[deferred[24]] = final_formulas
     wb.save(OUT)
 
     # G-13: the workbook itself is untouched; these two derived files carry the

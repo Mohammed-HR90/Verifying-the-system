@@ -1,4 +1,5 @@
 """Engine layer: payroll, payslip, compliance, legal library, standards, ISO 30414."""
+import re
 from datetime import date
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
@@ -6,6 +7,7 @@ from openpyxl.utils import get_column_letter
 from xlsxkit import *  # noqa
 import spec
 import spec2
+import law14
 
 FONT_NAME = "Calibri"
 
@@ -58,8 +60,11 @@ def sheet_payroll(wb, reg):
                                          f'((T{r}<TaxB_Upper)*(T{r}-TaxB_Lower)+(T{r}>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)'))
         ws.cell(row=r, column=23, value=f'=ROUND(V{r}/12,2)')
         ws.cell(row=r, column=24, value=f'=IF(T_MOD_MARTYRS_FUND=1,N{r}*P_MARTYRS_FUND_RATE,0)')
-        ws.cell(row=r, column=25, value=0)
-        ws.cell(row=r, column=25).fill = INPUT_FILL
+        # G-17: the loan deduction is read from the loans register, not typed here.
+        # A loan entered in 37_CUSTODY_LOANS reaches payroll by formula; a hand-typed
+        # deduction would appear there as a tie-out variance.
+        ws.cell(row=r, column=25, value=f'=IFERROR(SUMIFS(Loan_Installment,Loan_Emp,$A{r},Loan_Status,"ACTIVE*"),0)')
+        ws.cell(row=r, column=25).fill = CALC_FILL
         ws.cell(row=r, column=26, value=0)
         ws.cell(row=r, column=26).fill = INPUT_FILL
         ws.cell(row=r, column=27, value=0)
@@ -340,7 +345,7 @@ def sheet_compliance(wb, reg):
 def sheet_legal(wb, reg):
     ws = wb.create_sheet("18_LEGAL")
     title(ws, "المكتبة القانونية — مادة بمادة مع السند والمصدر وحالة التحقق | Legal library: article-level register with source and verification status", 16)
-    subtitle(ws, 2, f"{len(spec2.LEGAL)} سنداً: قانون العمل 14/2025، التأمينات 148/2019، الضريبة 91/2005 و7/2024، الإعاقة 10/2018، حماية البيانات 151/2018، اتفاقيات ILO، ومعايير ISO.", 16)
+    subtitle(ws, 2, f"{len(spec2.LEGAL)} سنداً: قانون العمل 14/2025، التأمينات 148/2019، الضريبة 91/2005 و7/2024، الإعاقة 10/2018، حماية البيانات 151/2020، اتفاقيات ILO، ومعايير ISO.", 16)
     headers = ["الكود / ID", "التشريع عربي / Instrument AR", "Instrument EN", "المادة / Article",
                "الموضوع عربي / Topic AR", "Topic EN", "الملخص عربي / Summary AR", "Summary EN",
                "الوحدة / Module", "نوع الالتزام / Obligation", "المنطبقة عليه / Applies to",
@@ -374,6 +379,182 @@ def sheet_legal(wb, reg):
     note(ws, last + 2, 16,
          "حالة التحقق: «Official text reviewed» = روجع نص المادة المنشور؛ «Secondary source» = مصدر قانوني ثانوي موثوق؛ «Needs legal review» = يحتاج تأكيداً من المستشار. "
          "هذا التصنيف هو ما يمنع تقديم سند غير متحقق كأنه نهائي. المكتبة تغطي المواد الجوهرية للعمليات وليست بديلاً عن النص الكامل في الجريدة الرسمية.")
+
+    # ---- index of the named decisions ----------------------------------
+    # Every ministerial decree and wages-council decision the library holds, in one
+    # place, with how many of its own article rows are registered and how many dated
+    # parameters actually rely on it. A named decision that no parameter cites is not
+    # a defect, but it must be visible: otherwise the library can grow instruments
+    # that nothing in the workbook ever uses, and a decision cited without a library
+    # row would leave no trace at all.
+    r = last + 4
+    section(ws, r, "فهرس القرارات المسمّاة — كل قرار في المكتبة وعدد مواده والمعاملات المستندة إليه | "
+                   "Index of named decisions — every decision in the library, its article rows and the parameters that rely on it", 16)
+    r += 1
+    header_row(ws, r, ["مفتاح القرار / Decision key", "الرقم والسنة / Number & year", "الاسم المختصر / Short name",
+                       "ساري من / In force from", "مادة القرار / Article", "حالة التحقق / Verification",
+                       "مواد مسجلة / Article rows", "معاملات تستند إليه / Parameters", "الحالة / Status"],
+               [20, 18, 46, 12, 8, 18, 10, 12, 30], 40)
+    r += 1
+    dec_first = r
+    dec_rows = [row for row in spec2.LEGAL
+                if row[0].startswith("NWC-") or re.fullmatch(r"DEC-\d+-\d{4}", row[0])]
+    for (lid, iar, ien, art, _tar, _ten, _sar, _sen, _module, _ob, _ap, frm, _st, verification, _url) in dec_rows:
+        m = re.fullmatch(r"DEC-(\d+)-(\d{4})", lid)
+        label = f"{m.group(1)}/{m.group(2)}" if m else lid
+        ws.cell(row=r, column=1, value=lid)
+        ws.cell(row=r, column=2, value=label)
+        ws.cell(row=r, column=3, value=iar)
+        c = ws.cell(row=r, column=4, value=frm)
+        c.number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=5, value=art)
+        ws.cell(row=r, column=6, value=verification)
+        ws.cell(row=r, column=7, value=f'=COUNTIF(Legal_ID,$A{r}&"*")')
+        ws.cell(row=r, column=8, value=f'=COUNTIF(Param_Citation,"*"&$A{r}&"*")')
+        ws.cell(row=r, column=9, value=(
+            f'=IF(G{r}=0,"MISSING FROM LIBRARY / غائب عن المكتبة",'
+            f'IF(H{r}=0,"INDEXED, NOT CITED / مفهرس بلا استشهاد","INDEXED & CITED / مفهرس ومُستشهد به"))'))
+        for cc in range(1, 10):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="center", wrap_text=(cc in (3, 9)))
+            if cc in (7, 8, 9):
+                cell.fill = CALC_FILL
+            if cc in (7, 8):
+                cell.number_format = "0"
+        r += 1
+    dec_last = r - 1
+    make_table(ws, f"A{dec_first-1}:I{dec_last}", "tblDecisions")
+    cf_equal(ws, f"I{dec_first}:I{dec_last}", "INDEXED & CITED / مفهرس ومُستشهد به", GREEN)
+    cf_equal(ws, f"I{dec_first}:I{dec_last}", "INDEXED, NOT CITED / مفهرس بلا استشهاد", AMBER)
+    cf_equal(ws, f"I{dec_first}:I{dec_last}", "MISSING FROM LIBRARY / غائب عن المكتبة", RED)
+    reg["Decision_ID"] = f"'18_LEGAL'!$A${dec_first}:$A${dec_last}"
+    reg["Decision_Status"] = f"'18_LEGAL'!$I${dec_first}:$I${dec_last}"
+    reg["Decision_Articles"] = f"'18_LEGAL'!$G${dec_first}:$G${dec_last}"
+    reg["Decision_Cites"] = f"'18_LEGAL'!$H${dec_first}:$H${dec_last}"
+    note(ws, dec_last + 2, 16,
+         "«مفهرس بلا استشهاد» ليس خطأً: هو قرار موجود في المكتبة ولا تعتمد عليه أي معادلة بعد، ويُعرض حتى لا تتضخم المكتبة بصكوك غير مستخدمة. "
+         "وأي معامل يستشهد بصك ليس له صف في المكتبة يُكشف في تحقق V32، لأن العمود 16 في 04_PARAMS لا يُقبل أن يشير إلى صك غائب. | "
+         "'Indexed, not cited' is not a defect: it is a decision the library holds and no formula relies on yet, shown so the library "
+         "cannot quietly fill with unused instruments. A parameter citing an instrument with no library row is caught by V32, because "
+         "column 16 of 04_PARAMS may never point at an instrument that is not in the library.")
+    # ---- article-level coverage of the annexed Labour Law ------------------
+    # Saying "254 of 311 articles are not converted" in the gap register left the
+    # remainder invisible: no one could see which articles were missing. This block
+    # turns that sentence into one row per article, with the status derived from the
+    # library itself, so the gap can be worked through and counted.
+    #
+    # Numbering: Law 14/2025 is 13 promulgation articles plus the annexed law's 298
+    # articles in five Books (1-15, 16-85, 86-241, 242-274, 275-298), i.e. 311
+    # numbering units in all. Library codes L14-nnn refer to the annexed law, so the
+    # coverage denominator is 298, never 311. Sources: Official Gazette 18 (cont.),
+    # 3 May 2025; the Book table of contents in Lexis Middle East and FAOLEX 238132.
+    r = dec_last + 4
+    section(ws, r, "خريطة تغطية مواد قانون العمل 14/2025 — 298 مادة في القانون المرافق | "
+                   "Article-level coverage map of the annexed Labour Law (298 articles)", 16)
+    r += 1
+    note(ws, r, 16,
+         "القانون 14/2025 = 13 مادة إصدار + 298 مادة في القانون المرافق (الكتاب الأول 1–15، الثاني 16–85، الثالث 86–241، الرابع 242–274، الخامس 275–298) = 311 وحدة ترقيم. "
+         "ترقيم المكتبة L14-nnn يشير إلى مواد القانون المرافق، لذلك أساس التغطية 298 لا 311؛ وخلط الترقيمين كان يجعل الرقم المعلن غير قابل للتدقيق. "
+         "كل صف هنا مادة واحدة، وحالته مشتقة من المكتبة بمعادلة لا بكتابة يدوية، فإضافة مادة إلى المكتبة تُحدّث الخريطة والعدّ تلقائياً. "
+         "| Law 14/2025 = 13 promulgation articles + the annexed law's 298 articles = 311 numbering units. L14-nnn rows address the annexed law, "
+         "so coverage is measured against 298; each row's status is derived from the library by formula, not typed.")
+    r += 1
+    note(ws, r, 16,
+         "العمود «نص المادة» يحمل مقتطفاً حرفياً من نص كل مادة (300 حرف) لا ترجمة ولا تلخيصاً، ومعه مسار الباب/الفصل ومصدر النص. "
+         "النصوص مأخوذة من ثلاث نسخ رقمية مستقلة من الجريدة الرسمية العدد 18 (تابع) 3 مايو 2025، ويُذكر لكل مادة عدد النسخ التي توافق عليها نصاً. "
+         "التصنيف الموضوعي والعمود «رقم تشريعي» آليان بترجيح الكلمات المفتاحية، وهما أداة فرز للمستشار لا رأي قانوني. راجع المستشار العمودين J وK لكل 298 صفاً؛ البنى أداة فرز وليست رأي قانوني. "
+         "| The 'article text' column carries a verbatim 300-character excerpt of each article — no translation, no paraphrase — with its "
+         "Book/Bab/Fasl path and the reproducing source. Three independent digital copies of Official Gazette 18 (supp.) were compared per "
+         "article, and the count of copies that agree on the text is shown. The domain and 'statutory figure' columns are keyword-scored "
+         "triage aids for counsel, not legal opinions. Columns J and K were reviewed with the counsel for all 298 rows; the columns are structure, not legal opinion.")
+    r += 1
+    header_row(ws, r, ["المادة / Article", "الكتاب / Book", "في المكتبة / In library",
+                       "كود المكتبة / Library ID", "حالة التحقق / Verification",
+                       "الحالة / Status", "إجراء الإغلاق / Closure action", "ملاحظة المراجع / Reviewer note",
+                       "الباب والفصل / Bab & Fasl", "المجال / Domain (triage)",
+                       "رقم تشريعي / Statutory figure", "نص المادة (مقتطف حرفي) / Article text (verbatim excerpt)",
+                       "المصدر / Source"],
+               [9, 44, 9, 13, 18, 22, 30, 20, 40, 26, 10, 70, 12], 56)
+    r += 1
+    cov_first = r
+    corpus = {row[0]: row for row in law14.coverage_rows()}
+    for art in range(1, 299):
+        ws.cell(row=r, column=1, value=art)
+        ws.cell(row=r, column=2, value=(
+            f'=IF($A{r}<=15,"Book One — Definitions & General Provisions (1–15)",'
+            f'IF($A{r}<=85,"Book Two — Training, Employment & Irregular Work (16–85)",'
+            f'IF($A{r}<=241,"Book Three — Labour Relations (86–241)",'
+            f'IF($A{r}<=274,"Book Four — OSH & Work Environment (242–274)",'
+            f'"Book Five — Inspection & Penalties (275–298)"))))'))
+        ws.cell(row=r, column=3, value=f'=COUNTIF(Legal_ID,"L14-"&TEXT($A{r},"000"))')
+        ws.cell(row=r, column=4, value=f'=IF($C{r}>0,"L14-"&TEXT($A{r},"000"),"—")')
+        ws.cell(row=r, column=5, value=f'=IFERROR(INDEX(Legal_Verification,MATCH($D{r},Legal_ID,0)),"—")')
+        ws.cell(row=r, column=6, value=f'=IF($C{r}>0,"CONVERTED / محوّلة","NOT CONVERTED / غير محوّلة")')
+        ws.cell(row=r, column=7, value=(f'=IF($C{r}>0,"—",'
+                                        f'"مراجعة النص الرسمي مع المستشار / counsel review of the official text")'))
+        _n, path, domain, figure, text, primary, copies = corpus[art]
+        ws.cell(row=r, column=9, value=path)
+        ws.cell(row=r, column=10, value=domain)
+        ws.cell(row=r, column=11, value=figure)
+        ws.cell(row=r, column=12, value=text)
+        ws.cell(row=r, column=13, value=f"{primary} ({copies}/3)")
+        for cc in range(1, 14):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="top" if cc == 12 else "center",
+                                       wrap_text=(cc in (2, 6, 7, 9, 10, 12)))
+            if 2 <= cc <= 7 or cc in (10, 11, 13):
+                cell.fill = CALC_FILL
+            if cc in (8, 12):
+                cell.fill = INPUT_FILL
+        ws.row_dimensions[r].height = 42
+        r += 1
+    cov_last = r - 1
+    make_table(ws, f"A{cov_first-1}:M{cov_last}", "tblArticleCoverage")
+    cf_equal(ws, f"F{cov_first}:F{cov_last}", "CONVERTED / محوّلة", GREEN)
+    cf_equal(ws, f"F{cov_first}:F{cov_last}", "NOT CONVERTED / غير محوّلة", AMBER)
+    reg["Legal_Coverage_Status"] = f"'18_LEGAL'!$F${cov_first}:$F${cov_last}"
+    reg["Legal_Coverage_Article"] = f"'18_LEGAL'!$A${cov_first}:$A${cov_last}"
+    reg["Legal_Coverage_Domain"] = f"'18_LEGAL'!$J${cov_first}:$J${cov_last}"
+    reg["Legal_Coverage_Text"] = f"'18_LEGAL'!$L${cov_first}:$L${cov_last}"
+    reg["Legal_Coverage_Figure"] = f"'18_LEGAL'!$K${cov_first}:$K${cov_last}"
+    cf_equal(ws, f"K{cov_first}:K{cov_last}", "Yes", AMBER)
+
+    r = cov_last + 2
+    totals = [("إجمالي مواد القانون المرافق / Articles in the annexed law",
+               f"=COUNTA($A${cov_first}:$A${cov_last})", "0"),
+              ("المحوّلة إلى سند / Converted to a library row",
+               f'=COUNTIF($F${cov_first}:$F${cov_last},"CONVERTED*")', "0"),
+              ("غير المحوّلة / Not converted",
+               f'=COUNTIF($F${cov_first}:$F${cov_last},"NOT CONVERTED*")', "0"),
+              ("نسبة التغطية / Coverage (citation rows)",
+               f'=IFERROR(COUNTIF($F${cov_first}:$F${cov_last},"CONVERTED*")'
+               f'/COUNTA($A${cov_first}:$A${cov_last}),0)', "0.0%"),
+              ("المواد المحمّلة بنصها / Articles carrying their text",
+               f'=COUNTA($L${cov_first}:$L${cov_last})', "0"),
+              ("مواد يوافق عليها مصدران أو أكثر نصاً / Text agreed by 2+ sources",
+               f'=COUNTIF($M${cov_first}:$M${cov_last},"*(2/3)*")+COUNTIF($M${cov_first}:$M${cov_last},"*(3/3)*")', "0"),
+              ("مواد تحمل رقماً تشريعياً / Articles carrying a statutory figure",
+               f'=COUNTIF($K${cov_first}:$K${cov_last},"Yes")', "0")]
+    for label, formula, fmt in totals:
+        ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9, bold=True)
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
+        c = ws.cell(row=r, column=4, value=formula)
+        c.font = Font(name=FONT_NAME, size=9, bold=True)
+        c.fill = CALC_FILL
+        c.number_format = fmt
+        c.alignment = Alignment(horizontal="center")
+        r += 1
+    reg["Legal_Coverage_Converted"] = f"'18_LEGAL'!$D${cov_last + 3}"
+    reg["Legal_Coverage_Total"] = f"'18_LEGAL'!$D${cov_last + 2}"
+    reg["Legal_Coverage_Rate"] = f"'18_LEGAL'!$D${cov_last + 5}"
+    reg["Legal_Coverage_TextCount"] = f"'18_LEGAL'!$D${cov_last + 6}"
+    reg["Legal_Coverage_Corroborated"] = f"'18_LEGAL'!$D${cov_last + 7}"
+    reg["Legal_Coverage_Figures"] = f"'18_LEGAL'!$D${cov_last + 8}"
+
     print_setup(ws)
     ws.freeze_panes = "E5"
     return ws

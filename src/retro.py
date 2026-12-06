@@ -30,10 +30,12 @@ def pay_versions(book):
         emp = ws[f"B{r}"].value
         if not isinstance(emp, str) or not emp.startswith("EMP-"):
             continue
+        parts = {c: (ws[f"{c}{r}"].value or 0) for c in COMPONENTS}
         rows.append({"emp": emp,
                      "from": as_date(ws[f"D{r}"].value),
                      "to": as_date(ws[f"E{r}"].value),
-                     "total": sum(ws[f"{c}{r}"].value or 0 for c in COMPONENTS)})
+                     "total": sum(parts.values()),
+                     "parts": parts})
     return rows
 
 

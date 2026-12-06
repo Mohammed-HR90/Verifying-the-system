@@ -1,0 +1,20 @@
+{
+  "mode": "self-test",
+  "status": "VERIFIED",
+  "algorithm": "AES-256-CBC, PBKDF2-HMAC-SHA512, 600000 iterations, random salt",
+  "members": [
+    "EG_HRIS_v2026.1.xlsx",
+    "seal_chain.jsonl",
+    "timestamp.json",
+    "build_stats.json"
+  ],
+  "plaintext_sha256": "25274ca4eff555fc0cb8f3709134ac58c5bc05e45814af8b13152a86a6d9d81f",
+  "ciphertext_sha256": "69dceab561e44eb14ea75476dd2f0962a45d45793d7472d261445fbf50fea9fa",
+  "restored_workbook_sha256": "de16ae3cdb4df8282483559a5a02a1223a14cc9252a6da3f9d02e03350f41a2c",
+  "workbook_sha256": "de16ae3cdb4df8282483559a5a02a1223a14cc9252a6da3f9d02e03350f41a2c",
+  "wrong_passphrase_rejected": true,
+  "bytes": 0,
+  "archive": "",
+  "checked_utc": "2026-12-05T16:57:36Z",
+  "note": "Set EG_HRIS_PROTECT_PASSWORD to produce the company archive; this run proved the round trip with a one-time passphrase that was never stored."
+}

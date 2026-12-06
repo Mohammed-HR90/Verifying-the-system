@@ -126,7 +126,8 @@ def timesheet():
 # ----------------------------------------------------------- legal library ---
 # id, instrument_ar, instrument_en, article, topic_ar, topic_en, summary_ar,
 # summary_en, module, obligation, applies_to, eff_from, status, verification, url
-LEGAL = [
+LEGAL = _LEGAL_BASE = [
+
     ("L14-002", "قانون العمل 14/2025", "Labour Law 14/2025", "2", "تفسير المدد", "Time computation",
      "السنة 365 يوماً والشهر 30 يوماً ما لم يُتفق على خلاف ذلك.", "A year is 365 days and a month 30 days unless agreed otherwise.",
      "Payroll", "Interpretive", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
@@ -134,44 +135,81 @@ LEGAL = [
      "يحظر تشغيل العامل جبراً أو سخرة ويحظر التحرش أو التنمر أو العنف.", "Forced labour, harassment, bullying and violence are prohibited.",
      "Relations", "Prohibitive", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-006", "قانون العمل 14/2025", "Labour Law 14/2025", "6", "بطلان الشروط الأقل من القانون", "Void clauses below statutory minimum",
-     "يبطل كل شرط يقل عن حقوق العامل المقررة قانوناً.", "Any clause granting less than the statutory entitlement is void.",
-     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://workegypt.africa/guides/egypt-labour-law-14-of-2025"),
+     "يقع باطلاً كل شرط أو اتفاق يخالف أحكام هذا القانون، ولو كان سابقاً على العمل به، إذا تضمن انتقاصاً من حقوق العامل المقررة فيه، أو إبراء من حقوق العامل الناشئة عن عقد العمل خلال مدة سريانه، أو خلال ثلاثة أشهر من تاريخ انتهائه. ويستمر العمل بأية مزايا أو شروط أفضل تكون مقررة، أو تقرر في عقود العمل الفردية، أو الجماعية أو الأنظمة الأساسية، أو غيرها من لوائح المنشأة، أو بمقتضى العرف.",
+     "Any term or agreement contrary to the Law is void if it diminishes the worker's statutory rights or releases claims arising during employment or within three months after it ends; more favorable benefits established by contracts, workplace rules, or custom remain in force.",
+     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-012", "قانون العمل 14/2025", "Labour Law 14/2025", "12", "العلاوة الدورية السنوية", "Annual periodic increment",
-     "علاوة دورية سنوية لا تقل عن 3% من أجر الاشتراك التأميني بعد سنة من التعيين أو من استحقاق العلاوة السابقة.", "Annual increment of at least 3% of the insurable wage after one year of service or from the previous increment date.",
-     "Reward", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://consortiolawfirm.com/egyptian-labor-law-2025-english-translation"),
+     "يستحق العاملون الذين تسرى في شأنهم أحكام هذا القانون علاوة سنوية دورية في تاريخ استحقاقها لا تقل عن (3%) من الأجر التأميني، وتستحق تلك العلاوة بانقضاء سنة من تاريخ التعيين، أو من تاريخ استحقاق العلاوة الدورية السابقة. وفي حالة تعرض المنشأة لظروف اقتصادية يتعذر معها صرف العلاوة الدورية المشار إليها، يعرض الأمر على المجلس القومي للأجور للبت في تخفيضها أو الإعفاء منها وذلك خلال ثلاثين يوما من تاريخ عرض الأمر عليه.",
+     "Covered workers are entitled to an annual periodic increase of at least 3% of the insurable wage, due one year after hiring or after the previous increase became due; if economic circumstances prevent payment, the matter is referred to the National Wages Council to decide on reduction or exemption within 30 days.",
+     "Reward", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-021", "قانون العمل 14/2025", "Labour Law 14/2025", "21", "صندوق تمويل التدريب", "Training & rehabilitation fund",
      "0.25% من الحد الأدنى للأجر التأميني على المنشآت التي تعمل بها 30 عاملاً فأكثر، بحد أدنى 10 وأقصى 30 جنيهاً سنوياً للعامل.", "0.25% of the minimum insurable wage for establishments with 30+ workers, min EGP 10 and max EGP 30 per worker per year.",
      "Payroll", "Mandatory", "Establishments 30+", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636"),
     ("L14-035", "قانون العمل 14/2025", "Labour Law 14/2025", "35", "رد شهادة القيد", "Return of registration certificate",
-     "على صاحب العمل رد شهادة قيد العامل إلى الجهة الإدارية خلال 45 يوماً من مباشرة العمل.", "The employer returns the worker's registration certificate to the administrative authority within 45 days of starting work.",
-     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
+     "مع عدم الإخلال بأحكام قانون حقوق الأشخاص ذوي الإعاقة، تلتزم المنشآت القائمة وقت تطبيق هذا القانون، وتلك التي تنشأ مستقبلاً، أن تعيد إلى الجهة الإدارية المختصة شهادة قيد العامل الصادرة عنها خلال خمسة وأربعين يوماً من تاريخ استلام العمل بعد استيفاء البيانات المدونة بها، وعليها تدوين رقم شهادة القيد، وتاريخها أمام اسم العامل في سجل قيد العمال بالمنشأة.",
+     "Without prejudice to the Disability Rights Law, existing and future establishments must return the worker's registration certificate to the competent authority within 45 days of starting work after completing its details, and record the certificate number and date beside the worker's name in the establishment's worker register.",
+     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-036", "قانون العمل 14/2025", "Labour Law 14/2025", "36", "بيان العاملين السنوي", "Annual workforce statement",
-     "يُرسل بيان تفصيلي بالعاملين خلال 30 يوماً من بدء التشغيل، ويُحدث خلال يناير من كل سنة.", "A detailed workforce statement is filed within 30 days of starting operations and updated each January.",
-     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
+     "تلتزم المنشآت الخاضعة لأحكام هذا القانون بأن ترسل إلى الجهة الإدارية المختصة خلال ثلاثين يوماً من تاريخ بدء العمل بالمنشأة، بياناً مفصلاً بعدد العمال طبقاً لمؤهلاتهم، ومهنهم، وفئات أعمارهم، وجنسياتهم، ونوعهم، والأجور التي يتقاضونها. وعلى هذه المنشآت أن ترسل إلى تلك الجهة خلال شهر يناير من كل عام: (1) ما طرأ من تعديلات على البيانات (2) عدد الوظائف الشاغرة بسبب الإحلال أو التوسعات والوظائف الملغاة (3) بيان بتقدير الاحتياجات المتوقعة. وذلك كله وفق النماذج التي تعدها الوزارة المختصة. وعلى الجهة الإدارية موافاة الهيئة القومية للتأمين الاجتماعي بنسخة.",
+     "Covered establishments must submit workforce details (qualifications, occupations, age groups, nationalities, sex, wages) within 30 days of starting operations, and each January report changes, vacancies/abolished positions, and projected needs per ministry forms; the authority forwards data to the National Social Insurance Authority.",
+     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-054", "قانون العمل 14/2025", "Labour Law 14/2025", "54", "إجازة الوضع", "Maternity leave",
      "أربعة أشهر مدفوعة الأجر، لا تقل مدة ما بعد الوضع عن 45 يوماً، وبحد أقصى ثلاث مرات طوال الخدمة، مع تخفيض ساعة يومياً من الشهر السادس.", "Four months paid maternity leave, at least 45 days post-delivery, maximum three times in service, with one hour daily reduction from the sixth month.",
      "Time", "Mandatory", "Female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://alhasswalawfirm.com/law-library/law-14-2025"),
+    ("L14-055", "قانون العمل 14/2025", "Labour Law 14/2025", "55", "العودة بعد إجازة الوضع", "Return after maternity leave",
+     "للعاملة بعد انتهاء إجازة الوضع الحق في العودة إلى وظيفتها أو وظيفة مماثلة لها دون الإخلال بأية مزايا كانت مقررة لوظيفتها الأصلية. ويحظر فصل العاملة أو إنهاء خدمتها أثناء إجازة الوضع، كما يحظر فصلها أو إنهاء خدمتها عقب عودتها من هذه الإجازة ما لم يثبت صاحب العمل أن الفصل أو الإنهاء لسبب مشروع.",
+     "After maternity leave the worker has the right to return to her original or an equivalent position without losing any benefit attached to her original position. Dismissing or terminating her during maternity leave is prohibited, and so is dismissal or termination after her return unless the employer proves a legitimate reason.",
+     "Relations", "Mandatory", "Female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-057", "قانون العمل 14/2025", "Labour Law 14/2025", "57", "إجازة رعاية الطفل (سنتان)", "Unpaid childcare leave (up to 2 years)",
+     "للعاملة في المنشأة التي تستخدم خمسين عاملاً فأكثر الحق في إجازة دون أجر لمدة لا تجاوز سنتين لرعاية طفلها، ولا تستحق لأكثر من ثلاث مرات طوال الخدمة، شريطة مرور سنة على وجودها في المنشأة.",
+     "In establishments employing 50+ workers a female worker has the right to unpaid leave of up to two years to care for her child, no more than three times during service, provided she has been with the establishment at least one year.",
+     "Time", "Mandatory", "Female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-058", "قانون العمل 14/2025", "Labour Law 14/2025", "58", "إنهاء العقد بسبب الزواج/الحمل/الوضع", "Termination due to marriage, pregnancy or childbirth",
+     "للعاملة أن تنهى عقد العمل بسبب زواجها أو حملها أو إنجابها، على أن تخطر صاحب العمل كتابة برغبتها في ذلك خلال ثلاثة أشهر من تاريخ إبرام عقد الزواج أو ثبوت الحمل أو الوضع، مع مراعاة ألا يؤثر ذلك على الحقوق المقررة لها.",
+     "A female worker may terminate her contract because of marriage, pregnancy or childbirth, notifying the employer in writing within three months of the marriage, pregnancy or delivery, without prejudice to her statutory rights.",
+     "Offboarding", "Mandatory", "Female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-059", "قانون العمل 14/2025", "Labour Law 14/2025", "59", "نظام تشغيل النساء", "Women's work regulations",
+     "يجب على صاحب العمل في حالة تشغيله عاملة أو أكثر أن يعلق في أماكن العمل أو تجمع العمال نسخة من نظام تشغيل النساء، ويتضمن إجراءات وضوابط وقواعد ومواعيد ساعات العمل المرن أو عن بعد للمرأة التي ترعى أطفالاً ذوي إعاقة أو أقزاماً.",
+     "An employer employing one or more women must post a copy of the women's work regulations at the workplace or workers' assembly, including procedures and rules for flexible or remote working hours for women caring for children with disabilities or dwarfs.",
+     "Compliance", "Mandatory", "Female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-056", "قانون العمل 14/2025", "Labour Law 14/2025", "56", "فترات الإرضاع", "Breastfeeding periods",
      "للعاملة فترتان للإرضاع يومياً لا تقل كل منهما عن نصف ساعة، تُحسب من ساعات العمل.", "A working mother has two breastfeeding periods a day of at least half an hour each, counted within working hours.",
-     "Time", "Mandatory", "Nursing mothers", D(2025, 9, 1), "In force", "Secondary source", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
+     "Time", "Mandatory", "Nursing mothers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-060", "قانون العمل 14/2025", "Labour Law 14/2025", "60", "دار الحضانة", "Nursery obligation",
      "المنشآت التي تعمل بها 100 عاملة فأكثر تنشئ دار حضانة أو تتعاقد معها.", "Establishments with 100+ female workers must establish or contract a nursery.",
-     "Compliance", "Mandatory", "100+ female workers", D(2025, 9, 1), "In force", "Secondary source", "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%B9%D9%85%D9%84_14_%D9%84%D8%B3%D9%86%D8%A9_2025_-_%D9%85%D8%B5%D8%B1"),
+     "Compliance", "Mandatory", "100+ female workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-065", "قانون العمل 14/2025", "Labour Law 14/2025", "65", "ساعات عمل الأطفال", "Working hours of minors",
      "لا يزيد عمل الحدث على 6 ساعات يومياً بفاصل ساعة على الأقل، ويُحظر العمل الإضافي والعمل بين 7 مساءً و7 صباحاً.", "A minor may not work more than 6 hours a day with at least a one-hour break; overtime and work between 7 pm and 7 am are prohibited.",
-     "Time", "Mandatory", "Minors under 18", D(2025, 9, 1), "In force", "Secondary source", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
+     "Time", "Mandatory", "Minors under 18", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-089", "قانون العمل 14/2025", "Labour Law 14/2025", "89", "نسخ العقد وإيداعه", "Contract copies and deposit",
      "العقد بالعربية في أربع نسخ: صاحب العمل والعامل ومكتب التأمين الاجتماعي والجهة الإدارية؛ وإيداع تجديدات العقود المحددة المدة وإبلاغ انتهائها خلال 15 يوماً (قرار 214/2025 م4).", "The contract is in Arabic in four originals: employer, worker, social insurance office and the administrative authority; fixed-term renewals and terminations are filed within 15 days (Decree 214/2025 Art. 4).",
      "Onboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
     ("L14-090", "قانون العمل 14/2025", "Labour Law 14/2025", "90", "فترة الاختبار", "Probation period",
      "لا تزيد فترة الاختبار على ثلاثة أشهر ولا تتكرر لدى صاحب العمل نفسه.", "Probation may not exceed three months and may not be repeated with the same employer.",
      "Onboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636"),
-    ("L14-092", "قانون العمل 14/2025", "Labour Law 14/2025", "92", "حفظ ملف العامل", "Employee file retention",
-     "يحفظ ملف العامل خمس سنوات على الأقل بعد انتهاء العلاقة.", "The employee file is retained at least five years after the relationship ends.",
-     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://ops360erp.com/ar/guides/probation-notice-termination-egypt"),
+    ("L14-092", "قانون العمل 14/2025", "Labour Law 14/2025", "92", "ملف العامل", "Employee file",
+     "على صاحب العمل إنشاء ملف ورقي أو إلكتروني لكل عامل يتضمن اسمه ومهنته ودرجة مهارته عند التحاقه بالعمل ومحل إقامته وحالته الاجتماعية وتاريخ بداية خدمته وأجره وبيان ما يطرأ عليه من تطورات والجزاءات التي وقعت عليه وبيان ما حصل عليه من إجازات، وإدراج صورة عقد العمل ومحاضر التحقيق إن وجدت وتقارير رؤسائه عن عمله.",
+     "The employer must keep a paper or electronic file for each worker containing name, profession, skill level at hire, residence, marital status, service start date, wage, developments and penalties, leave taken, plus a copy of the contract, investigation minutes and supervisors' reports.",
+     "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-093", "قانون العمل 14/2025", "Labour Law 14/2025", "93", "نقل العامل إلى مكان العمل", "Transfer to the place of work",
+     "يلتزم صاحب العمل بنقل العامل من الجهة التي تم التعاقد معه فيها إلى مكان العمل، كما يلتزم بإعادته إلى تلك الجهة خلال ثلاثة أيام من تاريخ انتهاء عقد العمل لأحد الأسباب المبينة في هذا القانون، ولو كان خلال فترة الاختبار، إلا إذا رفض العامل كتابة العودة خلال المدة المذكورة.",
+     "The employer must transport the worker from the place of contracting to the place of work and return him within three days of contract termination for a reason stated in this Law, even during probation, unless the worker refuses in writing to return.",
+     "Onboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-095", "قانون العمل 14/2025", "Labour Law 14/2025", "95", "استرداد نفقات التدريب", "Training cost recovery",
+     "يلتزم العامل الذي تم تدريبه على نفقة صاحب العمل بأن يقضى لديه المدة المتفق عليها، وفي حالة تركه العمل قبل انقضاء هذه المدة يلتزم بسداد نفقات التدريب، دون إخلال بحق صاحب العمل في التعويض، ما لم ينص عقد العمل على خلاف ذلك.",
+     "A worker trained at the employer's expense must serve the agreed period; if he leaves before it ends he must repay the training costs, without prejudice to the employer's right to compensation, unless the contract provides otherwise.",
+     "Talent", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-101", "قانون العمل 14/2025", "Labour Law 14/2025", "101", "المجلس القومي للأجور", "National Wages Council",
      "تشكيل المجلس القومي للأجور برئاسة الوزير المعني بالتخطيط وتمثيل ثلاثي، ويختص بتحديد الحد الأدنى للأجور.", "The National Wages Council is tripartite and chaired by the planning minister; it sets the minimum wage.",
      "Reward", "Governance", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.almasdar.com/176087"),
+    ("L14-104", "قانون العمل 14/2025", "Labour Law 14/2025", "104", "قرارات المجلس القومي للأجور", "National Wages Council decisions",
+     "تلتزم المنشآت الخاضعة لأحكام هذا القانون بتنفيذ قرارات المجلس القومى للأجور، كل فيما يخصها.",
+     "Establishments subject to this Law must implement the decisions of the National Wages Council, each within its scope.",
+     "Payroll", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("L14-114", "قانون العمل 14/2025", "Labour Law 14/2025", "114", "حجز/استقطاع الأجر", "Wage garnishment and deduction",
+     "لا يجوز في جميع الأحوال الاستقطاع أو الحجز، أو النزول عن الأجر المستحق للعامل لأداء أي دين إلا في حدود خمسة وعشرين بالمائة من هذا الأجر، ويجوز رفع نسبة الخصم إلى خمسين بالمائة في حالة دين النفقة.",
+     "In no case may deduction, garnishment or assignment of the worker's due wage be made to settle any debt except up to 25% of that wage, raised to 50% for maintenance debts.",
+     "Payroll", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-115", "قانون العمل 14/2025", "Labour Law 14/2025", "115", "إثبات سداد الأجر", "Proof of wage payment",
      "لا تبرأ ذمة صاحب العمل إلا بتوقيع العامل في السجل أو كشوف الأجور أو التحويل البنكي، مع بيان بمفردات الأجر.", "Employer liability is discharged only by signed register, payroll sheet or bank transfer, with a pay statement.",
      "Payroll", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.aldhshan.com/2025/09/14-2025.html"),
@@ -193,12 +231,17 @@ LEGAL = [
     ("L14-122", "قانون العمل 14/2025", "Labour Law 14/2025", "122", "إعلان جدول العمل", "Posting work schedule",
      "يلتزم صاحب العمل بإعلان جدول الراحة الأسبوعية وساعات العمل وفترات الراحة وإخطار الجهة الإدارية خلال 7 أيام.", "The employer must post weekly rest, hours and rest periods and notify the administrative authority within 7 days.",
      "Compliance", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://eg.andersen.com/wp-content/uploads/2025/05/Translation-of-Labor-law-No.-14-of-2025.pdf"),
+    ("L14-123", "قانون العمل 14/2025", "Labour Law 14/2025", "123", "استثناءات من ساعات العمل", "Exemptions from working-hours rules",
+     "لا تسرى أحكام المواد (117، 118، 119، 120/فقرة ثانية) على: 1- الوكلاء المفوضين عن صاحب العمل. 2- العمال المشتغلون بالأعمال التجهيزية والتكميلية. 3- العمال المخصصون للحراسة والنظافة. ويحدد الحد الأقصى لساعات العمل الفعلية والإضافية للأعمال (2،3) بقرار من الوزير المختص، ويستحق العمال أجرًا إضافيًا طبقاً للمادة (121).",
+     "Articles 117-120 (para. 2) do not apply to: (1) agents authorised by the employer, (2) workers performing preparatory/complementary work, (3) guards and cleaners. The Minister sets the maximum actual and overtime hours for (2) and (3) by decision; those workers receive overtime pay under Article 121.",
+     "Time", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-124", "قانون العمل 14/2025", "Labour Law 14/2025", "124", "الإجازة السنوية", "Annual leave",
      "15 يوماً في السنة الأولى، 21 من الثانية، 30 بعد 10 سنوات أو تجاوز سن 50، و45 لذوي الإعاقة والأقزام، مع نسبية لمن أمضى 6 أشهر.", "15 days in year one, 21 from year two, 30 after 10 years or age 50, 45 for PWD, pro-rata after six months.",
      "Time", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636"),
     ("L14-125", "قانون العمل 14/2025", "Labour Law 14/2025", "125", "تنظيم الإجازة وترحيلها", "Leave scheduling & carry-over",
-     "يحدد صاحب العمل مواعيد الإجازة، ويجب الحصول على 15 يوماً متصلة، وتُسوّى أرصدة ثلاث سنوات على الأكثر.", "Employer sets leave dates; 15 consecutive days must be taken; balances settled for at most three years.",
-     "Time", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://ar.wikisource.org/wiki/%D9%82%D8%A7%D9%86%D9%88%D9%86_%D8%A7%D9%84%D8%B9%D9%85%D9%84_14_%D9%84%D8%B3%D9%86%D8%A9_2025_-_%D9%85%D8%B5%D8%B1"),
+     "يحدد صاحب العمل مواعيد الإجازة السنوية حسب مقتضيات العمل وظروفه، ولا يجوز قطعها إلا لأسباب قوية تقتضيها مصلحة العمل. ولا يجوز للعامل النزول عن إجازته، ويلتزم بالقيام بالإجازة في التاريخ والمدة التي حددها صاحب العمل، وإذا رفض العامل كتابة القيام بالإجازة سقط حقه في اقتضاء مقابلها.",
+     "The employer sets annual leave dates according to work requirements; leave may be interrupted only for compelling work reasons. The worker may not waive leave and must take it on the date and for the period set; if the worker refuses in writing to take leave, the right to its cash equivalent is forfeited.",
+     "Time", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-126", "قانون العمل 14/2025", "Labour Law 14/2025", "126", "إجازة الامتحانات", "Exam leave",
      "للعامل تحديد موعد إجازته عند التقدم لامتحان، بإخطار قبلها بعشرة أيام وإثبات دخول الامتحان.", "A worker sitting an exam may set leave dates with ten days' notice and proof of attendance.",
      "Time", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://consortiolawfirm.com/egyptian-labor-law-2025-english-translation"),
@@ -212,14 +255,17 @@ LEGAL = [
      "كل صاحب عمل يستخدم 10 عمال فأكثر يعد لائحة تنظيم العمل خلال 60 يوماً ويسلمها للجهة الإدارية.", "Every employer with 10+ workers prepares work regulations within 60 days and submits them to the authority.",
      "Compliance", "Mandatory", "10+ workers", D(2025, 9, 1), "In force", "Official text reviewed", "https://fahmqanon.com/laws/14-2025/137"),
     ("L14-148", "قانون العمل 14/2025", "Labour Law 14/2025", "148", "الجزاءات التأديبية", "Disciplinary penalties",
-     "تحدد اللائحة المخالفات والجزاءات، ولا يجوز توقيع أكثر من جزاء على الفعل الواحد.", "Regulations define violations and penalties; no more than one penalty per act.",
-     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://academy.haqq.ai/labs/document-library/termination-letter/egypt"),
+     "يكون الاختصاص بتوقيع جزاء الفصل من العمل للمحكمة العمالية المختصة، ويكون توقيع باقي الجزاءات التأديبية لصاحب العمل أو من يفوضه، ويكون لمدير المنشأة توقيع جزائي الإنذار الكتابي والخصم من الأجر لمدة لا تجاوز ثلاثة أيام. وفي جميع الأحوال، لا يجوز فصل العامل إلا إذا ارتكب خطأ جسيماً، ويعتبر من قبيل الخطأ الجسيم: (1) انتحال شخصية/مستندات مزورة (2) خطأ نشأت عنه أضرار جسيمة (3) تكرار عدم مراعاة تعليمات السلامة (4) إفشاء أسرار (5) منافسة صاحب العمل (6) سكر/مواد مخدرة (7) اعتداء على صاحب العمل/المدير.",
+     "Dismissal authority rests with the competent Labour Court; other disciplinary penalties are imposed by the employer or delegate; the establishment manager may issue a written warning or a wage deduction of up to three days. Dismissal is permitted only for serious misconduct, including the seven listed cases, and must follow the Law's procedures.",
+     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-149", "قانون العمل 14/2025", "Labour Law 14/2025", "149", "التظلم والتسوية الودية", "Grievance & amicable settlement",
-     "لأي من الطرفين طلب التسوية الودية خلال 10 أيام من نشوء النزاع أمام لجنة برئاسة مدير مديرية العمل.", "Either party may request amicable settlement within 10 days before a committee chaired by the labour directorate.",
-     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://academy.haqq.ai/labs/document-library/termination-letter/egypt"),
+     "مع عدم الإخلال بحق التقاضي، إذا نشأ نزاع فردي بين صاحب العمل والعامل بشأن تطبيق أحكام هذا القانون، أو أي من القوانين ذات الصلة، كان لأي منهما خلال عشرة أيام من تاريخ نشوء النزاع أن يطلب تسويته ودياً بمعرفة لجنة (مدير مديرية العمل/من ينيبه رئيساً، العامل/من يمثله، صاحب العمل/من يمثله). ولرئيس اللجنة أن يستعين بذوي الخبرة. يجب أن تنتهي اللجنة من أعمالها خلال واحد وعشرين يوماً من تاريخ تقديم الطلب. إذا تمت التسوية الودية، يثبت رئيس اللجنة ذلك في محضر يوقعه طرفا النزاع، ويحال إلى قاضي الأمور الوقتية بالمحكمة العمالية المختصة، ويكون قابلاً للتنفيذ.",
+     "Either party to an individual employment dispute may request conciliation by a three-member committee within ten days of the dispute arising. The committee has 21 days to act; a settlement is recorded and referred to the competent court's urgent-matters judge for an enforceable order within the scope of the settlement.",
+     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-153", "قانون العمل 14/2025", "Labour Law 14/2025", "153", "سجل الجزاءات المالية", "Financial penalties register",
-     "سجل ورقى أو إلكتروني للجزاءات المالية يُخصص حصيلته لأغراض اجتماعية وثقافية ورياضية للعاملين.", "Paper or electronic register of financial penalties, proceeds dedicated to workers' social, cultural and sports purposes.",
-     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://consortiolawfirm.com/egyptian-labor-law-2025-english-translation"),
+     "يجب على صاحب العمل أن يمسك سجلاً ورقى أو إلكترونياً لقيد الجزاءات المالية الموقعة على العمال، مع بيان سبب توقيعها واسم العامل ومقدار أجره، وأن يفرد لحصيلتها حساباً خاصاً للصرف على عمال المنشأة في الأغراض الاجتماعية والثقافية والرياضية، ولا يجوز صرف هذه المبالغ للوفاء بالالتزامات المنصوص عليها في المادة (272) من هذا القانون وتوزع حصيلة تلك الأموال عند تصفية المنشأة بالتساوي على العمال الموجودين بها وقت التصفية.",
+     "Employers must keep a paper or electronic register of financial penalties, stating the reason, worker's name, and wage, and place the proceeds in a separate account for workers' social, cultural, and sports purposes; those funds cannot be used to meet Article 272 obligations and must be distributed equally among the workers present when the establishment is liquidated.",
+     "Relations", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-154", "قانون العمل 14/2025", "Labour Law 14/2025", "154", "مكافأة نهاية الخدمة للعقد محدد المدة", "End-of-service gratuity (fixed-term)",
      "ينتهي العقد المحدد المدة بانقضاء مدته، وإذا أنهى صاحب العمل العقد استحق العامل مكافأة شهر عن كل سنة خدمة.", "A fixed-term contract ends on expiry; if the employer terminates it, the worker is entitled to one month's wage per year of service.",
      "Offboarding", "Mandatory", "Fixed-term", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636"),
@@ -256,9 +302,14 @@ LEGAL = [
     ("L14-172", "قانون العمل 14/2025", "Labour Law 14/2025", "172", "مكافأة ما بعد الستين", "Gratuity for work after 60",
      "لمن يعمل بعد الستين بلا حق تأميني: نصف شهر لكل سنة من الخمس الأولى وشهر لكل سنة بعدها؛ ويسري على خدمة ما قبل 18 عند بلوغه.", "For work after 60 without an insurance entitlement: half a month per year for the first five years and one month per year thereafter; service before 18 is counted on reaching 18.",
      "Offboarding", "Mandatory", "Post-60 without pension", D(2025, 9, 1), "In force", "Official text reviewed", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025"),
+    ("L14-174", "قانون العمل 14/2025", "Labour Law 14/2025", "174", "إنهاء العقد بعقوبة جناية/جنحة", "Termination on criminal conviction",
+     "لصاحب العمل أن ينهى عقد العمل ولو كان محدد المدة، أو مبرماً لإنجاز عمل معين إذا حكم نهائياً على العامل بعقوبة جناية أو بعقوبة مقيدة للحرية في جريمة ماسة بالشرف أو الأمانة، وذلك ما لم تأمر المحكمة بوقف تنفيذ العقوبة.",
+     "The employer may terminate the contract even if fixed-term or for a specific task if the worker is finally convicted of a felony or a freedom-restricting penalty in a crime involving honour or integrity, unless the court orders suspension of the sentence.",
+     "Offboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-175", "قانون العمل 14/2025", "Labour Law 14/2025", "175", "شهادة الخبرة ورد الأوراق", "Experience certificate & return of documents",
-     "شهادة خبرة خلال 15 يوماً من الطلب ورد الأوراق والأدوات فور الطلب.", "Experience certificate within 15 days of request; documents and tools returned on request.",
-     "Offboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Secondary source", "https://ops360erp.com/ar/guides/probation-notice-termination-egypt"),
+     "يلتزم صاحب العمل بأن يمكن العامل من الاطلاع على تدرجه الوظيفي وعناصر أجره، وأن يعطى العامل بناء على طلبه ودون مقابل شهادة تحدد خبرته وكفاءته المهنية، وذلك أثناء سريان العقد، أو عند انتهائه. ويلتزم صاحب العمل بمنح العامل عند انتهاء علاقة العمل شهادة يبين فيها تاريخ التحاقه بالعمل، وتاريخ انتهائه، ونوع العمل الذي كان يؤديه، والمزايا التي كان يحصل عليها، ويجوز بناء على طلب العامل، أن تتضمن تلك الشهادة مقدار الأجر الذي كان يتقاضاه، وسبب انتهاء علاقة العمل، وذلك خلال خمسة عشر يوماً من تاريخ طلبها. كما يلتزم بأن يرد للعامل عند انتهاء علاقة العمل ما يكون قد أودعه لديه من أوراق، أو شهادات، أو أدوات، وما يفيد إخلاء طرفه، فور طلبهم.",
+     "The employer must let the worker inspect their job progression and wage components and provide, on request and free of charge, a certificate of experience and professional competence during or at the end of the contract. At the end of employment, the employer must issue a service certificate with specified details within 15 days of request and return the worker's deposited documents, certificates, tools, and clearance evidence upon request.",
+     "Offboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
     ("L14-260", "قانون العمل 14/2025", "Labour Law 14/2025", "260", "الإبلاغ عن إصابات العمل", "Work-injury notification",
      "إبلاغ الجهة الإدارية عن الحادث الجسيم أو أعراض المرض المهني خلال 24 ساعة، وإحصاءات نصف سنوية للمنشآت 30 عاملاً فأكثر في يناير ويوليو؛ أما إبلاغ الشرطة فع خلال 48 ساعة وفق قانون التأمينات 148/2019 م61.", "Notify the administrative authority of a serious accident or occupational-disease symptoms within 24 hours, with half-yearly statistics for establishments of 30+ workers in January and July; police notification is within 48 hours under Social Insurance Law 148/2019 Art. 61.",
      "HSE", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/en/egypt/law/03-05-2025/no-14?type=1&id=4774353&sub=12189636"),
@@ -307,9 +358,19 @@ LEGAL = [
     ("L10-2018-022", "قانون حقوق الأشخاص ذوي الإعاقة 10/2018", "Rights of Persons with Disabilities Law 10/2018", "22", "نسبة التشغيل 5%", "5% employment quota",
      "تلتزم المنشآت التي يعمل بها 20 عاملاً فأكثر بتعيين 5% من ذوي الإعاقة.", "Establishments with 20+ workers must employ 5% persons with disabilities.",
      "Compliance", "Mandatory", "20+ workers", D(2018, 3, 1), "In force", "Secondary source", "https://www.eastlaws.com/"),
-    ("L151-2018", "قانون حماية البيانات الشخصية 151/2018", "Personal Data Protection Law 151/2018", "-", "حماية بيانات العاملين", "Employee data protection",
-     "ضوابط جمع ومعالجة البيانات الشخصية والحق في العلم والتصحيح والحد من المعالجة.", "Rules for collecting and processing personal data, rights to notice, correction and restriction.",
-     "Compliance", "Mandatory", "All", D(2020, 10, 18), "In force", "Secondary source", "https://www.eastlaws.com/"),
+    ("L151-2020", "قانون حماية البيانات الشخصية 151/2020", "Personal Data Protection Law 151/2020", "-", "حماية بيانات العاملين", "Employee data protection",
+     "يضبط جمع ومعالجة البيانات الشخصية على أساس مشروع، وحقوق أصحاب البيانات (العلم والوصول والتصحيح والمحو والتقييد والاعتراض والنقل)، وإخطار المركز خلال 72 ساعة من العلم بالاختراق، والرد على الطلبات خلال 6 أيام عمل، وتعيين مسؤول حماية البيانات وسجل أنشطة المعالجة، وترخيص نقل البيانات خارج مصر.",
+     "Sets lawful-basis processing, data-subject rights (notice, access, rectification, erasure, restriction, objection, portability), 72-hour breach notification to the PDPC, responses within six working days, a DPO and a record of processing, and a licence for cross-border transfers.",
+     "Compliance", "Mandatory", "All", D(2020, 10, 18), "In force", "Secondary source", "https://www.pdpc.gov.eg/"),
+    ("L151-2020-007", "قانون حماية البيانات الشخصية 151/2020", "Personal Data Protection Law 151/2020", "7", "الإخطار عن اختراق البيانات", "Personal-data breach notification",
+     "إخطار مركز حماية البيانات خلال 72 ساعة من العلم بالاختراق (وفوراً عند تعلق الحادث بالأمن القومي)، وإخطار صاحب البيانات خلال 3 أيام عمل، مع وصف طبيعة الحادث وحجمه وآثاره والإجراءات المتخذة وبيانات مسؤول حماية البيانات.", "Notify the Personal Data Protection Center within 72 hours of becoming aware of a breach (immediately where national security is involved) and the data subject within 3 working days, describing the nature, volume, effects, measures taken and the DPO's contact details.",
+     "Compliance", "Mandatory", "All", D(2020, 10, 18), "In force", "Secondary source", "https://eg.andersen.com/wp-content/uploads/2026/02/Law-No.-151-of-2020-1.pdf"),
+    ("L151-2020-008", "قانون حماية البيانات الشخصية 151/2020", "Personal Data Protection Law 151/2020", "8", "مسؤول حماية البيانات (DPO)", "Data Protection Officer",
+     "على الممثل القانوني لكل شخص اعتباري يتصرف كمراقب أو معالج أن يعين موظفاً مؤهلاً مسؤولاً عن حماية البيانات ويقيده في سجل المركز ويعلن تعيينه.", "The legal representative of every legal person acting as controller or processor must appoint a qualified employee as Data Protection Officer, register the appointment with the Center and disclose it publicly.",
+     "Compliance", "Mandatory", "All", D(2020, 10, 18), "In force", "Secondary source", "https://eg.andersen.com/wp-content/uploads/2026/02/Law-No.-151-of-2020-1.pdf"),
+    ("L151-2020-032", "قانون حماية البيانات الشخصية 151/2020", "Personal Data Protection Law 151/2020", "32", "طلبات أصحاب البيانات", "Data-subject requests",
+     "لصاحب البيانات أو من له صفة تقديم طلب إلى حائز أو مراقب أو معالج لممارسة الحقوق المقررة في القانون، وعلى من تلقى الطلب الرد خلال 6 أيام عمل من تاريخ تقديمه.", "A data subject, or any person with standing, may submit a request to a holder, controller or processor to exercise the rights granted by the Law; the recipient must respond within six working days of submission.",
+     "Compliance", "Mandatory", "All", D(2020, 10, 18), "In force", "Secondary source", "https://youssrysaleh.com/ysp_upload/2026/08/Law-No.-151-of-2020-Unofficial-English-Translation-YSP.pdf"),
     ("L141-2021", "قانون مكافحة التحرش 141/2021", "Anti-Harassment Law 141/2021", "-", "بيئة عمل آمنة", "Safe workplace",
      "تجريم التحرش وضرورة وجود سياسة وإجراءات داخل المنشأة.", "Criminalises harassment and requires workplace policy and procedures.",
      "Relations", "Mandatory", "All", D(2021, 8, 15), "In force", "Secondary source", "https://www.eastlaws.com/"),
@@ -329,8 +390,29 @@ LEGAL = [
      "ضوابط دخول وإقامة الأجانب وإبلاغ الجهات المختصة.", "Rules for entry, residence and notification for foreign nationals.",
      "Compliance", "Mandatory", "Expats", D(1960, 1, 1), "In force", "Needs legal review", "https://www.eastlaws.com/"),
     ("DEC-279-2025", "قرار 279/2025", "Decree 279/2025", "-", "تراخيص عمل الأجانب", "Expat work permits",
-     "قواعد وإجراءات تراخيص عمل الأجانب والرسوم والنسب.", "Rules, procedures and fees for expatriate work permits and quotas.",
-     "Compliance", "Mandatory", "Expats", D(2025, 1, 1), "In force", "Needs legal review", "https://www.eastlaws.com/"),
+     "م9: سقف العمالة الأجنبية 10% من عدد العمال المصريين، باستثناء المناطق الحرة الخاضعة لق72/2017 وحالات لجنة الاستثناءات. م18: رسم التصريح السنوي 6,000 ج للسنة الأولى، 7,500، 9,000، ثم 12,000 و13,000 و14,000، ثم 17,000 إلى 20,000، ثم 23,000 من السنة 11 و+2,000 سنوياً بحد 100,000؛ واستثناء الحصة 10,000 أول سنة و+3,000 سنوياً بحد 100,000؛ والمهمة القصيرة حتى 14 يوماً 10% من الأجر بحد أدنى 15,000 وأقصى 100,000؛ والتصريح سنة أو أقل وتُحسب كسور السنة سنة كاملة؛ ورسم البطاقة 300 وبدل الفاقد 500. م19: إعفاء بالمعاملة بالمثل للسوداني والفلسطيني واللبناني والإيطالي (5 سنوات) واليوناني والتونسي. م24: طلب التجديد قبل شهرين على الأقل. م25 و31 و32: سجل الأجانب وتقارير يناير/يوليو والإخطار بانتهاء العلاقة.",
+     "Art. 9: foreign workers capped at 10% of Egyptian headcount, with free zones under Law 72/2017 and Exceptions Committee cases excluded. Art. 18: annual permit fee EGP 6,000 year 1, 7,500, 9,000, then 12,000 / 13,000 / 14,000, then 17,000 to 20,000, then 23,000 from year 11 and +2,000 a year capped at 100,000; quota-exception fee 10,000 in year 1 and +3,000 a year capped at 100,000; short assignment up to 14 days at 10% of remuneration, minimum 15,000 and maximum 100,000; a permit runs one year or less and part of a year counts as a full year; card 300 and replacement 500. Art. 19: reciprocity exemptions for Sudanese, Palestinian, Lebanese, Italian (5 years), Greek and Tunisian nationals. Art. 24: renewal filed at least two months before expiry. Arts. 25, 31, 32: foreign-worker register, January/July returns and end-of-contract notification.",
+     "Compliance", "Mandatory", "Expats", D(2025, 12, 25), "In force", "Needs legal review", "https://dspace.id.com.eg/items/14e94eed-cf9a-4cf8-93b7-c5041c58ba87"),
+    ("DEC-279-2025-18", "قرار 279/2025 — المادة 18 (رسوم التصريح)", "Decree 279/2025 — Article 18 (permit fees)", "18", "رسوم تصريح العمل السنوية", "Annual work-permit fees",
+     "رسم التصريح: 6,000 ج السنة الأولى، 7,500، 9,000؛ ثم 12,000 و13,000 و14,000؛ ثم 17,000 إلى 20,000؛ ثم 23,000 من السنة 11 و+2,000 سنوياً بحد 100,000. استثناء الحصة: 10,000 أول سنة و+3,000 سنوياً بحد 100,000. المهمة القصيرة حتى 14 يوماً: 10% من الأجر بحد أدنى 15,000 وأقصى 100,000. التصريح سنة أو أقل وكسور السنة سنة كاملة؛ البطاقة 300 وبدل الفاقد 500.",
+     "Permit fee: EGP 6,000 year 1, 7,500, 9,000; then 12,000 / 13,000 / 14,000; then 17,000 to 20,000; then 23,000 from year 11 and +2,000 a year capped at 100,000. Quota exception: 10,000 in year 1 and +3,000 a year capped at 100,000. Short assignment up to 14 days: 10% of remuneration, minimum 15,000 and maximum 100,000. A permit runs one year or less and part of a year counts as a full year; card 300 and replacement 500.",
+     "Compliance", "Mandatory", "Expats", D(2025, 12, 25), "In force", "Needs legal review", "https://dspace.id.com.eg/items/14e94eed-cf9a-4cf8-93b7-c5041c58ba87"),
+    ("DEC-279-2025-24", "قرار 279/2025 — المادة 24 (تجديد التصريح)", "Decree 279/2025 — Article 24 (permit renewal)", "24", "مهلة طلب التجديد", "Renewal lead time",
+     "يقدم طلب تجديد تصريح العمل قبل شهرين على الأقل من تاريخ انتهاء التصريح؛ وتُحسب كسور السنة سنة كاملة في الرسم.",
+     "A permit renewal must be filed at least two months before the permit expires; part of a year counts as a full year for the fee.",
+     "Compliance", "Mandatory", "Expats", D(2025, 12, 25), "In force", "Needs legal review", "https://dspace.id.com.eg/items/14e94eed-cf9a-4cf8-93b7-c5041c58ba87"),
+    ("L14-241", "قانون العمل 14/2025", "Labour Law 14/2025", "241", "مكافأة الإنهاء الاقتصادي", "Economic termination gratuity",
+     "مع عدم الإخلال بحكم المادة (238) من هذا القانون، في الحالات التي يحق فيها لصاحب العمل إنهاء عقد العمل لأسباب اقتصادية يجوز له بدلاً من استخدام هذا الحق أن يعدل من شروط العقد بصفة مؤقتة، وله على الأخص أن يكلف العامل بعمل غير متفق عليه، ولو كان يختلف عن عمله الأصلي كما له أن يخفض أجر العامل بما لا يقل عن الحد الأدنى للأجور. فإذا قام صاحب العمل بتعديل شروط العقد وفقاً للفقرة الأولى من هذه المادة جاز للعامل أن ينهى عقد العمل دون أن يلتزم بالإخطار، ويعتبر الإنهاء في هذه الحالة إنهاء مبررا من جانب صاحب العمل والعامل. وفي جميع الأحوال، يستحق العامل مكافأة تعادل أجر شهر عن كل سنة من السنوات الخمس الأولى من سنوات الخدمة وشهر ونصف الشهر عن كل سنة تجاوز ذلك.",
+     "Where economic grounds would allow termination, the employer may instead temporarily modify contract terms, including assigning different work or reducing wages—but not below the minimum wage. The worker may then end the contract without notice; the termination is treated as justified by both sides, and the worker is entitled to one month's wage per year for the first five years and one-and-a-half months per year thereafter.",
+     "Offboarding", "Mandatory", "All", D(2025, 9, 1), "In force", "Official text reviewed", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1"),
+    ("DEC-162-2026", "قرار وزير العمل 162/2026 — القواعد العامة للائحة تنظيم العمل", "Ministerial Decision 162/2026 — general rules for internal work regulations", "-", "لائحة تنظيم العمل", "Internal work regulations",
+     "يصدر القواعد العامة التي تلتزم بها المنشآت في لائحة تنظيم العمل بعد قانون 14/2025؛ أُعلنت القواعد في سبتمبر 2026 وتطبق من منتصف أغسطس 2026.",
+     "Issues the general rules establishments must follow in their internal work regulations under Law 14/2025; the rules were announced in September 2026 and apply from mid-August 2026.",
+     "Compliance", "Binding", "10+ workers", D(2026, 8, 14), "In force", "Needs legal review", "https://www.labour.gov.eg/"),
+    ("DEC-49-2026", "قرار وزير العمل 49/2026 — الأعمال والمناطق المستحقة لـ7 أيام إجازة إضافية", "Ministerial Decision 49/2026 — work and areas qualifying for 7 extra leave days", "-", "الإجازة الإضافية للأعمال الخطرة", "Extra leave for hazardous work",
+     "يحدد الأعمال الخطرة أو الضارة بالصحة والمناطق النائية التي يستحق العامل فيها 7 أيام إجازة إضافية وفق المادة 124.",
+     "Specifies hazardous, harmful or remote work qualifying for seven extra annual leave days under Article 124.",
+     "Time", "Binding", "Hazardous work", D(2026, 1, 1), "In force", "Needs legal review", "https://www.labour.gov.eg/"),
     ("L72-2017", "قانون الاستثمار 72/2017", "Investment Law 72/2017", "28", "سقف العمالة الأجنبية", "Expat quota",
      "يحدد سقف العمالة الأجنبية بالمناطق الحرة والاستثمارية وبضوابط الترخيص.", "Sets the expatriate quota in free and investment zones and licensing rules.",
      "Compliance", "Mandatory", "Free zones", D(2017, 6, 1), "In force", "Needs legal review", "https://www.eastlaws.com/"),
@@ -477,3 +559,48 @@ STANDARDS = [
     ("9-Box grid", "Talent review", "Performance x potential calibration", "Talent", "22_PERFORMANCE"),
     ("COSO / Three lines", "Internal control", "Control ownership and assurance", "Compliance", "28_QA_AUDIT"),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Decree 279/2025, article 18 — the published annual work-permit fee ladder.
+# Verified 2026-12-03 against five independent 2026 summaries of the decree
+# (Consortio, Ziad El Toni, Legal 500, Sadany & Khalifa, Immigration World):
+#   years 1-3   6,000 then +1,500 a year            -> 6,000 / 7,500 / 9,000
+#   years 4-6   12,000 then +1,000 a year           -> 12,000 / 13,000 / 14,000
+#   years 7-10  17,000 then +1,000 a year           -> 17,000 ... 20,000
+#   year 11+    23,000 then +2,000 a year, cap 100,000
+#   quota exception: 10,000 in year 1, +3,000 a year, cap 100,000
+# The workbook reads this ladder through INDEX/MATCH; no formula carries a fee.
+# ---------------------------------------------------------------------------
+PERMIT_FEE_BANDS = (
+    # first_year, fee_at_first_year, step_per_year, last_year (0 = open-ended)
+    (1, 6000, 1500, 3),
+    (4, 12000, 1000, 6),
+    (7, 17000, 1000, 10),
+    (11, 23000, 2000, 0),
+)
+PERMIT_FEE_CAP = 100000
+PERMIT_QUOTA_FEE_BASE = 10000
+PERMIT_QUOTA_FEE_STEP = 3000
+PERMIT_FEE_MAX_YEAR = 60
+
+
+def permit_fee(year):
+    """Annual permit fee for a given permit year (1 = first year)."""
+    if year < 1:
+        raise ValueError("permit year starts at 1")
+    for first, base, step, last in PERMIT_FEE_BANDS:
+        if year >= first and (last == 0 or year <= last):
+            return min(PERMIT_FEE_CAP, base + (year - first) * step)
+    raise ValueError(f"no fee band covers permit year {year}")
+
+
+def permit_quota_fee(year):
+    """Annual fee where the establishment holds a quota exception."""
+    return min(PERMIT_FEE_CAP, PERMIT_QUOTA_FEE_BASE + (max(1, year) - 1) * PERMIT_QUOTA_FEE_STEP)
+
+
+PERMIT_FEE_SCHEDULE = tuple(
+    (year, permit_fee(year), permit_quota_fee(year))
+    for year in range(1, PERMIT_FEE_MAX_YEAR + 1)
+)

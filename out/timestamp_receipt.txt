@@ -1,0 +1,23 @@
+EG_HRIS_v2026.1.xlsx  sha256=26e37570e3caa01b6f87a2ef8bc6868aa462164e1f3d22ff97b694937cfa7f78
+freetsa.org (RFC 3161)  Dec  5 18:23:04 2026 GMT
+verified=True  Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/O=Free TSA/OU=TSA/description=This certificate digitally signs documents and time stamp requests made using the freetsa.org online services/CN=www.freetsa.org/emailAddress=busilezas@mailbox.org/L=Wuerzburg/C=DE/ST=Bayern' is not a CA cert
+
+Status info:
+Status: Granted.
+Status description: unspecified
+Failure info: unspecified
+
+TST info:
+Version: 1
+Policy OID: tsa_policy1
+Hash Algorithm: sha256
+Message data:
+    0000 - 26 e3 75 70 e3 ca a0 1b-6f 87 a2 ef 8b c6 86 8a   &.up....o.......
+    0010 - a4 62 16 4e 1f 3d 22 ff-97 b6 94 93 7c fa 7f 78   .b.N.=".....|..x
+Serial number: 0x0B16CFE0
+Time stamp: Dec  5 18:23:04 2026 GMT
+Accuracy: unspecified
+Ordering: yes
+Nonce: 0x6A2EBD049B6CE541
+TSA: DirName:/O=Free TSA/OU=TSA/description=This certificate digitally signs documents and time stamp requests made using the freetsa.org online services/CN=www.freetsa.org/emailAddress=busilezas@mailbox.org/L=Wuerzburg/C=DE/ST=Bayern
+Extensions:

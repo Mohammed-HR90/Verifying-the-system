@@ -1,61 +1,75 @@
 {
-  "checked_utc": "2026-12-02T11:57:59Z",
-  "seconds": 205.8,
+  "checked_utc": "2026-12-05T16:57:36Z",
+  "seconds": 361.0,
   "stages": [
     {
       "stage": "build",
       "script": "src/build.py",
       "exit": 0,
-      "seconds": 5.4,
+      "seconds": 6.7,
+      "pass": true
+    },
+    {
+      "stage": "seal",
+      "script": "src/seal.py",
+      "exit": 0,
+      "seconds": 0.1,
+      "pass": true
+    },
+    {
+      "stage": "timestamp",
+      "script": "src/timestamp.py",
+      "exit": 0,
+      "seconds": 0.3,
       "pass": true
     },
     {
       "stage": "audit",
       "script": "src/audit_atomic.py",
       "exit": 0,
-      "seconds": 1.2,
+      "seconds": 1.6,
       "pass": true
     },
     {
       "stage": "mutation",
       "script": "src/verify_auditor.py",
       "exit": 0,
-      "seconds": 25.2,
+      "seconds": 46.4,
       "pass": true
     },
     {
       "stage": "verify",
       "script": "src/verify.py",
       "exit": 0,
-      "seconds": 40.7,
+      "seconds": 89.6,
       "pass": true
     },
     {
       "stage": "scenarios",
       "script": "src/verify_scenarios.py",
       "exit": 0,
-      "seconds": 21.8,
+      "seconds": 34.1,
       "pass": true
     },
     {
       "stage": "gates",
       "script": "src/verify_gates.py",
       "exit": 0,
-      "seconds": 39.5,
+      "seconds": 79.2,
       "pass": true
     },
     {
       "stage": "negative",
       "script": "src/verify_negative.py",
       "exit": 0,
-      "seconds": 5.6,
+      "seconds": 8.1,
       "pass": true
     },
     {
       "stage": "engines",
       "script": "src/verify_engines.py",
       "exit": 0,
-      "seconds": 54.9,
+      "seconds": 81.9,
       "pass": true
     },
     {
@@ -64,9 +78,16 @@
       "exit": 0,
       "seconds": 11.5,
       "pass": true
+    },
+    {
+      "stage": "archive",
+      "script": "src/archive.py",
+      "exit": 0,
+      "seconds": 1.5,
+      "pass": true
     }
   ],
-  "passed": 9,
-  "total": 9,
+  "passed": 12,
+  "total": 12,
   "result": "PASS"
 }

@@ -27,14 +27,17 @@ OUT = os.path.join(ROOT, "out")
 
 STAGES = [
     ("build", "src/build.py", "build the workbook and its structural audit"),
+    ("seal", "src/seal.py", "verify the tamper-evidence chain and seal this build"),
+    ("timestamp", "src/timestamp.py", "RFC 3161 trusted timestamp, verified against the TSA certificate"),
     ("audit", "src/audit_atomic.py", "independent atomic audit of the produced file"),
-    ("mutation", "src/verify_auditor.py", "prove the audit can fail on 10 injected defects"),
+    ("mutation", "src/verify_auditor.py", "prove the audit can fail on 14 injected defects"),
     ("verify", "src/verify.py", "full recalculation with an independent engine"),
     ("scenarios", "src/verify_scenarios.py", "effective-dated evaluation and newest version"),
     ("gates", "src/verify_gates.py", "module switches and display modes"),
     ("negative", "src/verify_negative.py", "negative test proving V21 can fail"),
     ("engines", "src/verify_engines.py", "LibreOffice and formulas agree cell by cell"),
     ("libreoffice", "src/verify_libreoffice.py", "open, recalculate and export in LibreOffice"),
+    ("archive", "src/archive.py", "AES-256 portable archive with a proved round trip"),
 ]
 
 

@@ -25,6 +25,7 @@ not carry a 600 MB office suite. Everything in it can be rebuilt from this file.
 """
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -430,6 +431,7 @@ def audit(soffice, pdf_path, seconds):
         "lo_workbook_bytes": LO_XLSX.stat().st_size,
         "recalc_seconds": round(seconds, 1),
         "checked_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "workbook_sha256": hashlib.sha256(SRC.read_bytes()).hexdigest(),
     }
     ok = (not errors and qa and qa_pass == len(qa) and tests and test_pass == len(tests)
           and certified)

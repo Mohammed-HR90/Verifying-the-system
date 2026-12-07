@@ -643,8 +643,10 @@ def sheet_leave(wb, reg):
                "الرصيد / Balance", "أجر يومي / Daily", "قيمة البدل / Encashment", "المستحق حتى الآن / Accrued", "الحالة / Status",
                "استحقاق مرضي (أيام) / Sick entitlement", "المتبقي مرضي / Sick remaining", "حالة المرضي / Sick status",
                "استحقاق وضع (يوم) / Maternity entitlement", "مأخوذ وضع / Maternity taken",
-               "مرات الوضع / Maternity occurrences", "حالة الوضع / Maternity status"]
-    header_row(ws, 4, headers, [12, 26, 11, 10, 8, 7, 7, 9, 10, 10, 10, 10, 10, 8, 10, 11, 12, 12, 24, 14, 12, 22, 15, 12, 12, 24], 42)
+               "مرات الوضع / Maternity occurrences", "حالة الوضع / Maternity status",
+               "استحقاق وضع العامل / Paternity entitlement", "مأخوذ وضع العامل / Paternity taken", "المتبقي وضع عامل / Paternity remaining",
+               "استحقاق عارضة / Casual entitlement", "مأخوذ عارضة / Casual taken", "المتبقي عارضة / Casual remaining"]
+    header_row(ws, 4, headers, [12, 26, 11, 10, 8, 7, 7, 9, 10, 10, 10, 10, 10, 8, 10, 11, 12, 12, 24, 14, 12, 22, 15, 12, 12, 24, 14, 12, 10, 14, 12, 10], 42)
     r = 5
     taken = {
         "EMP-001": (12, 0, 0), "EMP-002": (9, 2, 1), "EMP-003": (6, 0, 0), "EMP-004": (3, 0, 0),
@@ -661,6 +663,8 @@ def sheet_leave(wb, reg):
     taken["EMP-009"] = (15, 120, 0)
     # Art. 54 demo: one completed 120-day leave and one in progress (30 days).
     maternity = {"EMP-002": (120, 1), "EMP-004": (30, 1)}
+    paternity = {"EMP-001": 1}
+    casual = {"EMP-003": 3, "EMP-005": 7}
     for e in spec2.EMPLOYEES:
         eid, name, hire, pwd, hazard = e[0], e[2], e[11], e[9], e[30]
         ws.cell(row=r, column=1, value=eid)
@@ -704,15 +708,24 @@ def sheet_leave(wb, reg):
             f'IF(W{r}=0,"N/A / لا ينطبق",'
             f'IF(Y{r}>P_MATERNITY_MAX_TIMES,"EXCEEDED / تجاوز المرات",'
             f'IF(X{r}>W{r},"EXCESS / تجاوز الاستحقاق",IF(X{r}=0,"AVAILABLE / متاح","OK / سليم")))))'))
-        for cc in range(1, 27):
+        # Arts. 128: one paid day for the father and seven casual days a year.
+        ws.cell(row=r, column=27, value=(f'=IF(T_MOD_PATERNITY=1,'
+                                         f'IF(INDEX(Employee_Gender,MATCH(A{r},Employee_ID,0))="M",'
+                                         f'P_PATERNITY_DAYS,0),0)'))
+        ws.cell(row=r, column=28, value=paternity.get(eid, 0)).fill = INPUT_FILL
+        ws.cell(row=r, column=29, value=f'=MAX(0,AA{r}-AB{r})')
+        ws.cell(row=r, column=30, value=f'=IF(T_MOD_CASUAL_LEAVE=1,P_CASUAL_LEAVE_DAYS,0)')
+        ws.cell(row=r, column=31, value=casual.get(eid, 0)).fill = INPUT_FILL
+        ws.cell(row=r, column=32, value=f'=MAX(0,AD{r}-AE{r})')
+        for cc in range(1, 33):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
-            if cc in (9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26):
+            if cc in (9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 27, 29, 30, 32):
                 cell.fill = CALC_FILL
         r += 1
     last = r - 1
-    make_table(ws, f"A4:Z{last}", "tblLeave")
+    make_table(ws, f"A4:AF{last}", "tblLeave")
     cf_formula(ws, f"S5:S{last}", f'LEFT(S5,8)="NEGATIVE"', RED)
     cf_formula(ws, f"S5:S{last}", f'LEFT(S5,5)="ABOVE"', AMBER)
     cf_equal(ws, f"S5:S{last}", "OK / سليم", GREEN)

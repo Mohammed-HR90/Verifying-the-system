@@ -911,7 +911,8 @@ def sheet_retro_pay(wb, reg):
 
         def tax_annual(gross):
             """The same annual-tax ladder 15_PAYROLL builds, applied to a gross."""
-            annual = f'MAX(0,ROUNDDOWN({gross}*12-P_TAX_PERSONAL_EXEMPTION,-1))'
+            annual = (f'MAX(0,ROUNDDOWN(({gross}*12-P_TAX_PERSONAL_EXEMPTION)'
+                      f'/P_TAX_ROUNDING_UNIT,0)*P_TAX_ROUNDING_UNIT)')
             tier = f'SUMPRODUCT(({annual}>=TaxTier_From)*({annual}<=TaxTier_To)*TaxTier_Tier)'
             return (f'SUMPRODUCT((TaxB_Tier={tier})*({annual}>TaxB_Lower)*'
                     f'(({annual}<TaxB_Upper)*({annual}-TaxB_Lower)'

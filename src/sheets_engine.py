@@ -55,7 +55,8 @@ def sheet_payroll(wb, reg):
         ws.cell(row=r, column=17, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_ER_RATE,0)')
         ws.cell(row=r, column=18, value=f'=MAX(0,N{r}-P{r})')
         ws.cell(row=r, column=19, value=f'=R{r}*12')
-        ws.cell(row=r, column=20, value=f'=MAX(0,ROUNDDOWN(S{r}-P_TAX_PERSONAL_EXEMPTION,-1))')
+        ws.cell(row=r, column=20, value=(f'=MAX(0,ROUNDDOWN((S{r}-P_TAX_PERSONAL_EXEMPTION)'
+                                         f'/P_TAX_ROUNDING_UNIT,0)*P_TAX_ROUNDING_UNIT)'))
         ws.cell(row=r, column=21, value=f'=SUMPRODUCT((T{r}>=TaxTier_From)*(T{r}<=TaxTier_To)*TaxTier_Tier)')
         ws.cell(row=r, column=22, value=(f'=SUMPRODUCT((TaxB_Tier=U{r})*(T{r}>TaxB_Lower)*'
                                          f'((T{r}<TaxB_Upper)*(T{r}-TaxB_Lower)+(T{r}>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)'))

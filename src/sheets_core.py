@@ -19,6 +19,7 @@ PARAM_SNAPSHOT = [
     "LEAVE_YEAR1", "LEAVE_YEAR2", "LEAVE_YEAR10", "LEAVE_DISABILITY",
     "LEAVE_HAZARD_EXTRA", "LEAVE_MIN_SERVICE_MONTHS", "MATERNITY_DAYS", "MATERNITY_MAX_TIMES",
     "PATERNITY_DAYS", "CASUAL_LEAVE_DAYS", "TAX_ROUNDING_UNIT",
+    "TAX_RETURN_MONTHLY_DAY", "NOSI_PAYMENT_GRACE_DAYS",
     "OT_DAY_PREMIUM", "OT_NIGHT_PREMIUM", "OT_RESTDAY_MULTIPLIER",
     "ANNUAL_INCREMENT_RATE", "TRAINING_FUND_RATE", "TRAINING_FUND_MIN",
     "TRAINING_FUND_MAX", "TRAINING_FUND_THRESHOLD", "EMERGENCY_FUND_RATE",
@@ -496,8 +497,12 @@ def sheet_tax(wb, reg):
     r = 6
     for tier, frm, to, label in spec.TAX_TIERS:
         ws.cell(row=r, column=1, value=tier)
-        ws.cell(row=r, column=2, value=frm).number_format = "#,##0.00"
-        ws.cell(row=r, column=3, value=to if to < 1e11 else 999999999999).number_format = "#,##0"
+        # The tier ceilings live in 04_PARAMS only. This table reads them, so a
+        # change to the law is made once and cannot drift between two copies.
+        frm_cell = 0 if tier == 1 else f'=C{r-1}+0.01'
+        to_cell = f'=P_TAX_TIER{tier}_MAX' if tier < 6 else 999999999999
+        ws.cell(row=r, column=2, value=frm_cell).number_format = "#,##0.00"
+        ws.cell(row=r, column=3, value=to_cell).number_format = "#,##0"
         ws.cell(row=r, column=4, value=label)
         ws.cell(row=r, column=5, value="أعلى شريحة تفقد كل الشرائح الأدنى تدريجياً" if tier == 6 else ("الجدول الأساسي" if tier == 1 else "تُسحب أدنى الشرائح تدريجياً"))
         for cc in range(1, 6):
@@ -559,7 +564,13 @@ def sheet_tax(wb, reg):
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=9)
             ws.cell(row=r, column=cc).border = BOX
         r += 1
-    note(ws, r + 1, 8, "مصدر الشرائح: قانون الضريبة على الدخل 91/2005 المادة 8 كما استُبدلت بالقانون 7/2024، وأكد القانون 151/2026 عدم تعديلها. "
+    ws.cell(row=r + 1, column=1, value="أعلى نسبة / Top rate")
+    ws.cell(row=r + 1, column=2, value='=IF(MAX(TaxB_Rate)=P_TAX_TOP_RATE,"OK","FAIL")')
+    ws.cell(row=r + 2, column=1, value="حدود الشرائح / Tier ceilings")
+    ws.cell(row=r + 2, column=2, value=(
+        '=IF(AND(C6=P_TAX_TIER1_MAX,C7=P_TAX_TIER2_MAX,C8=P_TAX_TIER3_MAX,'
+        'C9=P_TAX_TIER4_MAX,C10=P_TAX_TIER5_MAX),"OK","FAIL")'))
+    note(ws, r + 4, 8, "مصدر الشرائح: قانون الضريبة على الدخل 91/2005 المادة 8 كما استُبدلت بالقانون 7/2024، وأكد القانون 151/2026 عدم تعديلها. "
                        "الإعفاء الشخصي 20,000 جنيه (المادة 13). المصدر: PwC Worldwide Tax Summaries — Egypt (تحديث 2026).")
     print_setup(ws)
     return ws

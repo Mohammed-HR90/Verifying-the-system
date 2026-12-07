@@ -412,11 +412,12 @@ def main():
           f"copy unprotected={len(prot_open)}, loose formulas={prot_loose}", "G-13 files")
 
     # 6. compliance statuses exist and are valid
-    statuses = [get("17_COMPLIANCE", f"F{r}") for r in range(5, 22)]
+    statuses = [get("17_COMPLIANCE", f"F{r}") for r in range(5, 23)]
     statuses = [s for s in statuses if s]
-    valid_status = {"COMPLIANT", "BREACH", "N/A", "NOT APPLICABLE", "UNDER REVIEW"}
-    check("V09", "Compliance register resolves", all(s in valid_status for s in statuses) and len(statuses) >= 14,
-          ">=14 valid", f"{len(statuses)} rows", "17_COMPLIANCE")
+    valid_status = {"COMPLIANT", "BREACH", "N/A", "NOT APPLICABLE", "UNDER REVIEW",
+                    "SCHEDULED", "DUE — verify payment"}
+    check("V09", "Compliance register resolves", all(s in valid_status for s in statuses) and len(statuses) >= 16,
+          ">=16 valid", f"{len(statuses)} rows", "17_COMPLIANCE")
 
     # 7. no error cells
     check("V10", "No Excel error values anywhere", len(errors) == 0, 0, len(errors), "full recalc")
@@ -1115,6 +1116,39 @@ def main():
           f"{len(spec.P)} rows / {len({p[0] for p in spec.P})} codes, 0 overlap, 0 gap, 1 live each",
           f"{len(by_code)} codes, problems={scd_bad[:5] or 0}",
           "04_PARAMS H/I/J vs AS_OF")
+
+    # V44: no new dead parameter. Every code in 04_PARAMS must be reachable from
+    # at least one formula through a P_/C_ name (or its own name). The allowlist
+    # freezes the codes that are knowingly still unwired; they are recorded in
+    # G-29, and adding a new orphan without touching this list fails the build.
+    _wb = openpyxl.load_workbook(OUT)
+    _names = list(_wb.defined_names)
+    _formula_text = " ".join(
+        c.value for sh in _wb.worksheets for row in sh.iter_rows() for c in row
+        if isinstance(c.value, str) and c.value.startswith("="))
+    _consumed = {n for n in _names if re.search(r"(?<![\w])" + re.escape(n) + r"(?![\w])", _formula_text)}
+    _codes = []
+    for _r in _wb["04_PARAMS"].iter_rows(min_row=5, values_only=True):
+        _a = _r[0]
+        if _a and isinstance(_a, str) and " " not in _a and len(_a) < 40:
+            _codes.append(_a)
+    _allow = {
+        "DEEMED_RESIGN_CONSEC_DAYS", "DEEMED_RESIGN_TOTAL_DAYS", "INJURY_POLICE_HOURS",
+        "INJURY_STATS_MONTHS", "MIN_HOURLY_PARTTIME",
+        "RESIGNATION_DECISION_DAYS", "RESIGNATION_WITHDRAW_DAYS", "SIM_SCENARIO_DOWN",
+        "SIM_SCENARIO_UP", "WORK_HOURS_WEEK", "WORK_REGS_DAYS",
+    }
+    _orphans = []
+    for _c in dict.fromkeys(_codes):
+        _cand = {n for n in _names if n == _c or n.endswith("_" + _c)}
+        if not (_cand & _consumed):
+            _orphans.append(_c)
+    _new_orphans = [c for c in _orphans if c not in _allow]
+    check("V44", "Every parameter code is consumed by a formula, or on the frozen G-29 allowlist",
+          not _new_orphans,
+          f"{len(set(_codes))} codes, 0 orphan outside the {len(_allow)}-code allowlist",
+          f"{len(_orphans)} known orphan, new={_new_orphans[:5] or 0}",
+          "04_PARAMS vs all formulas + defined names")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

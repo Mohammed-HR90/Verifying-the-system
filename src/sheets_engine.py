@@ -330,6 +330,17 @@ def sheet_compliance(wb, reg):
          '=COUNTIF(Leave_SickStatus,"EXCESS*")', "=0",
          '=IF(T_MOD_SICK_INDUSTRIAL<>1,"N/A — OUT OF CYCLE / خارج الدورة",IF(D20=0,"COMPLIANT","BREACH"))',
          "قانون العمل 14/2025 م131", "14_LEAVE حالة المرضي", "سوّ الاستحقاق المرضي وفق نظام الشرائح الثلاث", "Medium"),
+        ("C-17", "موعد توريد ضريبة المرتبات / Payroll tax remittance deadline",
+         "=P_TAX_RETURN_MONTHLY_DAY",
+         '=TEXT(DATE(YEAR(PAY_END),MONTH(PAY_END)+1,P_TAX_RETURN_MONTHLY_DAY),"yyyy-mm-dd")',
+         "=P_TAX_RETURN_MONTHLY_DAY",
+         '=IF(AS_OF>DATE(YEAR(PAY_END),MONTH(PAY_END)+1,P_TAX_RETURN_MONTHLY_DAY),"DUE — verify payment","SCHEDULED")',
+         "قانون الضريبة على الدخل 91/2005 + قانون الإجراءات الضريبية 206/2020", "01_CONTROL PAY_END", "قدّم الإقرار الشهري وسدّد قبل التاريخ", "High"),
+        ("C-18", "مهلة سداد التأمينات / NOSI payment grace", "=P_NOSI_PAYMENT_GRACE_DAYS",
+         '=TEXT(PAY_END+P_NOSI_PAYMENT_GRACE_DAYS,"yyyy-mm-dd")',
+         "=P_NOSI_PAYMENT_GRACE_DAYS",
+         '=IF(AS_OF>PAY_END+P_NOSI_PAYMENT_GRACE_DAYS,"DUE — verify payment","SCHEDULED")',
+         "قانون التأمين الاجتماعي 148/2019 م121", "01_CONTROL PAY_END", "سدّد الاشتراكات داخل المهلة لتجنب الغرامة", "High"),
     ]
     for code, ind, thr, act, req, status, legal, evidence, action, risk in indicators:
         vals = [code, ind, thr, act, req, status, legal, evidence, action, risk]
@@ -344,6 +355,8 @@ def sheet_compliance(wb, reg):
     cf_equal(ws, f"F5:F{last}", "COMPLIANT", GREEN)
     cf_equal(ws, f"F5:F{last}", "BREACH", RED)
     cf_equal(ws, f"F5:F{last}", "UNDER REVIEW", AMBER)
+    cf_equal(ws, f"F5:F{last}", "SCHEDULED", GREEN)
+    cf_equal(ws, f"F5:F{last}", "DUE — verify payment", AMBER)
     reg.update({
         "Compliance_Indicator": f"'17_COMPLIANCE'!$B$5:$B${last}",
         "Compliance_Status": f"'17_COMPLIANCE'!$F$5:$F${last}",

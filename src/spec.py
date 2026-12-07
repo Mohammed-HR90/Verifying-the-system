@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.8"
+WB_VERSION = "2026.1.9"
 AS_OF = date(2026, 11, 29)
 PAY_START = date(2026, 11, 1)
 PAY_END = date(2026, 11, 30)
@@ -214,6 +214,24 @@ P = [
      "قانون العمل 14/2025 م117", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
     ("WORK_DAYS_MONTH", "أيام العمل المحاسبية شهرياً", "Accounting work days per month", 30, "days",
      "قانون العمل 14/2025 م2 (الشهر 30 يوماً)", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
+    # Structural boundaries of Labour Law 14/2025 (Books One–Five), so the
+    # 18_LEGAL classifier reads them instead of carrying bare article numbers.
+    ("L14_BOOK1_MAX", "نهاية الكتاب الأول من قانون العمل 14/2025 (مادة)", "Labour Law 14/2025 — last article of Book One", 15, "article",
+     "قانون العمل 14/2025 — الكتاب الأول: التعريفات والأحكام العامة (حتى حد الكتاب الأول)", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025", D(2025, 9, 1), D(9999, 12, 31), 1, ""),
+    ("L14_BOOK2_MAX", "نهاية الكتاب الثاني (مادة)", "Labour Law 14/2025 — last article of Book Two", 85, "article",
+     "قانون العمل 14/2025 — الكتاب الثاني: التدريب والتشغيل والعمل غير المنتظم (حتى حد الكتاب الثاني)", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025", D(2025, 9, 1), D(9999, 12, 31), 1, ""),
+    ("L14_BOOK3_MAX", "نهاية الكتاب الثالث (مادة)", "Labour Law 14/2025 — last article of Book Three", 241, "article",
+     "قانون العمل 14/2025 — الكتاب الثالث: علاقات العمل (حتى حد الكتاب الثالث)", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025", D(2025, 9, 1), D(9999, 12, 31), 1, ""),
+    ("L14_BOOK4_MAX", "نهاية الكتاب الرابع (مادة)", "Labour Law 14/2025 — last article of Book Four", 274, "article",
+     "قانون العمل 14/2025 — الكتاب الرابع: السلامة والصحة المهنية وبيئة العمل (حتى حد الكتاب الرابع)", "https://manshurat.org/content/qnwn-lml-ljdyd-rqm-14-lsn-2025", D(2025, 9, 1), D(9999, 12, 31), 1, ""),
+    # Unit-conversion constants: kept in the same dated register as the legal
+    # values so no formula carries a bare literal for a physical or calendar unit.
+    ("MINUTES_PER_DAY", "دقائق اليوم (24 × 60) — ثابت تحويل", "Minutes per day (24 x 60) — conversion constant", 1440, "minutes/day",
+     "ثابت تحويل زمني (24 ساعة × 60 دقيقة) — ليس حكماً تشريعياً", "https://www.bipm.org/en/publications/si-brochure", D(2025, 1, 1), D(9999, 12, 31), 1, ""),
+    ("DAYS_PER_YEAR", "أيام السنة المتوسطة (365.25) — ثابت تقويمي", "Average days per year (365.25) — calendar constant", 365.25, "days/year",
+     "التقويم الميلادي (سنة كبيسة كل 4 سنوات) — ثابت تقويمي يستخدم في تقريب سنوات المراجعة", "https://www.bipm.org/en/publications/si-brochure", D(2025, 1, 1), D(9999, 12, 31), 1, ""),
+    ("NATIONAL_ID_LENGTH", "طول الرقم القومي المصري", "Egyptian national ID length", 14, "digits",
+     "قانون الأحوال المدنية 143/1994 — الرقم القومي أربعة عشر رقماً: قرن وتاريخ ميلاد ومحافظة وتسلسل", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/1994/no-143", D(2025, 1, 1), D(9999, 12, 31), 1, ""),
     ("PROBATION_MAX_MONTHS", "أقصى مدة اختبار", "Maximum probation period", 3, "months",
      "قانون العمل 14/2025 م90", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_ONBOARDING"),
     ("NOTICE_MONTHS", "مهلة الإخطار للعقد غير محدد المدة", "Notice period (indefinite contract)", 3, "months",

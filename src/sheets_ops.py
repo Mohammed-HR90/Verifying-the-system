@@ -554,17 +554,19 @@ def sheet_offboarding(wb, reg):
     headers = ["كود الترك / Separation", "الموظف / Emp", "السبب / Reason", "آخر يوم / Last day", "سنوات الخدمة / Years",
                "الأساسي / Basic", "استحقاق المكافأة؟ / EOSB eligible", "أشهر/سنة / Months per year", "المكافأة / EOSB",
                "رصيد الإجازات / Leave days", "قيمة الإجازات / Leave encashment", "بدل إخطار / Notice pay",
-               "قروض متبقية / Loans", "تسوية نهائية / Net settlement", "إخلاء طرف / Clearance", "ملاحظة / Note"]
-    header_row(ws, 4, headers, [14, 12, 10, 11, 10, 11, 12, 9, 12, 11, 13, 12, 11, 13, 14, 26], 44)
+               "قروض متبقية / Loans", "تسوية نهائية / Net settlement", "إخلاء طرف / Clearance", "ملاحظة / Note",
+               "تاريخ تقديم الاستقالة / Resignation submitted", "آخر يوم للبت / Decision due",
+               "آخر يوم للعدول / Withdrawal due"]
+    header_row(ws, 4, headers, [14, 12, 10, 11, 10, 11, 12, 9, 12, 11, 13, 12, 11, 13, 14, 26, 14, 12, 12], 44)
     rows = [
-        ("SEP-001", "EMP-013", "EOC", date(2026, 6, 9), 2.0, 16000, "N", 1, "", 5, "", 0, 0, "", "Y", "انتهاء عقد محدد المدة (<5 سنوات)"),
-        ("SEP-002", "EMP-023", "RES", date(2026, 6, 30), 1.0, 7800, "N", 1, "", 0, "", 0, 0, "", "Y", "استقالة"),
-        ("SEP-003", "EMP-017", "RES", date(2027, 1, 11), 1.0, 8500, "N", 1, "", 0, "", 0, 0, "", "N", "قيد الإخطار"),
-        ("SEP-004", "EMP-005", "TRM", date(2027, 10, 14), 1.0, 7000, "N", 1, "", 0, "", 0, 0, "", "N", "عقد محدد المدة — إنهاء من صاحب العمل قبل 5 سنوات"),
-        ("SEP-005", "EMP-024", "RES", date(2026, 9, 30), 8.5, 27000, "N", 1, "", 14, "", 40500, 12000, "", "Y", "استقالة مع إخطار"),
-        ("SEP-006", "EMP-019", "MUT", date(2026, 11, 15), 3.0, 12500, "N", 1, "", 8, "", 0, 0, "", "Y", "اتفاق متبادل"),
-        ("SEP-007", "EMP-008", "EOC", date(2028, 8, 14), 6.0, 40000, "Y", 1, "", 10, "", 0, 0, "", "N", "عقد 6 سنوات — إنهاء من صاحب العمل يستوجب مكافأة"),
-        ("SEP-008", "EMP-021", "RET", date(2027, 3, 19), 13.5, 26000, "N", 1, "", 20, "", 0, 0, "", "N", "بلوغ سن المعاش"),
+        ("SEP-001", "EMP-013", "EOC", date(2026, 6, 9), 2.0, 16000, "N", 1, "", 5, "", 0, 0, "", "Y", "انتهاء عقد محدد المدة (<5 سنوات)", None),
+        ("SEP-002", "EMP-023", "RES", date(2026, 6, 30), 1.0, 7800, "N", 1, "", 0, "", 0, 0, "", "Y", "استقالة", date(2026, 5, 20)),
+        ("SEP-003", "EMP-017", "RES", date(2027, 1, 11), 1.0, 8500, "N", 1, "", 0, "", 0, 0, "", "N", "قيد الإخطار", date(2026, 12, 20)),
+        ("SEP-004", "EMP-005", "TRM", date(2027, 10, 14), 1.0, 7000, "N", 1, "", 0, "", 0, 0, "", "N", "عقد محدد المدة — إنهاء من صاحب العمل قبل 5 سنوات", None),
+        ("SEP-005", "EMP-024", "RES", date(2026, 9, 30), 8.5, 27000, "N", 1, "", 14, "", 40500, 12000, "", "Y", "استقالة مع إخطار", date(2026, 9, 10)),
+        ("SEP-006", "EMP-019", "MUT", date(2026, 11, 15), 3.0, 12500, "N", 1, "", 8, "", 0, 0, "", "Y", "اتفاق متبادل", None),
+        ("SEP-007", "EMP-008", "EOC", date(2028, 8, 14), 6.0, 40000, "Y", 1, "", 10, "", 0, 0, "", "N", "عقد 6 سنوات — إنهاء من صاحب العمل يستوجب مكافأة", None),
+        ("SEP-008", "EMP-021", "RET", date(2027, 3, 19), 13.5, 26000, "N", 1, "", 20, "", 0, 0, "", "N", "بلوغ سن المعاش", None),
     ]
     r = 5
     for row in rows:
@@ -572,7 +574,7 @@ def sheet_offboarding(wb, reg):
             c = ws.cell(row=r, column=ci, value=v)
             c.font = Font(name=FONT_NAME, size=8)
             c.border = BOX
-            if ci == 4:
+            if ci in (4, 17):
                 c.number_format = "yyyy-mm-dd"
             if ci in (5,):
                 c.number_format = "0.0"
@@ -582,11 +584,16 @@ def sheet_offboarding(wb, reg):
         ws.cell(row=r, column=9, value=f'=IF(G{r}="Y",H{r}*E{r}*F{r},0)')
         ws.cell(row=r, column=11, value=f'=J{r}*(F{r}/P_WORK_DAYS_MONTH)')
         ws.cell(row=r, column=14, value=f'=I{r}+K{r}+L{r}-M{r}')
-        for cc in (8, 9, 11, 14):
+        # Art. 167 windows are counted from the date the resignation was filed.
+        ws.cell(row=r, column=18, value=f'=IF(Q{r}="","",Q{r}+P_RESIGNATION_DECISION_DAYS)')
+        ws.cell(row=r, column=19, value=f'=IF(Q{r}="","",Q{r}+P_RESIGNATION_WITHDRAW_DAYS)')
+        ws.cell(row=r, column=18).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=19).number_format = "yyyy-mm-dd"
+        for cc in (8, 9, 11, 14, 18, 19):
             ws.cell(row=r, column=cc).fill = CALC_FILL
         r += 1
     last = r - 1
-    make_table(ws, f"A4:P{last}", "tblSeparations")
+    make_table(ws, f"A4:S{last}", "tblSeparations")
     dv_list(ws, f"C5:C{last}", "=Sep_Code", "Separation reason")
     dv_list(ws, f"G5:G{last}", '"Y,N"', "EOSB eligible")
     cf_equal(ws, f"G5:G{last}", "Y", GREEN)
@@ -636,6 +643,39 @@ def sheet_offboarding(wb, reg):
         r += 1
     note(ws, r + 1, 16,
          "الفرق بين الأسس مقصود: م154 لا يُطبق إلا على عقد محدد المدة ينهيه صاحب العمل بعد 5 سنوات؛ م165 تعويض عن الفصل التعسفي وليس مستحقاً تلقائياً عند الإنهاء المشروع؛ م241 للإنهاء الاقتصادي. كل المعاملات تُقرأ من 04_PARAMS.")
+
+    # Art. 166 deemed resignation: the ledger gives both counts, the two legal
+    # ceilings come from 04_PARAMS, and the status is derived — nothing typed.
+    wr = r + 3
+    section(ws, wr, "مراقبة الاستقالة الحكمية — م166: الغياب المتصل والمتقطع | Deemed-resignation watch (Art. 166)", 16)
+    header_row(ws, wr + 1, ["الموظف / Emp", "أيام الغياب المتقطع / Interrupted days",
+                            "أطول غياب متصل / Longest run", "حد المتصل / Consecutive cap",
+                            "حد المتقطع / Total cap", "الحالة / Status"],
+               [12, 20, 18, 14, 14, 26], 40)
+    rr = wr + 2
+    for e in spec2.EMPLOYEES:
+        ws.cell(row=rr, column=1, value=e[0]).font = Font(name=FONT_NAME, size=8)
+        ws.cell(row=rr, column=2, value=f'=COUNTIFS(TS_Emp,$A{rr},TS_Flag,"ABSENT")')
+        # SUMPRODUCT(MAX(...)) instead of MAXIFS: MAXIFS needs the _xlfn prefix in
+        # OOXML and renders #NAME? in a plain writer, while this form is portable.
+        ws.cell(row=rr, column=3, value=f'=SUMPRODUCT(MAX((TS_Emp=$A{rr})*TS_AbsRun))')
+        ws.cell(row=rr, column=4, value="=P_DEEMED_RESIGN_CONSEC_DAYS")
+        ws.cell(row=rr, column=5, value="=P_DEEMED_RESIGN_TOTAL_DAYS")
+        ws.cell(row=rr, column=6, value=(f'=IF(OR($C{rr}>=$D{rr},$B{rr}>=$E{rr}),'
+                                         f'"DEEMED / استقالة حكمية","WITHIN / داخل الحد")'))
+        for cc in range(1, 7):
+            cell = ws.cell(row=rr, column=cc)
+            cell.border = BOX
+            cell.font = Font(name=FONT_NAME, size=8)
+            if cc >= 2:
+                cell.fill = CALC_FILL
+                cell.alignment = Alignment(horizontal="center")
+        rr += 1
+    last_watch = rr - 1
+    cf_formula(ws, f"F{wr+2}:F{last_watch}", f'F{wr+2}="DEEMED / استقالة حكمية"', RED)
+    note(ws, last_watch + 2, 16, "م166: تُعد استقالة حكمية إذا غاب العامل متصلاً مدة الحد المسجل أو متقطعاً مدة الحد الإجمالي. "
+                                 "الغياب المتصل يُشتق صفاً بصف في 13_TIMESHEET (سلسلة الغياب)، والمتقطع يُجمع من حالة الغياب؛ "
+                                 "الحدّان P_DEEMED_RESIGN_CONSEC_DAYS وP_DEEMED_RESIGN_TOTAL_DAYS من 04_PARAMS، والحالة مشتقة لا مكتوبة.")
     print_setup(ws)
     return ws
 
@@ -1127,6 +1167,12 @@ def sheet_pay_runs(wb, reg):
         ("دفعات معلقة / Pending", '=COUNTIF(PayRuns_Status,"PENDING / معلق")', "count"),
         ("دفعات مكتملة / Completed", '=COUNTIF(PayRuns_Status,"COMPLETED / مكتمل")', "count"),
         ("بوابة الرواتب / Payroll gate", '=IF(T_MOD_PAYROLL=1,"IN CYCLE / داخل الدورة","DEFINED, OUT / معرّف خارج الدورة")', "mode"),
+        # Two statutory-free simulation paths: the same run under an up/down wage
+        # shock. Both multipliers are dated parameters, never literals.
+        ("صافي الأجور في سيناريو الارتفاع / Net under up-shock",
+         "=IF(T_MOD_PAYROLL=1,ROUND(SUM(PayRuns_Net)*P_SIM_SCENARIO_UP,2),0)", "EGP"),
+        ("صافي الأجور في سيناريو الانخفاض / Net under down-shock",
+         "=IF(T_MOD_PAYROLL=1,ROUND(SUM(PayRuns_Net)*P_SIM_SCENARIO_DOWN,2),0)", "EGP"),
     ]
     for label, formula, unit in summary:
         ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9)
@@ -1279,6 +1325,10 @@ def sheet_shifts(wb, reg):
          "=SUMPRODUCT(--(TS_ShiftCode<>\"\"),--(TS_RosterSched<>TS_Scheduled))", "count"),
         ("ساعات ليلية محسوبة من الساعة / Night hours derived from clock times",
          f"=SUM(Shift_Night)", "hours"),
+        # Art. 117 weekly ceiling: the longest shift times the maximum 6-day
+        # week must not exceed the statutory maximum from 04_PARAMS.
+        ("أقصى أسبوع مشتق من الورديات مقابل الحد القانوني / Longest shift x 6 days vs weekly cap",
+         "=IF(MAX(Shift_Sched)*6>P_WORK_HOURS_WEEK,\"BREACH / تجاوز\",\"OK / مطابق\")", "status"),
     ]
     cr = chk + 1
     for label, formula, unit in checks:
@@ -1564,9 +1614,9 @@ def sheet_attendance(wb, reg):
             f'=IF($J{r}="","",ROUND(24*(MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),1)-MAX($D{r},Shift_NightFrom/24))'
             f'+MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),1+Shift_NightTo/24)-MAX($D{r},1))'
             f'+IF($D{r}<Shift_NightTo/24,MAX(0,MIN($E{r}+IF($E{r}<=$D{r},1,0),Shift_NightTo/24)-$D{r}),0)),2))'))
-        ws.cell(row=r, column=12, value=f'=IF($H{r}="",0,MAX(0,ROUND(($D{r}-$H{r}/24)*1440,0)))')
+        ws.cell(row=r, column=12, value=f'=IF($H{r}="",0,MAX(0,ROUND(($D{r}-$H{r}/24)*P_MINUTES_PER_DAY,0)))')
         ws.cell(row=r, column=13, value=(
-            f'=IF($H{r}="","",MAX(0,ROUND((($D{r}+$I{r}/24)-($E{r}+IF($E{r}<$D{r},1,0)))*1440,0)))'))
+            f'=IF($H{r}="","",MAX(0,ROUND((($D{r}+$I{r}/24)-($E{r}+IF($E{r}<$D{r},1,0)))*P_MINUTES_PER_DAY,0)))'))
         ws.cell(row=r, column=14, value=f'=IF($J{r}="","",MAX(0,ROUND($J{r}-$I{r},2)))')
         ws.cell(row=r, column=15, value=(
             f'=IF($G{r}="","NO ROSTER / بلا وردية",'

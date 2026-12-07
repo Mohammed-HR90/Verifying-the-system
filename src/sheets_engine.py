@@ -342,6 +342,10 @@ def sheet_compliance(wb, reg):
          "=P_NOSI_PAYMENT_GRACE_DAYS",
          '=IF(AS_OF>PAY_END+P_NOSI_PAYMENT_GRACE_DAYS,"DUE — verify payment","SCHEDULED")',
          "قانون التأمين الاجتماعي 148/2019 م121", "01_CONTROL PAY_END", "سدّد الاشتراكات داخل المهلة لتجنب الغرامة", "High"),
+        ("C-19", "الحد الأدنى لأجر الساعة للعمل الجزئي / Part-time hourly floor", "=P_MIN_HOURLY_PARTTIME",
+         '=COUNTIF(Employee_HourlyCheck,"BREACH*")', "=0",
+         '=IF(COUNTIF(Employee_ContractType,"PT")+COUNTIF(Employee_Pattern,"PT4")=0,"N/A",IF(D23=0,"COMPLIANT","BREACH"))',
+         "قرار المجلس القومي للأجور 9/2/2025", "09_EMPLOYEES فحص أجر الساعة", "ارفع أجر الساعة أو حوّل العقد لدوام كامل", "High"),
     ]
     for code, ind, thr, act, req, status, legal, evidence, action, risk in indicators:
         vals = [code, ind, thr, act, req, status, legal, evidence, action, risk]
@@ -510,11 +514,11 @@ def sheet_legal(wb, reg):
     for art in range(1, 299):
         ws.cell(row=r, column=1, value=art)
         ws.cell(row=r, column=2, value=(
-            f'=IF($A{r}<=15,"Book One — Definitions & General Provisions (1–15)",'
-            f'IF($A{r}<=85,"Book Two — Training, Employment & Irregular Work (16–85)",'
-            f'IF($A{r}<=241,"Book Three — Labour Relations (86–241)",'
-            f'IF($A{r}<=274,"Book Four — OSH & Work Environment (242–274)",'
-            f'"Book Five — Inspection & Penalties (275–298)"))))'))
+            f'=IF($A{r}<=P_L14_BOOK1_MAX,"Book One — Definitions & General Provisions (1–"&P_L14_BOOK1_MAX&")",'
+            f'IF($A{r}<=P_L14_BOOK2_MAX,"Book Two — Training, Employment & Irregular Work ("&P_L14_BOOK1_MAX+1&"–"&P_L14_BOOK2_MAX&")",'
+            f'IF($A{r}<=P_L14_BOOK3_MAX,"Book Three — Labour Relations ("&P_L14_BOOK2_MAX+1&"–"&P_L14_BOOK3_MAX&")",'
+            f'IF($A{r}<=P_L14_BOOK4_MAX,"Book Four — OSH & Work Environment ("&P_L14_BOOK3_MAX+1&"–"&P_L14_BOOK4_MAX&")",'
+            f'"Book Five — Inspection & Penalties ("&P_L14_BOOK4_MAX+1&"–298)"))))'))
         ws.cell(row=r, column=3, value=f'=COUNTIF(Legal_ID,"L14-"&TEXT($A{r},"000"))')
         ws.cell(row=r, column=4, value=f'=IF($C{r}>0,"L14-"&TEXT($A{r},"000"),"—")')
         ws.cell(row=r, column=5, value=f'=IFERROR(INDEX(Legal_Verification,MATCH($D{r},Legal_ID,0)),"—")')

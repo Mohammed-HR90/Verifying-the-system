@@ -1132,11 +1132,8 @@ def main():
         _a = _r[0]
         if _a and isinstance(_a, str) and " " not in _a and len(_a) < 40:
             _codes.append(_a)
-    _allow = {
-        "DEEMED_RESIGN_CONSEC_DAYS", "DEEMED_RESIGN_TOTAL_DAYS", "MIN_HOURLY_PARTTIME",
-        "RESIGNATION_DECISION_DAYS", "RESIGNATION_WITHDRAW_DAYS", "SIM_SCENARIO_DOWN",
-        "SIM_SCENARIO_UP", "WORK_HOURS_WEEK",
-    }
+    # No allowlist: every parameter now has a consumer, so an orphan is a defect.
+    _allow = set()
     _orphans = []
     for _c in dict.fromkeys(_codes):
         _cand = {n for n in _names if n == _c or n.endswith("_" + _c)}

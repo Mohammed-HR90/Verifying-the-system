@@ -260,9 +260,10 @@ def sheet_employees(wb, reg):
         "أجر متغير / Variable", "المدير / Manager", "البريد / Email", "الهاتف / Phone", "الحالة / Status",
         "عمل خطر؟ / Hazard (Y/N)", "فحص الرقم القومي / NID check", "العمر / Age", "سنوات الخدمة / Service yrs",
         "نهاية الاختبار / Probation end", "مهلة الإخطار / Notice (days)", "أدنى أجر؟ / Min-wage check", "FTE",
+        "ساعات أسبوعية / Weekly hours", "فحص أجر الساعة / Hourly check",
     ]
     widths = [11, 26, 28, 7, 11, 8, 15, 13, 8, 8, 8, 11, 8, 11, 24, 26, 9, 8, 11, 20, 8,
-              10, 10, 10, 10, 10, 11, 26, 14, 8, 8, 26, 7, 8, 11, 9, 18, 7]
+              10, 10, 10, 10, 10, 11, 26, 14, 8, 8, 26, 7, 8, 11, 9, 18, 7, 11, 20]
     header_row(ws, 4, headers, widths, 54)
     r = 5
     for e in spec2.EMPLOYEES:
@@ -296,7 +297,7 @@ def sheet_employees(wb, reg):
         # computed
         ws.cell(row=r, column=32, value=(
             f'=IF(F{r}<>"EG","N/A — non-Egyptian",'
-            f'IF(LEN(G{r})<>14,"FAIL: length",'
+            f'IF(LEN(G{r})<>P_NATIONAL_ID_LENGTH,"FAIL: length",'
             f'IF(ISERROR(--G{r}),"FAIL: not numeric",'
             f'IF(AND(VALUE(LEFT(G{r},1))<>2,VALUE(LEFT(G{r},1))<>3),"FAIL: century",'
             f'IF(OR(VALUE(MID(G{r},4,2))<1,VALUE(MID(G{r},4,2))>12),"FAIL: month",'
@@ -312,7 +313,18 @@ def sheet_employees(wb, reg):
         ws.cell(row=r, column=36, value=f'=IF(M{r}="UNL",P_NOTICE_MONTHS*30,ROUND(P_NOTICE_MONTHS*30*0.5,0))')
         ws.cell(row=r, column=37, value=f'=IF(V{r}>=P_MIN_WAGE,"OK / مطابق","BREACH / أقل من الحد")')
         ws.cell(row=r, column=38, value=f'=IF(U{r}="PT4",0.5,1)')
-        for cc in range(32, 39):
+        # Weekly scheduled hours are derived from the work pattern, never typed;
+        # the statutory weekly ceiling is then read from P_WORK_HOURS_WEEK.
+        ws.cell(row=r, column=39, value=(
+            f'=IFERROR(INDEX(Pattern_Hours,MATCH(U{r},Pattern_Code,0))*'
+            f'INDEX(Pattern_Days,MATCH(U{r},Pattern_Code,0)),0)'))
+        # Part-time hourly floor (P_MIN_HOURLY_PARTTIME): applies only to a
+        # part-time contract or the 4-hour pattern; full-timers are out of scope.
+        ws.cell(row=r, column=40, value=(
+            f'=IF(OR(M{r}="PT",U{r}="PT4"),'
+            f'IF(V{r}/P_WORK_DAYS_MONTH/P_WORK_HOURS_DAY<P_MIN_HOURLY_PARTTIME,'
+            f'"BREACH / أقل من الحد","OK / مطابق"),"N/A — full-time")'))
+        for cc in range(32, 41):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
@@ -320,7 +332,7 @@ def sheet_employees(wb, reg):
             cell.alignment = Alignment(horizontal="center")
         r += 1
     last = r - 1
-    make_table(ws, f"A4:AL{last}", "tblEmployees")
+    make_table(ws, f"A4:AN{last}", "tblEmployees")
     dv_list(ws, f"D5:D{last}", '"M,F"', "Sex")
     dv_list(ws, f"F5:F{last}", "=Country_Code", "Nationality (ISO 3166-1)")
     dv_list(ws, f"I5:I{last}", "=Marital_Code", "Marital status")
@@ -336,6 +348,7 @@ def sheet_employees(wb, reg):
     cf_formula(ws, f"AF5:AF{last}", f'AND(F5="EG",LEFT(AF5,4)<>"PASS")', RED)
     cf_equal(ws, f"AF5:AF{last}", "PASS", GREEN)
     cf_formula(ws, f"AK5:AK{last}", f'AK5="BREACH / أقل من الحد"', RED)
+    cf_formula(ws, f"AN5:AN{last}", f'AN5="BREACH / أقل من الحد"', RED)
     cf_formula(ws, f"AD5:AD{last}", f'AD5<>"Active"', AMBER)
     reg.update({
         "Employee_ID": f"'09_EMPLOYEES'!$A$5:$A${last}",
@@ -364,6 +377,8 @@ def sheet_employees(wb, reg):
         "Employee_Age": f"'09_EMPLOYEES'!$AG$5:$AG${last}",
         "Employee_ServiceYears": f"'09_EMPLOYEES'!$AH$5:$AH${last}",
         "Employee_FTE": f"'09_EMPLOYEES'!$AL$5:$AL${last}",
+        "Employee_WeeklyHours": f"'09_EMPLOYEES'!$AM$5:$AM${last}",
+        "Employee_HourlyCheck": f"'09_EMPLOYEES'!$AN$5:$AN${last}",
         "Employee_BasicInput": f"'09_EMPLOYEES'!$V$5:$V${last}",
     })
     note(ws, last + 2, 20, "الفحص البنيوي الكامل: 14 رقماً كلها أرقام · القرن (2=1900، 3=2000) · الشهر 1–12 · اليوم صحيح بالتقويم (لا يقبل 31 فبراير) · تطابق تاريخ الميلاد · كود المحافظة من قائمة العناوين الرسمية · تسلسل غير صفري · تطابق خانة النوع (فردي=ذكر). "
@@ -574,9 +589,11 @@ def sheet_timesheet(wb, reg):
                "ساعات فعلية / Worked", "إضافي نهار / OT day", "إضافي ليل / OT night", "تأخير (دقيقة) / Late",
                "غياب (ساعة) / Absent", "إجازة / Leave", "أجر الساعة / Hourly", "تكلفة الإضافي / OT cost",
                "تكلفة الغياب / Absence cost", "حالة / Flag", "الوردية / Shift",
-               "ليلية؟ / Night shift", "مقررة من السجل / Roster hours"]
-    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24, 9, 9, 12], 40)
-    rows = spec2.timesheet()
+               "ليلية؟ / Night shift", "مقررة من السجل / Roster hours", "سلسلة غياب / Absence run"]
+    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24, 9, 9, 12, 10], 40)
+    # Ordered by employee then date so the consecutive-absence run can be derived
+    # row by row (Art. 166 deemed resignation); aggregates elsewhere are order-free.
+    rows = sorted(spec2.timesheet(), key=lambda x: (x[0], x[1]))
     r = 5
     for emp, d, day_type, sched, worked, otd, otn, late, absent, leave in rows:
         vals = [emp, d, day_type, sched, worked, otd, otn, late, absent, leave]
@@ -601,7 +618,9 @@ def sheet_timesheet(wb, reg):
             f'=IF($O{r}="","",IFERROR(INDEX(Shift_NightFlag,MATCH($O{r},Shift_Code,0)),""))'))
         ws.cell(row=r, column=17, value=(
             f'=IF($O{r}="","",IF($C{r}="Rest",0,IFERROR(INDEX(Shift_Sched,MATCH($O{r},Shift_Code,0)),"")))'))
-        for cc in (11, 12, 13, 14, 15, 16, 17):
+        ws.cell(row=r, column=18, value=(
+            f'=IF($I{r}>0,IF(ROW()=5,1,IF(AND($A{r}=$A{r-1},$B{r}-$B{r-1}<=3),$R{r-1}+1,1)),0)'))
+        for cc in (11, 12, 13, 14, 15, 16, 17, 18):
             ws.cell(row=r, column=cc).fill = CALC_FILL
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)
             ws.cell(row=r, column=cc).border = BOX
@@ -610,7 +629,7 @@ def sheet_timesheet(wb, reg):
         ws.cell(row=r, column=17).number_format = "0.00"
         r += 1
     last = r - 1
-    make_table(ws, f"A4:Q{last}", "tblTimesheet", style="TableStyleMedium4")
+    make_table(ws, f"A4:R{last}", "tblTimesheet", style="TableStyleMedium4")
     dv_list(ws, f"J5:J{last}", "=Leave_Code", "Leave type (blank = worked)")
     cf_formula(ws, f"N5:N{last}", f'N5="ABSENT"', RED)
     cf_formula(ws, f"N5:N{last}", f'N5="LEAVE"', AMBER)
@@ -627,6 +646,8 @@ def sheet_timesheet(wb, reg):
         "TS_Worked": f"'13_TIMESHEET'!$E$5:$E${last}",
         "TS_ShiftCode": f"'13_TIMESHEET'!$O$5:$O${last}",
         "TS_RosterSched": f"'13_TIMESHEET'!$Q$5:$Q${last}",
+        "TS_AbsRun": f"'13_TIMESHEET'!$R$5:$R${last}",
+        "TS_Flag": f"'13_TIMESHEET'!$N$5:$N${last}",
     })
     print_setup(ws)
     ws.freeze_panes = "C5"

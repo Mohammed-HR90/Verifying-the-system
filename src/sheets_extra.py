@@ -613,7 +613,7 @@ def sheet_pdpl(wb, reg):
     # The next annual review must stay in the future for whatever AS_OF the user
     # sets, so it rolls forward by whole years instead of adding one year once.
     for key, formula, fmt in (
-        ("next_review", f'=EDATE(B{at["appointed"]},12*CEILING((AS_OF-B{at["appointed"]}+1)/365.25,1))',
+        ("next_review", f'=EDATE(B{at["appointed"]},12*CEILING((AS_OF-B{at["appointed"]}+1)/P_DAYS_PER_YEAR,1))',
          "yyyy-mm-dd"),
         ("ropa_review", "=MAX(RoPA_LastReview)", "yyyy-mm-dd"),
     ):

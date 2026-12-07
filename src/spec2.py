@@ -120,6 +120,13 @@ def timesheet():
                 absent = float(sched)
                 worked = 0.0
             rows.append((e[0], d, day_type, sched, worked, ot_d, ot_n, late, absent, leave))
+    # Rest-day work: Art. 121 pays the equivalent of the day's wage plus a
+    # substitute rest day, so the hours are priced by P_OT_RESTDAY_MULTIPLIER.
+    # Friday 20 Nov 2026 is outside WORKDAYS (Egyptian Fri/Sat weekend).
+    rest_day = D(2026, 11, 20)
+    for i in (0, 1, 2):
+        rows.append((EMPLOYEES[i][0], rest_day, "Rest", 0, 8.0, 0.0, 0.0, 0, 0.0, ""))
+    rows.sort(key=lambda x: (x[1], x[0]))
     return rows
 
 

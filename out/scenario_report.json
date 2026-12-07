@@ -8,11 +8,11 @@
   ],
   "as_of": "2024-06-30",
   "seconds": [
-    3.9,
-    3.8,
-    3.9,
-    3.8,
-    3.7
+    7.3,
+    7.4,
+    7.0,
+    9.3,
+    9.1
   ],
   "checks": [
     {
@@ -136,8 +136,8 @@
       "id": "S17",
       "desc": "Retro gate off does not change the payroll gross it is measured against",
       "pass": true,
-      "expected": 912512.041666667,
-      "actual": 912512.041666667
+      "expected": 918578.708333333,
+      "actual": 918578.708333333
     }
   ],
   "passed": 17,

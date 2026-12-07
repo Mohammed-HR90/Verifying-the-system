@@ -1187,7 +1187,7 @@ def sheet_shifts(wb, reg):
         ws.cell(row=r, column=10, value=rest)
         ws.cell(row=r, column=11, value=date(2026, 1, 1)).number_format = "yyyy-mm-dd"
         ws.cell(row=r, column=12, value=date(2099, 12, 31)).number_format = "yyyy-mm-dd"
-        ws.cell(row=r, column=13, value="قانون العمل 14/2025 م116 (ساعات العمل) وم121 (أجر الإضافي) | Arts. 116 and 121")
+        ws.cell(row=r, column=13, value="قانون العمل 14/2025 م117 (ساعات العمل) وم121 (أجر الإضافي ويوم الراحة) | Arts. 117 and 121")
         for cc in range(1, 14):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
@@ -1632,7 +1632,7 @@ def sheet_attendance(wb, reg):
          "طريقة الاستيراد: افتح ملف الجهاز (CSV) وانسخ الأعمدة المقابلة تحت B–F ثم أعد الحساب؛ البصمة والتاريخ والوقت مدخلات، وكل ما بعدها معادلات. "
          "الوردية تُقرأ من سجل التناوب المؤرخ في 36_SHIFTS، والساعات المقررة من كتالوج الورديات، وساعات السجل من 13_TIMESHEET بنفس الموظف والتاريخ. "
          "Power Query لا يمكن تضمينه في ملف xlsx مُنشأ برمجياً (G-04)، لذلك الاستيراد لصق أعمدة وليس اتصالاً حياً. "
-         "الأساس القانوني: قانون العمل 14/2025 م116 (ساعات العمل) وم121 (الإضافي) — لا تُكتب ساعة يدوياً.")
+         "الأساس القانوني: قانون العمل 14/2025 م117 (ساعات العمل) وم121 (الإضافي ويوم الراحة) — لا تُكتب ساعة يدوياً.")
     print_setup(ws)
     ws.freeze_panes = "C6"
     return ws

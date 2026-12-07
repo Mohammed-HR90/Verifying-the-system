@@ -56,25 +56,25 @@ MONTHS = ["أكتوبر 2026", "نوفمبر 2026", "ديسمبر 2026"]
 # key, party, basis, system formula on the register, demo external amount
 LEGS = [
     ("vouchers", "قسائم الدفع / Payment vouchers", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 687269.36),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 691850.00),
     ("bank", "كشف البنك / Bank statement", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 687269.36),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 691849.99),
     ("gl", "دفتر الأستاذ / General ledger", "تكلفة صاحب العمل / Employer cost",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1090241.05),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1097445.22),
     ("eta", "إقرار ETA / ETA return", "الضريبة المستقطعة / Tax withheld",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 157459.43),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 158942.42),
     ("nosi", "إقرار NOSI / NOSI form 2", "تأمينات العامل + صاحب العمل / EE + ER",
      "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Nosi,PayRuns_Month,$A{r})"
-     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 271472.35),
+     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 273277.17),
 ]
 
 # The December bank statement clips the transfers to the piaster: 0.03 that the
 # tolerance must absorb and the adjustment log must record. Nothing is hidden —
 # the variance stays visible in column F.
-BANK_DEC = 687269.39
+BANK_DEC = 691850.02
 
 ADJUSTMENTS = [
-    ("ADJ-001", "ديسمبر 2026", "كشف البنك / Bank statement", 0.03,
+    ("ADJ-001", "ديسمبر 2026", "كشف البنك / Bank statement", 0.02,
      "تقريب البنك لأقرب قرش على 30 تحويلاً", "حساب فروق تقريب 6999", "Y"),
     ("ADJ-002", "أكتوبر 2026", "إقرار NOSI / NOSI form 2", 0.02,
      "تقريب الاشتراكات لكل مؤمَّن عليه", "حساب فروق تقريب 6999", "Y"),
@@ -426,12 +426,12 @@ LINE_EMPLOYEES = ["EMP-001", "EMP-002", "EMP-003", "EMP-004"]
 # live run these come from the bank file and the GL extract; here they are the demo
 # statement values for the three periods.
 LINE_DOC_AMOUNTS = {
-    ("أكتوبر 2026", "EMP-001"): 48911.80, ("أكتوبر 2026", "EMP-002"): 34765.78,
-    ("أكتوبر 2026", "EMP-003"): 15513.34, ("أكتوبر 2026", "EMP-004"): 10053.61,
-    ("نوفمبر 2026", "EMP-001"): 48911.80, ("نوفمبر 2026", "EMP-002"): 34765.78,
-    ("نوفمبر 2026", "EMP-003"): 15513.34, ("نوفمبر 2026", "EMP-004"): 10053.61,
-    ("ديسمبر 2026", "EMP-001"): 48911.80, ("ديسمبر 2026", "EMP-002"): 34765.78,
-    ("ديسمبر 2026", "EMP-003"): 15513.34, ("ديسمبر 2026", "EMP-004"): 10053.61,
+    ("أكتوبر 2026", "EMP-001"): 51160.30, ("أكتوبر 2026", "EMP-002"): 36364.71,
+    ("أكتوبر 2026", "EMP-003"): 16246.56, ("أكتوبر 2026", "EMP-004"): 10053.61,
+    ("نوفمبر 2026", "EMP-001"): 51160.30, ("نوفمبر 2026", "EMP-002"): 36364.71,
+    ("نوفمبر 2026", "EMP-003"): 16246.56, ("نوفمبر 2026", "EMP-004"): 10053.61,
+    ("ديسمبر 2026", "EMP-001"): 51160.30, ("ديسمبر 2026", "EMP-002"): 36364.71,
+    ("ديسمبر 2026", "EMP-003"): 16246.56, ("ديسمبر 2026", "EMP-004"): 10053.61,
 }
 
 # The bank clipped one transfer to the piaster: the 0.02 is real in the statement

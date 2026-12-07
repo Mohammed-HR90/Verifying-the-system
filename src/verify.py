@@ -380,7 +380,12 @@ def main():
                 unbound += 1
             sched = num(get("13_TIMESHEET", f"D{r}"))
             rostered = num(get("13_TIMESHEET", f"Q{r}"))
-            if sched is None or rostered is None or abs(sched - rostered) > 0.02:
+            if get("13_TIMESHEET", f"C{r}") == "Rest":
+                # A rest day has no scheduled hours; the roster still supplies
+                # the employee's shift, but the day itself is not rostered work.
+                if sched is None or abs(sched) > 0.02:
+                    mismatch += 1
+            elif sched is None or rostered is None or abs(sched - rostered) > 0.02:
                 mismatch += 1
         else:
             unbound += 1
@@ -1081,6 +1086,35 @@ def main():
           f"{len(spec.LABELS)} labels, {len(expected_cols)} table columns",
           f"AR {len(ar_map)} / EN {len(en_map)} columns, {label_rows} labels, problems={view_bad[:3] or 0}",
           "02A_VIEW_AR + 02B_VIEW_EN vs every table")
+
+    # V43: SCD2 completeness. Each parameter code must have dated windows that
+    # neither overlap nor leave a gap inside its own span, and exactly one row
+    # live at AS_OF. This is the guard the effective-dating claim rests on.
+    as_of = get("01_CONTROL", "C4")
+    by_code = {}
+    for r in range(5, 5 + len(spec.P) + 10):
+        code = get("04_PARAMS", f"A{r}")
+        if not code:
+            break
+        by_code.setdefault(code, []).append(
+            (as_day(get("04_PARAMS", f"H{r}")), as_day(get("04_PARAMS", f"I{r}")),
+             num(get("04_PARAMS", f"J{r}"))))
+    scd_bad = []
+    for code, windows in by_code.items():
+        windows.sort()
+        for (f1, t1, v1), (f2, t2, v2) in zip(windows, windows[1:]):
+            if f2 <= t1:
+                scd_bad.append(f"{code} v{v1}/v{v2} overlap")
+            elif (f2 - t1) > 1:
+                scd_bad.append(f"{code} gap {t1}->{f2}")
+        live = sum(1 for f, t, _ in windows if f <= as_day(as_of) <= t)
+        if live != 1:
+            scd_bad.append(f"{code} live={live} at AS_OF")
+    check("V43", "SCD2: every parameter code has non-overlapping, gapless windows and one live row at AS_OF",
+          not scd_bad and len(by_code) == len({p[0] for p in spec.P}),
+          f"{len(spec.P)} rows / {len({p[0] for p in spec.P})} codes, 0 overlap, 0 gap, 1 live each",
+          f"{len(by_code)} codes, problems={scd_bad[:5] or 0}",
+          "04_PARAMS H/I/J vs AS_OF")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

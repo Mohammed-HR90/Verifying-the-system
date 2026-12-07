@@ -488,7 +488,7 @@ def sheet_params(wb, reg):
 def sheet_tax(wb, reg):
     ws = wb.create_sheet("05_TAX")
     title(ws, "شرائح ضريبة الدخل على المرتبات — جداول مؤرخة بست شرائح | Personal income tax brackets (Law 91/2005 Art. 8, as amended by Law 7/2024)", 8)
-    subtitle(ws, 2, "تُطبَّق على الوعاء السنوي الصافي بعد الإعفاء الشخصي 20,000 ج والخصم التأميني، ويُقرَّب لأسفل لأقرب 10 جنيهات. | Applied to annual net taxable income after the EGP 20,000 exemption and employee NOSI, rounded down to EGP 10.", 8)
+    subtitle(ws, 2, "تُطبَّق على الوعاء السنوي الصافي بعد الإعفاء الشخصي 20,000 ج والخصم التأميني، ويُقرَّب لأسفل لأقرب 10 جنيهات. القاعدة: يُختار العمود بالوعاء نفسه، وفوق 600,000 ج تسقط الشريحة الصفرية من كامل الدخل لا من الزيادة فقط، ثم تسقط 10% فوق 700,000 و15% فوق 800,000 و20% فوق 900,000، وفوق 1,200,000 يُفرض 25% على أول 1,200,000 و27.5% على ما زاد. | Applied to annual net taxable income after the EGP 20,000 exemption and employee NOSI, rounded down to EGP 10. Falling-bracket rule: the column is chosen by the income itself; above 600,000 the nil band is withdrawn from the whole income (not just the excess), 10% falls above 700,000, 15% above 800,000, 20% above 900,000, and above 1,200,000 the first 1,200,000 is taxed at 25% with 27.5% on the excess.", 8)
 
     section(ws, 4, "أولاً: جدول الشرائح (يُختار آلياً حسب الوعاء السنوي) | Tier selection table", 8)
     header_row(ws, 5, ["Tier / الشريحة", "From / من", "To / إلى", "التسمية / Label", "ملاحظة / Note"], [10, 16, 18, 30, 60], 26)

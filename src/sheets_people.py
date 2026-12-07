@@ -586,9 +586,11 @@ def sheet_timesheet(wb, reg):
             if ci == 2:
                 c.number_format = "yyyy-mm-dd"
         ws.cell(row=r, column=11, value=f'=IFERROR(INDEX(Pay_Basic,MATCH(A{r}&"|1",Pay_Key,0)),0)/(P_WORK_DAYS_MONTH*P_WORK_HOURS_DAY)').number_format = "#,##0.00"
-        ws.cell(row=r, column=12, value=f'=IF(T_MOD_OVERTIME=1,K{r}*((1+P_OT_DAY_PREMIUM)*F{r}+(1+P_OT_NIGHT_PREMIUM)*G{r}),0)').number_format = "#,##0.00"
+        ws.cell(row=r, column=12, value=(f'=IF(T_MOD_OVERTIME=1,K{r}*'
+                                         f'IF(C{r}="Rest",P_OT_RESTDAY_MULTIPLIER*E{r},'
+                                         f'(1+P_OT_DAY_PREMIUM)*F{r}+(1+P_OT_NIGHT_PREMIUM)*G{r}),0)')).number_format = "#,##0.00"
         ws.cell(row=r, column=13, value=f'=IF(T_MOD_ABSENCE_DEDUCTION=1,K{r}*I{r},0)').number_format = "#,##0.00"
-        ws.cell(row=r, column=14, value=f'=IF(WEEKDAY(B{r},2)>5,"REST DAY",IF(I{r}>0,"ABSENT",IF(J{r}<>"","LEAVE","NORMAL")))')
+        ws.cell(row=r, column=14, value=f'=IF(C{r}="Rest","REST DAY",IF(I{r}>0,"ABSENT",IF(J{r}<>"","LEAVE","NORMAL")))')
         # the shift and its scheduled hours come from the roster (36_SHIFTS);
         # an empty result means "no roster row" and the typed schedule stands.
         ws.cell(row=r, column=15, value=(
@@ -597,7 +599,7 @@ def sheet_timesheet(wb, reg):
         ws.cell(row=r, column=16, value=(
             f'=IF($O{r}="","",IFERROR(INDEX(Shift_NightFlag,MATCH($O{r},Shift_Code,0)),""))'))
         ws.cell(row=r, column=17, value=(
-            f'=IF($O{r}="","",IFERROR(INDEX(Shift_Sched,MATCH($O{r},Shift_Code,0)),""))'))
+            f'=IF($O{r}="","",IF($C{r}="Rest",0,IFERROR(INDEX(Shift_Sched,MATCH($O{r},Shift_Code,0)),"")))'))
         for cc in (11, 12, 13, 14, 15, 16, 17):
             ws.cell(row=r, column=cc).fill = CALC_FILL
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)

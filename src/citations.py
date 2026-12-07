@@ -66,6 +66,8 @@ CITES = {
     ("SICK_TIER1_MONTHS", 1): ("L14:131",),
     ("SICK_TIER2_MONTHS", 1): ("L14:131",),
     ("SICK_TIER3_MONTHS", 1): ("L14:131",),
+    ("SICK_PAY_RATE_T2", 1): ("L14:131",),
+    ("SICK_PAY_RATE_T3", 1): ("L14:131",),
     ("OT_DAY_PREMIUM", 1): ("L14:121",),
     ("OT_NIGHT_PREMIUM", 1): ("L14:121",),
     ("OT_RESTDAY_MULTIPLIER", 1): ("L14:121",),

@@ -1060,7 +1060,8 @@ def sheet_pay_runs(wb, reg):
             ws.cell(row=r, column=12, value=f'=IFERROR(INDEX(Pay_Var,MATCH($B{r}&"|1",Pay_Key,0)),0)')
             ws.cell(row=r, column=13, value=f'=IFERROR(INDEX(Payroll_OT,MATCH($B{r},Payroll_Emp,0)),0)')
             ws.cell(row=r, column=14, value=f'=IFERROR(INDEX(Payroll_Absence,MATCH($B{r},Payroll_Emp,0)),0)')
-            ws.cell(row=r, column=15, value=f'=MAX(0,H{r}+I{r}+J{r}+K{r}+L{r}+M{r}-N{r})')
+            ws.cell(row=r, column=15, value=(f'=MAX(0,H{r}+I{r}+J{r}+K{r}+L{r}+M{r}-N{r}'
+                                             f'-INDEX(Payroll_SickAdj,MATCH($B{r},Payroll_Emp,0)))'))
             ws.cell(row=r, column=16, value=f'=MIN(MAX(H{r}+K{r}+L{r},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)')
             ws.cell(row=r, column=17, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_EE_RATE,0)')
             ws.cell(row=r, column=18, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_ER_RATE,0)')

@@ -1,13 +1,13 @@
 {
   "workbook": "EG_HRIS_v2026.1.xlsx",
-  "checked_utc": "2026-12-07T17:42:05Z",
-  "workbook_sha256": "4207e87d43fb66f38674d3f2703fb518fed27f1a4512e9aeb6004e0140478ef0",
-  "libreoffice_seconds": 13.5,
-  "libreoffice_cells": 58704,
-  "formulas_cells": 45031,
-  "compared_cells": 45031,
+  "checked_utc": "2026-12-07T17:57:35Z",
+  "workbook_sha256": "03b34cf256483d42c0af558248c55b2ff9de8995bb9db491355dd70720ebfc72",
+  "libreoffice_seconds": 5.4,
+  "libreoffice_cells": 58761,
+  "formulas_cells": 45118,
+  "compared_cells": 45118,
   "cells_only_one_engine": {
-    "libreoffice": 13673,
+    "libreoffice": 13643,
     "formulas": 0
   },
   "cells_both_empty": 710,

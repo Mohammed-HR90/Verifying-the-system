@@ -656,6 +656,9 @@ def sheet_leave(wb, reg):
         "EMP-025": (7, 1, 0), "EMP-026": (4, 0, 0), "EMP-027": (12, 0, 0), "EMP-028": (5, 0, 0),
         "EMP-029": (2, 0, 0), "EMP-030": (9, 0, 0),
     }
+    # Demo: EMP-009 has used 120 sick days in the cycle, so 30 fall in tier 2
+    # (85%) and the payroll adjustment must be 15% x 30 x daily basic.
+    taken["EMP-009"] = (15, 120, 0)
     # Art. 54 demo: one completed 120-day leave and one in progress (30 days).
     maternity = {"EMP-002": (120, 1), "EMP-004": (30, 1)}
     for e in spec2.EMPLOYEES:
@@ -728,6 +731,7 @@ def sheet_leave(wb, reg):
         "Leave_SickEntitlement": f"'14_LEAVE'!$T$5:$T${last}",
         "Leave_SickRemaining": f"'14_LEAVE'!$U$5:$U${last}",
         "Leave_SickStatus": f"'14_LEAVE'!$V$5:$V${last}",
+        "Leave_SLTaken": f"'14_LEAVE'!$M$5:$M${last}",
     })
     note(ws, last + 2, 19, "ملاحظات قانونية: (1) 15 يوماً في السنة الأولى و21 من الثانية و30 بعد 10 سنوات أو تجاوز 50 سنة و45 لذوي الإعاقة (م124). "
                            "(2) 7 أيام إضافية للأعمال الخطرة بقرار الوزير. (3) لا يجوز النزول عن الإجازة، وتُسوّى الأرصدة لثلاث سنوات على الأكثر (م125).")

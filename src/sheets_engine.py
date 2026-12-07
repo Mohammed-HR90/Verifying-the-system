@@ -27,9 +27,10 @@ def sheet_payroll(wb, reg):
         "صندوق الشهداء / Martyrs", "قرض / Loan", "نفقة / Alimony", "استقطاع آخر / Other ded",
         "إجمالي الاستقطاعات / Total ded", "الصافي / Net", "تكلفة صاحب العمل / Employer cost",
         "فحص الحد الأدنى / Min wage", "تطابق الصافي / Net check", "حالة البنود / Toggle state",
+        "تسوية أجر المرضي / Sick-pay adjustment",
     ]
     widths = [11, 24, 26, 8, 11, 8, 10, 10, 10, 10, 10, 10, 10, 12, 12, 11, 12, 12, 13, 14,
-              8, 13, 12, 10, 9, 9, 10, 12, 12, 13, 17, 14, 26]
+              8, 13, 12, 10, 9, 9, 10, 12, 12, 13, 17, 14, 26, 14]
     header_row(ws, 4, headers, widths, 56)
     r = 5
     for e in spec2.EMPLOYEES:
@@ -48,7 +49,7 @@ def sheet_payroll(wb, reg):
         ws.cell(row=r, column=11, value=f'=IFERROR(INDEX(Pay_Var,MATCH(A{r}&"|1",Pay_Key,0)),0)')
         ws.cell(row=r, column=12, value=f'=SUMIFS(TS_OTCost,TS_Emp,A{r})')
         ws.cell(row=r, column=13, value=f'=SUMIFS(TS_AbsenceCost,TS_Emp,A{r})')
-        ws.cell(row=r, column=14, value=f'=MAX(0,G{r}+H{r}+I{r}+J{r}+K{r}+L{r}-M{r})')
+        ws.cell(row=r, column=14, value=f'=MAX(0,G{r}+H{r}+I{r}+J{r}+K{r}+L{r}-M{r}-AH{r})')
         ws.cell(row=r, column=15, value=f'=MIN(MAX(G{r}+J{r}+K{r},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)')
         ws.cell(row=r, column=16, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_EE_RATE,0)')
         ws.cell(row=r, column=17, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_ER_RATE,0)')
@@ -71,6 +72,16 @@ def sheet_payroll(wb, reg):
         ws.cell(row=r, column=27).fill = INPUT_FILL
         ws.cell(row=r, column=28, value=f'=P{r}+W{r}+X{r}+Y{r}+Z{r}+AA{r}')
         ws.cell(row=r, column=29, value=f'=N{r}-AB{r}')
+        # Art. 131: pay 85% for days 91-270 and 75% for days 271-360 of the
+        # three-year cycle. The shortfall (15%/25%) reduces gross, so tax and
+        # net follow; NOSI stays on the contributory wage by law.
+        _sl = f'INDEX(Leave_SLTaken,MATCH($A{r},Leave_Emp,0))'
+        _t12 = '(P_SICK_TIER1_MONTHS+P_SICK_TIER2_MONTHS)*P_WORK_DAYS_MONTH'
+        ws.cell(row=r, column=34, value=(
+            f'=IF(T_MOD_SICK_INDUSTRIAL=1,ROUND(('
+            f'(1-P_SICK_PAY_RATE_T2)*MAX(0,MIN({_sl},{_t12})-P_SICK_TIER1_MONTHS*P_WORK_DAYS_MONTH)'
+            f'+(1-P_SICK_PAY_RATE_T3)*MAX(0,{_sl}-{_t12})'
+            f')*(G{r}/P_WORK_DAYS_MONTH),2),0)')).number_format = "#,##0.00"
         ws.cell(row=r, column=30, value=(f'=N{r}+Q{r}'
                                          f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_TRAINING_FUND_THRESHOLD,T_MOD_TRAINING_FUND=1),'
                                          f'MIN(P_TRAINING_FUND_MAX,MAX(P_TRAINING_FUND_MIN,P_TRAINING_FUND_RATE*P_NOSI_MIN_WAGE))/12,0)'
@@ -110,6 +121,7 @@ def sheet_payroll(wb, reg):
         "Payroll_Tier": f"'15_PAYROLL'!$U$5:$U${last}",
         "Payroll_OT": f"'15_PAYROLL'!$L$5:$L${last}",
         "Payroll_Absence": f"'15_PAYROLL'!$M$5:$M${last}",
+        "Payroll_SickAdj": f"'15_PAYROLL'!$AH$5:$AH${last}",
     })
     note(ws, last + 2, 16,
          "السند: م121 (الإضافي 35%/70%) · قانون 148/2019 (11% / 18.75%، الحدان 2,700–16,700 لعام 2026) · قانون 91/2005 م8 وم13 (شرائح + إعفاء 20,000) · "

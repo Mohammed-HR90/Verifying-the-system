@@ -56,22 +56,22 @@ MONTHS = ["أكتوبر 2026", "نوفمبر 2026", "ديسمبر 2026"]
 # key, party, basis, system formula on the register, demo external amount
 LEGS = [
     ("vouchers", "قسائم الدفع / Payment vouchers", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 691850.00),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 684959.04),
     ("bank", "كشف البنك / Bank statement", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 691849.99),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 684959.03),
     ("gl", "دفتر الأستاذ / General ledger", "تكلفة صاحب العمل / Employer cost",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1097445.22),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1085867.09),
     ("eta", "إقرار ETA / ETA return", "الضريبة المستقطعة / Tax withheld",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 158942.42),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 156088.25),
     ("nosi", "إقرار NOSI / NOSI form 2", "تأمينات العامل + صاحب العمل / EE + ER",
      "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Nosi,PayRuns_Month,$A{r})"
-     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 273277.17),
+     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 270376.54),
 ]
 
 # The December bank statement clips the transfers to the piaster: 0.03 that the
 # tolerance must absorb and the adjustment log must record. Nothing is hidden —
 # the variance stays visible in column F.
-BANK_DEC = 691850.02
+BANK_DEC = 684959.05
 
 ADJUSTMENTS = [
     ("ADJ-001", "ديسمبر 2026", "كشف البنك / Bank statement", 0.02,

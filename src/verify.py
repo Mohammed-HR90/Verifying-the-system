@@ -1133,10 +1133,9 @@ def main():
         if _a and isinstance(_a, str) and " " not in _a and len(_a) < 40:
             _codes.append(_a)
     _allow = {
-        "DEEMED_RESIGN_CONSEC_DAYS", "DEEMED_RESIGN_TOTAL_DAYS", "INJURY_POLICE_HOURS",
-        "INJURY_STATS_MONTHS", "MIN_HOURLY_PARTTIME",
+        "DEEMED_RESIGN_CONSEC_DAYS", "DEEMED_RESIGN_TOTAL_DAYS", "MIN_HOURLY_PARTTIME",
         "RESIGNATION_DECISION_DAYS", "RESIGNATION_WITHDRAW_DAYS", "SIM_SCENARIO_DOWN",
-        "SIM_SCENARIO_UP", "WORK_HOURS_WEEK", "WORK_REGS_DAYS",
+        "SIM_SCENARIO_UP", "WORK_HOURS_WEEK",
     }
     _orphans = []
     for _c in dict.fromkeys(_codes):

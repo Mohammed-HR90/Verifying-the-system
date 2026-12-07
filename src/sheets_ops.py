@@ -504,8 +504,9 @@ def sheet_relations(wb, reg):
     section(ws, r, "ثالثاً: إصابات العمل والحوادث | Work injuries and incidents (48-hour duty)", 12)
     r += 1
     header_row(ws, r, ["كود الحادث / Incident", "الموظف / Emp", "التاريخ / Date", "النوع / Type", "الوصف / Description",
-                       "أيام مفقودة / Lost days", "أُبلغ خلال 48 ساعة / Reported ≤48h", "وفاة / Fatality", "الإجراء التصحيحي / CAPA"],
-               [12, 12, 11, 14, 40, 12, 16, 10, 40], 30)
+                       "أيام مفقودة / Lost days", "أُبلغ خلال 48 ساعة / Reported ≤48h", "وفاة / Fatality", "الإجراء التصحيحي / CAPA",
+                       "مهلة إبلاغ الشرطة / Police deadline", "الإحصاء التالي / Next OSH statistics"],
+               [12, 12, 11, 14, 40, 12, 16, 10, 40, 22, 18], 30)
     r += 1
     first = r
     incidents = [
@@ -523,8 +524,16 @@ def sheet_relations(wb, reg):
             c.border = BOX
             if ci == 3:
                 c.number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=10, value=(
+            f'=IF($C{r}="","",TEXT($C{r}+P_INJURY_POLICE_HOURS/24,"yyyy-mm-dd hh:mm"))'))
+        ws.cell(row=r, column=11, value=(
+            f'=IF($C{r}="","",TEXT(EDATE($C{r},P_INJURY_STATS_MONTHS),"yyyy-mm-dd"))'))
+        for cc in (10, 11):
+            ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)
+            ws.cell(row=r, column=cc).border = BOX
+            ws.cell(row=r, column=cc).fill = CALC_FILL
         r += 1
-    make_table(ws, f"A{first-1}:I{r-1}", "tblIncidents")
+    make_table(ws, f"A{first-1}:K{r-1}", "tblIncidents")
     cf_equal(ws, f"G{first}:G{r-1}", "N", RED)
     reg.update({
         "Incident_ID": f"'24_RELATIONS'!$A${first}:$A${r-1}",

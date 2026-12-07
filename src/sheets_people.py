@@ -344,6 +344,7 @@ def sheet_employees(wb, reg):
         "Employee_Sex": f"'09_EMPLOYEES'!$D$5:$D${last}",
         "Employee_DOB": f"'09_EMPLOYEES'!$E$5:$E${last}",
         "Employee_Nationality": f"'09_EMPLOYEES'!$F$5:$F${last}",
+        "Employee_Gender": f"'09_EMPLOYEES'!$D$5:$D${last}",
         "Employee_NID": f"'09_EMPLOYEES'!$G$5:$G${last}",
         "Employee_Marital": f"'09_EMPLOYEES'!$I$5:$I${last}",
         "Employee_PWD": f"'09_EMPLOYEES'!$J$5:$J${last}",
@@ -640,8 +641,10 @@ def sheet_leave(wb, reg):
                "العمر / Age", "إعاقة / PWD", "عمل خطر / Hazard", "استحقاق أساسي / Base", "إضافي خطر / Hazard +",
                "الإجمالي / Total", "مأخوذ سنوي / AL taken", "مأخوذ مرضي / SL taken", "أخرى / Other",
                "الرصيد / Balance", "أجر يومي / Daily", "قيمة البدل / Encashment", "المستحق حتى الآن / Accrued", "الحالة / Status",
-               "استحقاق مرضي (أيام) / Sick entitlement", "المتبقي مرضي / Sick remaining", "حالة المرضي / Sick status"]
-    header_row(ws, 4, headers, [12, 26, 11, 10, 8, 7, 7, 9, 10, 10, 10, 10, 10, 8, 10, 11, 12, 12, 24, 14, 12, 22], 42)
+               "استحقاق مرضي (أيام) / Sick entitlement", "المتبقي مرضي / Sick remaining", "حالة المرضي / Sick status",
+               "استحقاق وضع (يوم) / Maternity entitlement", "مأخوذ وضع / Maternity taken",
+               "مرات الوضع / Maternity occurrences", "حالة الوضع / Maternity status"]
+    header_row(ws, 4, headers, [12, 26, 11, 10, 8, 7, 7, 9, 10, 10, 10, 10, 10, 8, 10, 11, 12, 12, 24, 14, 12, 22, 15, 12, 12, 24], 42)
     r = 5
     taken = {
         "EMP-001": (12, 0, 0), "EMP-002": (9, 2, 1), "EMP-003": (6, 0, 0), "EMP-004": (3, 0, 0),
@@ -653,6 +656,8 @@ def sheet_leave(wb, reg):
         "EMP-025": (7, 1, 0), "EMP-026": (4, 0, 0), "EMP-027": (12, 0, 0), "EMP-028": (5, 0, 0),
         "EMP-029": (2, 0, 0), "EMP-030": (9, 0, 0),
     }
+    # Art. 54 demo: one completed 120-day leave and one in progress (30 days).
+    maternity = {"EMP-002": (120, 1), "EMP-004": (30, 1)}
     for e in spec2.EMPLOYEES:
         eid, name, hire, pwd, hazard = e[0], e[2], e[11], e[9], e[30]
         ws.cell(row=r, column=1, value=eid)
@@ -684,20 +689,36 @@ def sheet_leave(wb, reg):
         ws.cell(row=r, column=21, value=f'=MAX(0,T{r}-M{r})')
         ws.cell(row=r, column=22, value=(f'=IF(T_MOD_SICK_INDUSTRIAL<>1,"OUT OF CYCLE / خارج الدورة",'
                                          f'IF(M{r}>T{r},"EXCESS / تجاوز الاستحقاق","OK / سليم"))'))
-        for cc in range(1, 23):
+        # Art. 54: four months (120 days) paid, at most three times in service.
+        ws.cell(row=r, column=23, value=(f'=IF(T_MOD_MATERNITY=1,'
+                                         f'IF(INDEX(Employee_Gender,MATCH(A{r},Employee_ID,0))="F",'
+                                         f'P_MATERNITY_DAYS,0),0)'))
+        mat_taken, mat_times = maternity.get(eid, (0, 0))
+        ws.cell(row=r, column=24, value=mat_taken).fill = INPUT_FILL
+        ws.cell(row=r, column=25, value=mat_times).fill = INPUT_FILL
+        ws.cell(row=r, column=26, value=(
+            f'=IF(T_MOD_MATERNITY<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF(W{r}=0,"N/A / لا ينطبق",'
+            f'IF(Y{r}>P_MATERNITY_MAX_TIMES,"EXCEEDED / تجاوز المرات",'
+            f'IF(X{r}>W{r},"EXCESS / تجاوز الاستحقاق",IF(X{r}=0,"AVAILABLE / متاح","OK / سليم")))))'))
+        for cc in range(1, 27):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
-            if cc in (9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22):
+            if cc in (9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26):
                 cell.fill = CALC_FILL
         r += 1
     last = r - 1
-    make_table(ws, f"A4:V{last}", "tblLeave")
+    make_table(ws, f"A4:Z{last}", "tblLeave")
     cf_formula(ws, f"S5:S{last}", f'LEFT(S5,8)="NEGATIVE"', RED)
     cf_formula(ws, f"S5:S{last}", f'LEFT(S5,5)="ABOVE"', AMBER)
     cf_equal(ws, f"S5:S{last}", "OK / سليم", GREEN)
     cf_formula(ws, f"V5:V{last}", f'LEFT(V5,6)="EXCESS"', RED)
     cf_equal(ws, f"V5:V{last}", "OK / سليم", GREEN)
+    cf_formula(ws, f"Z5:Z{last}", 'LEFT(Z5,9)="EXCEEDED"', RED)
+    cf_formula(ws, f"Z5:Z{last}", 'LEFT(Z5,6)="EXCESS"', RED)
+    cf_equal(ws, f"Z5:Z{last}", "OK / سليم", GREEN)
+    cf_equal(ws, f"Z5:Z{last}", "AVAILABLE / متاح", AMBER)
     reg.update({
         "Leave_Emp": f"'14_LEAVE'!$A$5:$A${last}",
         "Leave_Entitlement": f"'14_LEAVE'!$K$5:$K${last}",

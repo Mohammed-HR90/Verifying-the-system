@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 100.4,
-  "nodes": 45793,
-  "cells_captured": 44813,
+  "calculation_seconds": 148.3,
+  "nodes": 46014,
+  "cells_captured": 45031,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -394,8 +394,8 @@
       "id": "V42",
       "desc": "G-06: both language views cover every label and every table column",
       "pass": true,
-      "expected": "64 labels, 774 table columns",
-      "actual": "AR 774 / EN 774 columns, 64 labels, problems=0",
+      "expected": "64 labels, 778 table columns",
+      "actual": "AR 778 / EN 778 columns, 64 labels, problems=0",
       "method": "02A_VIEW_AR + 02B_VIEW_EN vs every table"
     },
     {

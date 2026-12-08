@@ -784,6 +784,41 @@ def _classify_table(ws, ref):
     return clear, calc, mixed, max_row - min_row
 
 
+def _is_input_cell(cell):
+    """An editable cell carries the workbook's input fill (F2CC)."""
+    f = cell.fill
+    return bool(f and f.patternType and f.fgColor
+                and f.fgColor.rgb in ("00FFF2CC", "FFFFF2CC", "FFF2CC", "00F2CC"))
+
+
+def _free_inputs(ws):
+    """Input cells that fall outside every Excel table, grouped into ranges."""
+    from openpyxl.utils import range_boundaries, get_column_letter
+    boxes = [range_boundaries(t.ref if hasattr(t, "ref") else str(t))
+             for t in ws.tables.values()]
+    cells = []
+    for row in ws.iter_rows():
+        for c in row:
+            if not _is_input_cell(c):
+                continue
+            if any(a <= c.column <= cc and b <= c.row <= dd for a, b, cc, dd in boxes):
+                continue
+            cells.append((c.column, c.row))
+    cells.sort()
+    ranges = []
+    for col, row in cells:
+        if ranges and ranges[-1][0] == col and row == ranges[-1][2] + 1:
+            ranges[-1][2] = row
+        else:
+            ranges.append([col, row, row])
+    out = []
+    for col, r1, r2 in ranges:
+        letter = get_column_letter(col)
+        out.append((f"{letter}{r1}" if r1 == r2 else f"{letter}{r1}:{letter}{r2}",
+                    r2 - r1 + 1))
+    return out
+
+
 def sheet_company_reset(wb, reg):
     ws = wb.create_sheet("40_COMPANY_RESET")
     title(ws, "خريطة تفريغ الشركة — ما يُمسح وما يبقى عند إعادة استخدام المصنف لشركة أخرى | Company reset map — what to clear and what to keep", 9)
@@ -848,15 +883,53 @@ def sheet_company_reset(wb, reg):
     last_tbl_row = tr - 1
     make_table(ws, f"A{hr}:I{last_tbl_row}", "tblResetMap")
 
-    section(ws, tr + 1, "ثالثاً: الفحص الذاتي للخريطة | Self-check", 9)
-    cr = tr + 2
+    section(ws, tr + 1, "ثالثاً: خلايا إدخال خارج الجداول — لا تُنسى في التفريغ | Inputs outside tables — never missed by a wipe", 9)
+    fr = tr + 2
+    header_row(ws, fr, ["الورقة / Sheet", "النطاق / Range", "العدد / Count", "الفئة / Class",
+                        "التعليمات / Instruction"],
+               [24, 18, 8, 14, 76], 30)
+    rr = fr + 1
+    first_free_row = rr
+    free_total = 0
+    for ws_src in wb.worksheets:
+        if ws_src.title in ("40_COMPANY_RESET", "99_INDEX"):
+            continue
+        blocks = _free_inputs(ws_src)
+        if not blocks:
+            continue
+        if ws_src.title in spec.RESET_FREE_CLEAR:
+            cls, act = "Clear / يُمسح", "امسحها وأدخل بيانات الشركة الجديدة؛ هي هوية أو رقم مالي للشركة. | Clear and re-enter: company identity or financial figure."
+        elif ws_src.title in spec.RESET_FREE_KEEP:
+            cls, act = "Keep / يُبقى", "أبقها: إعداد تحكم أو محدد عرض أو مقبض سياسة، لا بيانات شركة. | Keep: a control setting, a display selector or a policy dial, not company data."
+        else:
+            cls = "Clear / يُمسح" if ws_src.title not in spec.RESET_KEEP else "Keep / يُبقى"
+            act = ("امسحها وأعد إدخالها. | Clear and re-enter." if cls.startswith("Clear")
+                   else "أبقها كما هي. | Keep as is.")
+        for rng, n in blocks:
+            vals = [ws_src.title, rng, n, cls, act]
+            for ci, v in enumerate(vals, start=1):
+                c = ws.cell(row=rr, column=ci, value=v)
+                c.font = Font(name=FONT_NAME, size=8)
+                c.border = BOX
+                c.alignment = Alignment(vertical="center", wrap_text=(ci == 5))
+                if ci == 3:
+                    c.number_format = "0"
+                    c.alignment = Alignment(horizontal="center", vertical="center")
+            rr += 1
+            free_total += n
+    last_free_row = rr - 1
+    make_table(ws, f"A{fr}:E{last_free_row}", "tblResetFreeInputs")
+
+    section(ws, rr + 1, "رابعاً: الفحص الذاتي للخريطة | Self-check", 9)
+    cr = rr + 2
     checks = [
         ("جداول مشمولة في الخريطة / Tables covered", f"=COUNTA($A${first_tbl_row}:$A${last_tbl_row})", "table"),
         ("أعمدة إدخال تُمسح / Input columns to clear", f"=SUM($G${first_tbl_row}:$G${last_tbl_row})", "column"),
         ("أعمدة معادلات تُترك / Formula columns kept", f"=SUM($H${first_tbl_row}:$H${last_tbl_row})", "column"),
         ("أعمدة مختلطة (يجب 0) / Mixed columns (must be 0)", f"=SUM($F${first_tbl_row}:$F${last_tbl_row})", "column"),
         ("أوراق تُمسح / Sheets to clear", f'=COUNTIF($D${first_sheet_row}:$D${last_sheet_row},"Clear*")', "sheet"),
-        ("حكم الخريطة / Map verdict", f'=IF(SUM($F${first_tbl_row}:$F${last_tbl_row})=0,"PASS / مطابق","FAIL / خلل")', "status"),
+        ("خلايا إدخال خارج الجداول / Inputs outside tables", f"=SUM($C${first_free_row}:$C${last_free_row})", "cell"),
+        ("حكم الخريطة / Map verdict", f'=IF(AND(SUM($F${first_tbl_row}:$F${last_tbl_row})=0,SUM($C${first_free_row}:$C${last_free_row})>0),"PASS / مطابق","FAIL / خلل")', "status"),
     ]
     for label, formula, unit in checks:
         ws.cell(row=cr, column=1, value=label).font = Font(name=FONT_NAME, size=9)
@@ -871,12 +944,12 @@ def sheet_company_reset(wb, reg):
         cr += 1
     reg["Reset_MixedCols"] = f"'40_COMPANY_RESET'!$E${cr - 3}"
 
-    section(ws, cr + 1, "رابعاً: خطوات إعادة الاستخدام لشركة أخرى | Steps to reuse for another company", 9)
+    section(ws, cr + 1, "خامساً: خطوات إعادة الاستخدام لشركة أخرى | Steps to reuse for another company", 9)
     steps = [
         ("1", "احفظ نسخة لكل شركة باسمها (Save As) ولا تعدّل النسخة الأم. | Save a per-company copy and never edit the master."),
         ("2", "اضبط 01_CONTROL: تاريخ التقييم AS_OF ووضع العرض VIEW_MODE وملف الشركة. | Set AS_OF, VIEW_MODE and the company row in 01_CONTROL."),
         ("3", "املأ 07_COMPANY ثم 08_ORG: الكيان القانوني والفروع والهيكل والدرجات. | Fill 07_COMPANY then 08_ORG: legal entity, branches, structure, grades."),
-        ("4", "لكل جدول في القسم الثاني: حدّد أعمدة «تُمسح» واحذف محتواها (Delete ← Clear Contents) ولا تحذف الصفوف. | For each table above, select the clear columns and Clear Contents; do not delete rows."),
+        ("4", "لكل جدول في القسم الثاني: حدّد أعمدة «تُمسح» واحذف محتواها (Delete ← Clear Contents) ولا تحذف الصفوف. ثم امسح خلايا القسم الثالث المعلَّمة «يُمسح» (هوية الشركة وأرقامها). | For each table in section two, clear the listed columns; then clear the section-three cells marked Clear (company identity and figures)."),
         ("5", "أدخل الأفراد والعقود والتكليفات وتاريخ الأجور والحضور والإجازات ثم شغّل 15_PAYROLL. | Enter people, contracts, assignments, pay history, time and leave, then run 15_PAYROLL."),
         ("6", "لا تمسح 04_PARAMS و05_TAX و06_REF و18_LEGAL: تُعدّل فقط عند تغيّر القانون وبصف مؤرخ جديد. | Never clear 04_PARAMS, 05_TAX, 06_REF or 18_LEGAL; change them only when the law changes, as a new dated row."),
         ("7", "راجع 28_QA_AUDIT: كل ضابط يجب أن يعود PASS، وV45 يثبت أن الخريطة ما زالت تطابق الملف. | Re-check 28_QA_AUDIT; V45 proves the map still matches the file."),

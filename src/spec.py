@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.10"
+WB_VERSION = "2026.1.11"
 
 # Sheets that are never wiped when the workbook is reused for another company:
 # the reference layer (laws, parameters, lists), the derived registers and the
@@ -22,6 +22,13 @@ RESET_KEEP = {
 # single-language views do not repeat them. V42 proves each such header really
 # carries both scripts instead of trusting the exemption.
 VIEW_EXEMPT_SHEETS = {"40_COMPANY_RESET"}
+
+# Inputs that sit outside every Excel table (company identity, control panel,
+# selectors, policy dials). 40_COMPANY_RESET lists each one, and this set says
+# whether a wipe must clear it: a company-identity block must never survive a
+# reset, while a selector or a control setting must.
+RESET_FREE_CLEAR = {"07_COMPANY", "20_ISO30414", "14_LEAVE", "25_OFFBOARDING"}
+RESET_FREE_KEEP = {"01_CONTROL", "02_LABELS", "16_PAYSLIP", "36_SHIFTS"}
 AS_OF = date(2026, 11, 29)
 PAY_START = date(2026, 11, 1)
 PAY_END = date(2026, 11, 30)

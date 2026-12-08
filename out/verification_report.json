@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 100.7,
-  "nodes": 48854,
-  "cells_captured": 47826,
+  "calculation_seconds": 101.1,
+  "nodes": 48918,
+  "cells_captured": 47889,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -421,10 +421,18 @@
       "expected": "70 tables, clear/formula split matches, 0 mixed column",
       "actual": "missing=0 extra=0 dup=0 mismatch=0 mixed=0",
       "method": "40_COMPANY_RESET vs every Excel table in the saved file"
+    },
+    {
+      "id": "V46",
+      "desc": "every editable cell is covered by the reset map: a named table column or a free-input range",
+      "pass": true,
+      "expected": "2585 input cells: 2538 in tables, 47 listed outside tables, 0 uncovered",
+      "actual": "uncovered=0 declared-but-not-input=0 count_bad=0",
+      "method": "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell"
     }
   ],
-  "checks_passed": 52,
-  "checks_total": 52,
+  "checks_passed": 53,
+  "checks_total": 53,
   "payroll_rows": 30,
   "payroll_sample": [
     {

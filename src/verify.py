@@ -1216,6 +1216,53 @@ def main():
           f"mismatch={_bad45[:3] or 0} mixed={_mixed45[:3] or 0}",
           "40_COMPANY_RESET vs every Excel table in the saved file")
 
+    # V46: every editable cell in the workbook must be reachable from the reset
+    # map -- inside a table column it names, or inside a free-input range it
+    # lists. This is what stops a company-identity block from surviving a wipe.
+    _cov46 = set()
+    for _tn, (_shname, _clear, _calc, _mix) in _t45.items():
+        _sh = _wb[_shname]
+        _t46 = _sh.tables[_tn]
+        _ref46 = _t46.ref if hasattr(_t46, "ref") else str(_t46)
+        _a, _b, _c, _d = _rb45(_ref46)
+        for _col in range(_a, _c + 1):
+            _letter = _cl45(_col)
+            if _letter in _clear or _letter in _calc:
+                for _row in range(_b + 1, _d + 1):
+                    _cov46.add((_shname, _letter, _row))
+    _declfree, _free_bad = set(), []
+    if "40_COMPANY_RESET" in _wb.sheetnames:
+        for _row in _wb["40_COMPANY_RESET"].iter_rows(values_only=True):
+            if not _row or not isinstance(_row[0], str) or _row[0] not in _wb.sheetnames:
+                continue
+            _rng, _cnt = _row[1], _row[2]
+            if not isinstance(_rng, str) or not isinstance(_cnt, int):
+                continue
+            _a, _b, _c, _d = _rb45(_rng if ":" in _rng else f"{_rng}:{_rng}")
+            _cells = {(_row[0], _cl45(_x), _y) for _x in range(_a, _c + 1) for _y in range(_b, _d + 1)}
+            if len(_cells) != _cnt:
+                _free_bad.append(f"{_row[0]}/{_rng} count {_cnt}!={len(_cells)}")
+            _declfree |= _cells
+    _inputs46 = set()
+    for _sh in _wb.worksheets:
+        if _sh.title in ("40_COMPANY_RESET", "99_INDEX"):
+            continue
+        for _row in _sh.iter_rows():
+            for _c in _row:
+                _f = _c.fill
+                if (_f and _f.patternType and _f.fgColor
+                        and _f.fgColor.rgb in ("00FFF2CC", "FFFFF2CC", "FFF2CC", "00F2CC")):
+                    _inputs46.add((_sh.title, _c.column_letter, _c.row))
+    _uncov46 = sorted(_inputs46 - _cov46 - _declfree)
+    _notin46 = sorted(_declfree - _inputs46)
+    check("V46", "every editable cell is covered by the reset map: a named table column or a free-input range",
+          not (_uncov46 or _notin46 or _free_bad),
+          f"{len(_inputs46)} input cells: {len(_inputs46 & _cov46)} in tables, "
+          f"{len(_inputs46 & _declfree)} listed outside tables, 0 uncovered",
+          f"uncovered={_uncov46[:4] or 0} declared-but-not-input={_notin46[:4] or 0} "
+          f"count_bad={_free_bad[:3] or 0}",
+          "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell")
+
     summary = {
         "engine": f"formulas {formulas.__version__}",
         "calculation_seconds": round(elapsed, 1),

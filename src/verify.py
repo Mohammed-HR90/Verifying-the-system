@@ -1043,6 +1043,8 @@ def main():
                 head = w.cell(row=min_row, column=ci).value
                 if head is None or str(head).strip() == "":
                     continue
+                if w.title in spec.VIEW_EXEMPT_SHEETS:
+                    continue
                 expected_cols[(w.title, tname, get_column_letter(ci))] = str(head).strip()
 
     def _one_language(text, lang):
@@ -1066,6 +1068,20 @@ def main():
     ar_map = _read_map("02A_VIEW_AR", "tblViewARMap")
     en_map = _read_map("02B_VIEW_EN", "tblViewENMap")
     view_bad = []
+    for w in book.worksheets:
+        if w.title not in spec.VIEW_EXEMPT_SHEETS:
+            continue
+        for tname in w.tables:
+            if tname in view_tables:
+                continue
+            _minc, _minr, _maxc, _ = range_boundaries(w.tables[tname].ref)
+            for _ci in range(_minc, _maxc + 1):
+                _head = w.cell(row=_minr, column=_ci).value
+                if _head is None or str(_head).strip() == "":
+                    continue
+                if not (re.search(r"[\u0600-\u06FF]", str(_head))
+                        and re.search(r"[A-Za-z]{3,}", str(_head))):
+                    view_bad.append(f"exempt header not bilingual {w.title}/{tname}/{get_column_letter(_ci)}")
     for key, head in expected_cols.items():
         if key not in ar_map or key not in en_map:
             view_bad.append(f"missing {key}")
@@ -1145,6 +1161,60 @@ def main():
           f"{len(set(_codes))} codes, 0 orphan outside the {len(_allow)}-code allowlist",
           f"{len(_orphans)} known orphan, new={_new_orphans[:5] or 0}",
           "04_PARAMS vs all formulas + defined names")
+
+    # V45: company-reset map. Every Excel table in the saved file must appear in
+    # 40_COMPANY_RESET exactly once with the same clear/formula split, and no
+    # column may mix typed values with formulas: a wipe would destroy that data.
+    from openpyxl.utils import range_boundaries as _rb45, get_column_letter as _cl45
+    _t45 = {}
+    for _sh in _wb.worksheets:
+        if _sh.title in ("40_COMPANY_RESET", "99_INDEX"):
+            continue
+        for _tn, _tb in list(_sh.tables.items()):
+            _tref = _tb.ref if hasattr(_tb, "ref") else str(_tb)
+            _a, _b, _c, _d = _rb45(_tref)
+            _clear, _calc, _mix = [], [], 0
+            for _col in range(_a, _c + 1):
+                _hf = _hv = False
+                for _row in range(_b + 1, _d + 1):
+                    _v = _sh.cell(row=_row, column=_col).value
+                    if isinstance(_v, str) and _v.startswith("="):
+                        _hf = True
+                    elif _v not in (None, ""):
+                        _hv = True
+                if _hf and _hv:
+                    _mix += 1
+                (_calc if _hf else _clear).append(_cl45(_col))
+            _t45[_tn] = (_sh.title, tuple(_clear), tuple(_calc), _mix)
+    _decl45, _dup45, _bad45 = {}, [], []
+    if "40_COMPANY_RESET" in _wb.sheetnames:
+        for _row in _wb["40_COMPANY_RESET"].iter_rows(values_only=True):
+            _nm = _row[0] if _row else None
+            if _nm in _t45:
+                if _nm in _decl45:
+                    _dup45.append(_nm)
+                _decl45[_nm] = _row
+    _missing45 = sorted(set(_t45) - set(_decl45))
+    _extra45 = sorted(set(_decl45) - set(_t45))
+    for _nm, _row in _decl45.items():
+        _title45, _clear, _calc, _mix = _t45[_nm]
+        _dc = {x.strip() for x in str(_row[3] or "").replace("—", "").split(",") if x.strip()}
+        _dk = {x.strip() for x in str(_row[4] or "").replace("—", "").split(",") if x.strip()}
+        try:
+            _dm = int(_row[5] or 0)
+        except (TypeError, ValueError):
+            _dm = -1
+        _mix_exp = 0 if _t45[_nm][0] in spec.RESET_KEEP else _mix
+        if _dc != set(_clear) or _dk != set(_calc) or _dm != _mix_exp:
+            _bad45.append(_nm)
+    _mixed45 = [n for n, v in _t45.items()
+                if v[3] and v[0] not in spec.RESET_KEEP]
+    check("V45", "40_COMPANY_RESET covers every table once with the same clear/formula split; no mixed column",
+          not (_missing45 or _extra45 or _dup45 or _bad45 or _mixed45),
+          f"{len(_t45)} tables, clear/formula split matches, 0 mixed column",
+          f"missing={_missing45[:3] or 0} extra={_extra45[:3] or 0} dup={_dup45[:3] or 0} "
+          f"mismatch={_bad45[:3] or 0} mixed={_mixed45[:3] or 0}",
+          "40_COMPANY_RESET vs every Excel table in the saved file")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

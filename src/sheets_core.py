@@ -743,6 +743,7 @@ def sheet_index(wb, reg):
             "29_TEST_CERT": "اختبارات التحقق والشهادة | Verification tests and certificate",
             "30_CHANGELOG": "سجل إصدارات المصنف | Workbook release history",
             "31_GAP_REGISTER": "سجل الفجوات وخطة الإغلاق | Gap register and closure plan",
+            "40_COMPANY_RESET": "خريطة تفريغ الشركة — ما يُمسح وما يبقى عند إعادة الاستخدام لشركة أخرى | Company reset map: what to clear and what to keep",
             "36_SHIFTS": "تعريف الورديات وسجل التناوب وفحوص التغطية | Shift catalogue, roster and coverage checks",
             "32_RETRO_PAY": "تسويات الأجر بأثر رجعي | Retroactive pay settlements",
             "33_PAY_RUNS": "سجل الرواتب الشهرية (لكل موظف/شهر) | Monthly payroll runs register (per employee/month)",

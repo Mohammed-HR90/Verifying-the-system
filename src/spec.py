@@ -7,6 +7,21 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 from datetime import date
 
 WB_VERSION = "2026.1.10"
+
+# Sheets that are never wiped when the workbook is reused for another company:
+# the reference layer (laws, parameters, lists), the derived registers and the
+# assurance sheets. 40_COMPANY_RESET reads this set, and V45 holds it to it.
+RESET_KEEP = {
+    "00_READ_ME", "01_CONTROL", "02_LABELS", "02A_VIEW_AR", "02B_VIEW_EN",
+    "03_TOGGLES", "04_PARAMS", "05_TAX", "06_REF", "17_COMPLIANCE", "18_LEGAL",
+    "19_STANDARDS", "20_ISO30414", "28_QA_AUDIT", "29_TEST_CERT", "30_CHANGELOG",
+    "31_GAP_REGISTER", "40_COMPANY_RESET", "99_INDEX",
+}
+
+# Sheets whose column headers are bilingual inside one cell by design, so the two
+# single-language views do not repeat them. V42 proves each such header really
+# carries both scripts instead of trusting the exemption.
+VIEW_EXEMPT_SHEETS = {"40_COMPANY_RESET"}
 AS_OF = date(2026, 11, 29)
 PAY_START = date(2026, 11, 1)
 PAY_END = date(2026, 11, 30)

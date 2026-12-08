@@ -56,7 +56,7 @@ def sheet_qa(wb, reg):
         ("QA-25", "معادلات", "Workbook is formula-driven", 0, "> 1000", "structural", "أعد البناء", "Build"),
         ("QA-26", "ثوابت رقمية داخل محرك الرواتب", "No statutory number hard-coded in payroll/tax formulas", 0, 0, "structural", "انقل الرقم إلى 04_PARAMS", "No-hardcoding"),
         ("QA-27", "VBA / ماكرو", "No macro or VBA project in the file", 0, 0, "structural", "أزل الماكرو", "No-VBA"),
-        ("QA-28", "أوراق العمل", "All 42 sheets present", '=SHEETS()', 42, "structural", "أعد البناء", "Build"),
+        ("QA-28", "أوراق العمل", "All 43 sheets present", '=SHEETS()', 43, "structural", "أعد البناء", "Build"),
         ("QA-29", "نسب الامتثال", "Compliance index computed", '=IFERROR(COUNTIF(Compliance_Status,"COMPLIANT")/COUNTA(Compliance_Status),0)', "> 0", "threshold", "راجع الامتثال", "Compliance"),
     ]
     # The count is derived, never typed: the appended audit checks (QA-31+) are
@@ -340,6 +340,9 @@ def sheet_changelog(wb, reg):
         (spec.WB_VERSION, date(2026, 12, 8), "No-hardcoded-constant",
          "The last structural numbers left in formulas became dated parameters: EGP_MINOR_UNIT (the piaster) now sets each tax-tier floor as the previous ceiling plus one piaster and serves as the piaster tolerance in the net-pay, custody and loan reconciliations; NID_CENTURY_1900/2000 drive the birth-date reconstructed from the national ID instead of two typed years; ATTENDANCE_TIME_TOLERANCE_HOURS replaces the typed 0.02-hour comparison between device punches and the timesheet ledger; and the roster index reads ROW() of its own header instead of a typed offset. Tests T30-T32 prove the bracket floor, the time tolerance and the century reading. The only numbers the audit still lists are the deliberate test-fixture inputs on 29_TEST_CERT and the sheet numbers on 99_INDEX, both documented as data rather than rules.",
          "A tolerance or a structural boundary written inside a formula cannot be versioned, so a change of currency precision or ID format would have to be hunted through every sheet. Now it is one dated row each.", "HR", "04_PARAMS, 05_TAX, 15_PAYROLL, 37_CUSTODY_LOANS, 38_ATTENDANCE, 09_EMPLOYEES, 36_SHIFTS, 29_TEST_CERT"),
+        (spec.WB_VERSION, date(2026, 12, 8), "Reusability",
+         "40_COMPANY_RESET added: the workbook is one company's database, reused by wiping and reloading, but a macro-free xlsx cannot run a wipe. The new sheet classifies all 41 sheets as keep or clear, and every one of the 70 Excel tables as input columns (cleared) versus formula columns (kept), derived from the saved file rather than typed. Its self-check counts 549 input columns, 259 formula columns and 0 mixed column. V45 re-classifies every table from the saved workbook and fails the release if a table is missing from the map, listed twice, or has a column that mixes typed values with formulas where a wipe would land, so a future edit cannot quietly make the map destructive.",
+         "'Fill it and empty it for each company' was a documented intention with no procedure behind it. The map makes the wipe a named, checked operation instead of an improvised one, and the guard turns the claim into something the build can refuse.", "HR", "40_COMPANY_RESET, 02A/02B, 28_QA_AUDIT, 99_INDEX"),
     ]
     r = 5
     for row in rows:

@@ -9,6 +9,7 @@ from datetime import date, datetime
 from openpyxl.styles import Alignment, Font
 
 from xlsxkit import *  # noqa
+import spec
 import spec2
 
 FONT_NAME = "Calibri"
@@ -724,6 +725,181 @@ def sheet_pdpl(wb, reg):
          "deadlines met; they do not provide an e-signature or an immutable trail (G-14). No request here was refused; "
          "a refusal or a service fee needs documentary evidence outside the workbook. Registry numbers and names are "
          "fictitious.")
+    print_setup(ws)
+    ws.freeze_panes = "A6"
+    return ws
+
+
+# ------------------------------------------- 40 company reset map ------------
+# The workbook is sold as one company's database, wiped and reloaded for the
+# next. In a no-VBA file the wipe cannot be a macro, so it has to be a map that
+# names exactly the columns that hold inputs -- and a guard that proves the map
+# covers the saved file. Any column that mixes typed values with formulas would
+# be destroyed by a wipe, so it is reported as MIXED and the release fails.
+RESET_KEEP = spec.RESET_KEEP
+
+
+def _layer_of(name):
+    head = name[:2]
+    if not head.isdigit():
+        return "—"
+    i = int(head)
+    if i <= 6:
+        return "L1 مرجعي / Reference"
+    if i <= 8:
+        return "L2 الشركة / Company"
+    if i <= 12:
+        return "L3 الأفراد / People"
+    if i <= 16:
+        return "L4 التشغيل / Operations"
+    if i <= 20:
+        return "L5 القياس / Measurement"
+    if i <= 27:
+        return "L6 الوحدات / Modules"
+    if i <= 31:
+        return "L7 الضمان / Assurance"
+    return "L8 المعاملات / Transactions"
+
+
+def _classify_table(ws, ref):
+    """Split a table's columns into input, formula and mixed, from the built file."""
+    from openpyxl.utils import range_boundaries, get_column_letter
+    min_col, min_row, max_col, max_row = range_boundaries(ref)
+    clear, calc, mixed = [], [], 0
+    for col in range(min_col, max_col + 1):
+        has_f = has_v = False
+        for r in range(min_row + 1, max_row + 1):
+            v = ws.cell(row=r, column=col).value
+            if isinstance(v, str) and v.startswith("="):
+                has_f = True
+            elif v not in (None, ""):
+                has_v = True
+        letter = get_column_letter(col)
+        if has_f and has_v:
+            mixed += 1
+        if has_f:
+            calc.append(letter)
+        else:
+            clear.append(letter)
+    return clear, calc, mixed, max_row - min_row
+
+
+def sheet_company_reset(wb, reg):
+    ws = wb.create_sheet("40_COMPANY_RESET")
+    title(ws, "خريطة تفريغ الشركة — ما يُمسح وما يبقى عند إعادة استخدام المصنف لشركة أخرى | Company reset map — what to clear and what to keep", 9)
+    subtitle(ws, 2, "المصنف قاعدة بيانات شركة واحدة في المرة. لا يوجد ماكرو يمسح البيانات (لا VBA نهائياً)، فالخريطة أدناه تُسمّي بالحرف كل عمود إدخال يُمسح وكل عمود معادلة يُترك، وتُثبت أنها تغطي الملف المحفوظ. | One company at a time. With no VBA there is no wipe macro, so this map names every input column to clear and every formula column to keep, and proves the map covers the saved file.", 9, 56)
+
+    section(ws, 4, "أولاً: تصنيف كل ورقة — ما يُمسح وما يبقى | Sheet classification — clear or keep", 9)
+    header_row(ws, 5, ["الرقم / Number", "الورقة / Sheet", "الطبقة / Layer", "الفئة / Class", "ما يُفعل / Action", "ما يبقى / What stays"],
+               [5, 26, 30, 20, 44, 52], 30)
+    r = 6
+    first_sheet_row = r
+    for i, name in enumerate([n for n in wb.sheetnames if n not in ("99_INDEX", "40_COMPANY_RESET")], start=1):
+        keep = name in spec.RESET_KEEP
+        vals = [i, name, _layer_of(name),
+                "Keep / يُبقى" if keep else "Clear / يُمسح",
+                "لا تمسحه؛ مرجعي أو محسوب أو شهادة. | Do not clear: reference, derived or certificate."
+                if keep else "امسح محتوى أعمدة الإدخال فقط، لا تحذف الصفوف. | Clear the input columns only; never delete rows.",
+                "كل الصفوف والأعمدة كما هي. | Everything stays as is."
+                if keep else "الرؤوس والجداول والمعادلات والقوائم والتحقق. | Headers, tables, formulas, lists and validation."]
+        for ci, v in enumerate(vals, start=1):
+            c = ws.cell(row=r, column=ci, value=v)
+            c.font = Font(name=FONT_NAME, size=8)
+            c.border = BOX
+            c.alignment = Alignment(vertical="center", wrap_text=(ci in (5, 6)))
+        r += 1
+    last_sheet_row = r - 1
+    make_table(ws, f"A5:F{last_sheet_row}", "tblResetSheetMap")
+
+    section(ws, r + 1, "ثانياً: خريطة التفريغ جدولاً بجدول — أعمدة الإدخال وأعمدة المعادلات | Table-by-table map", 9)
+    hr = r + 2
+    header_row(ws, hr, ["الجدول / Table", "الورقة / Sheet", "صفوف / Rows", "أعمدة تُمسح (إدخال) / Clear",
+                        "أعمدة تُترك (معادلات) / Keep", "مختلط / Mixed", "عدد أعمدة الإدخال / Input cols", "عدد أعمدة المعادلات / Formula cols", "الحالة / State"],
+               [26, 20, 8, 30, 30, 8, 9, 11, 12], 30)
+    tr = hr + 1
+    first_tbl_row = tr
+    for ws_src in wb.worksheets:
+        if ws_src.title in ("40_COMPANY_RESET", "99_INDEX"):
+            continue
+        for tname, table in list(ws_src.tables.items()):
+            ref = table.ref if hasattr(table, "ref") else str(table)
+            clear, calc, mixed, rows = _classify_table(ws_src, ref)
+            # A mixed column matters only where the wipe lands: on a sheet that
+            # is never cleared (reference, derived, certificate) it is harmless.
+            if ws_src.title in spec.RESET_KEEP:
+                mixed = 0
+            vals = [tname, ws_src.title, rows,
+                    ", ".join(clear) if clear else "—",
+                    ", ".join(calc) if calc else "—",
+                    mixed, len(clear), len(calc),
+                    f'=IF(F{tr}=0,"SAFE / آمن","MIXED / مختلط")']
+            for ci, v in enumerate(vals, start=1):
+                c = ws.cell(row=tr, column=ci, value=v)
+                c.font = Font(name=FONT_NAME, size=7 if ci in (4, 5) else 8)
+                c.border = BOX
+                c.alignment = Alignment(vertical="center", wrap_text=(ci in (4, 5)))
+                if ci in (3, 7, 8):
+                    c.number_format = "0"
+                    c.alignment = Alignment(horizontal="center", vertical="center")
+                if ci == 6:
+                    c.fill = CALC_FILL
+                    c.alignment = Alignment(horizontal="center", vertical="center")
+            tr += 1
+    last_tbl_row = tr - 1
+    make_table(ws, f"A{hr}:I{last_tbl_row}", "tblResetMap")
+
+    section(ws, tr + 1, "ثالثاً: الفحص الذاتي للخريطة | Self-check", 9)
+    cr = tr + 2
+    checks = [
+        ("جداول مشمولة في الخريطة / Tables covered", f"=COUNTA($A${first_tbl_row}:$A${last_tbl_row})", "table"),
+        ("أعمدة إدخال تُمسح / Input columns to clear", f"=SUM($G${first_tbl_row}:$G${last_tbl_row})", "column"),
+        ("أعمدة معادلات تُترك / Formula columns kept", f"=SUM($H${first_tbl_row}:$H${last_tbl_row})", "column"),
+        ("أعمدة مختلطة (يجب 0) / Mixed columns (must be 0)", f"=SUM($F${first_tbl_row}:$F${last_tbl_row})", "column"),
+        ("أوراق تُمسح / Sheets to clear", f'=COUNTIF($D${first_sheet_row}:$D${last_sheet_row},"Clear*")', "sheet"),
+        ("حكم الخريطة / Map verdict", f'=IF(SUM($F${first_tbl_row}:$F${last_tbl_row})=0,"PASS / مطابق","FAIL / خلل")', "status"),
+    ]
+    for label, formula, unit in checks:
+        ws.cell(row=cr, column=1, value=label).font = Font(name=FONT_NAME, size=9)
+        ws.merge_cells(start_row=cr, start_column=1, end_row=cr, end_column=4)
+        c = ws.cell(row=cr, column=5, value=formula)
+        c.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
+        c.fill = CALC_FILL
+        c.alignment = Alignment(horizontal="center")
+        ws.cell(row=cr, column=6, value=unit).font = Font(name=FONT_NAME, size=8)
+        for col in range(1, 7):
+            ws.cell(row=cr, column=col).border = BOX
+        cr += 1
+    reg["Reset_MixedCols"] = f"'40_COMPANY_RESET'!$E${cr - 3}"
+
+    section(ws, cr + 1, "رابعاً: خطوات إعادة الاستخدام لشركة أخرى | Steps to reuse for another company", 9)
+    steps = [
+        ("1", "احفظ نسخة لكل شركة باسمها (Save As) ولا تعدّل النسخة الأم. | Save a per-company copy and never edit the master."),
+        ("2", "اضبط 01_CONTROL: تاريخ التقييم AS_OF ووضع العرض VIEW_MODE وملف الشركة. | Set AS_OF, VIEW_MODE and the company row in 01_CONTROL."),
+        ("3", "املأ 07_COMPANY ثم 08_ORG: الكيان القانوني والفروع والهيكل والدرجات. | Fill 07_COMPANY then 08_ORG: legal entity, branches, structure, grades."),
+        ("4", "لكل جدول في القسم الثاني: حدّد أعمدة «تُمسح» واحذف محتواها (Delete ← Clear Contents) ولا تحذف الصفوف. | For each table above, select the clear columns and Clear Contents; do not delete rows."),
+        ("5", "أدخل الأفراد والعقود والتكليفات وتاريخ الأجور والحضور والإجازات ثم شغّل 15_PAYROLL. | Enter people, contracts, assignments, pay history, time and leave, then run 15_PAYROLL."),
+        ("6", "لا تمسح 04_PARAMS و05_TAX و06_REF و18_LEGAL: تُعدّل فقط عند تغيّر القانون وبصف مؤرخ جديد. | Never clear 04_PARAMS, 05_TAX, 06_REF or 18_LEGAL; change them only when the law changes, as a new dated row."),
+        ("7", "راجع 28_QA_AUDIT: كل ضابط يجب أن يعود PASS، وV45 يثبت أن الخريطة ما زالت تطابق الملف. | Re-check 28_QA_AUDIT; V45 proves the map still matches the file."),
+    ]
+    sr = cr + 2
+    for num, text in steps:
+        ws.cell(row=sr, column=1, value=num).font = Font(name=FONT_NAME, bold=True, size=9)
+        ws.cell(row=sr, column=1).alignment = Alignment(horizontal="center", vertical="center")
+        cell = ws.cell(row=sr, column=2, value=text)
+        cell.font = Font(name=FONT_NAME, size=8)
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+        ws.merge_cells(start_row=sr, start_column=2, end_row=sr, end_column=9)
+        ws.row_dimensions[sr].height = 26
+        for col in range(1, 10):
+            ws.cell(row=sr, column=col).border = BOX
+        sr += 1
+    note(ws, sr + 1, 9,
+         "لماذا لا يوجد زر تفريغ: ملف xlsx بلا VBA لا يستطيع تنفيذ مسح تلقائي. الخريطة هي البديل القابل للتحقق: هي نفسها "
+         "مولّدة من الملف، وV45 في خط التحقق يعيد تصنيف كل جدول من الملف المحفوظ ويقارنه بالخريطة، فأي عمود جديد أو عمود "
+         "يخلط القيم بالمعادلات يُفشل الإصدار بدل أن يُتلف بيانات عند التفريغ. | Why there is no wipe button: a macro-free "
+         "xlsx cannot run an automatic clear. The map is the verifiable substitute -- it is generated from the file, and V45 "
+         "re-classifies every table from the saved workbook and compares it with the map, so a new or mixed column fails the "
+         "release instead of destroying data during a wipe.")
     print_setup(ws)
     ws.freeze_panes = "A6"
     return ws

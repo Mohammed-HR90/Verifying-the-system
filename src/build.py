@@ -92,6 +92,7 @@ def build():
     # G-06: built after postprocess (which adds tblRelationsKPI) so the two
     # language views enumerate every table, then moved next to 02_LABELS.
     sheets_qa.sheet_language_views(wb, reg)
+    sheets_extra.sheet_company_reset(wb, reg)
     sheets_core.sheet_index(wb, reg)
 
     # ---------------- defined names -------------------------------------
@@ -172,10 +173,10 @@ def build():
         25: bare_count, 26: 1 if has_vba else 0, 27: len(wb.worksheets),
     }
     expectations = {20: "> 10", 21: "> 20", 22: "> 30", 23: "> 100", 24: "> 1000",
-                    25: 0, 26: 0, 27: 42}
+                    25: 0, 26: 0, 27: 43}
     results = {20: tables > 10, 21: dvs > 20, 22: cfs > 30, 23: names > 100,
                24: len(formulas) > 1000, 25: bare_count == 0, 26: not has_vba,
-               27: len(wb.worksheets) == 42}
+               27: len(wb.worksheets) == 43}
     if set(deferred) != set(values):
         raise RuntimeError(f"QA evidence rows {sorted(deferred)} do not match {sorted(values)}")
     for idx, cellref in deferred.items():

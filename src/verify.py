@@ -58,6 +58,25 @@ def table_last_row(ws, table):
     return int(ws.tables[table].ref.split(":")[1][1:])
 
 
+_TABLE_BOOK = None
+
+
+def table_rows(sheet, table):
+    """The data rows of a table, read from the saved file's own ref.
+
+    A fixed window such as range(5, 35) stops checking the moment a register
+    grows an employee; that is how V40 compared 30 of 31 payroll rows and
+    called a correct fund figure wrong. The table knows its own extent.
+    """
+    global _TABLE_BOOK
+    if _TABLE_BOOK is None:
+        _TABLE_BOOK = openpyxl.load_workbook(OUT)
+    head, foot = _TABLE_BOOK[sheet].tables[table].ref.split(":")
+    first = int("".join(ch for ch in head if ch.isdigit())) + 1
+    last = int("".join(ch for ch in foot if ch.isdigit()))
+    return range(first, last + 1)
+
+
 def stamped_results(book):
     """QA rows that claim to be formula-driven but hold a typed literal.
 
@@ -134,7 +153,7 @@ def main():
     nosi_ok = 0
     net_ok = 0
     rows = []
-    for r in range(5, 35):
+    for r in table_rows("15_PAYROLL", "tblPayroll"):
         emp = get("15_PAYROLL", f"A{r}")
         if not emp:
             continue
@@ -429,7 +448,7 @@ def main():
 
     # 9. leave entitlements
     entitlements = {}
-    for r in range(5, 35):
+    for r in table_rows("14_LEAVE", "tblLeave"):
         emp = get("14_LEAVE", f"A{r}")
         if emp:
             entitlements[emp] = num(get("14_LEAVE", f"K{r}"))
@@ -446,11 +465,12 @@ def main():
     eosb_actual = num(get("25_OFFBOARDING", f"I{eosb_row}")) if eosb_row else None
     check("V14", "EOSB 6 years × 40,000 = 240,000", eosb_actual == 240000, 240000, eosb_actual, "Art. 154")
 
-    # 11. expat quota engine: 2 expats among 30 staff, 10% cap → max 3, compliant
+    # 11. expat quota engine: the expat count against the 10% cap for the live
+    # headcount. The numbers come from the sheet, not from the sentence.
     expats = num(get("26_EXPATS", "B12"))
     cap = num(get("26_EXPATS", "B15"))
     quota_status = get("26_EXPATS", "B17")
-    check("V15", "Expat quota engine (2 expats / 30 staff, 10% cap = 3)",
+    check("V15", f"Expat quota engine ({expats or 0:.0f} expats, 10% cap -> max {cap or 0:.0f})",
           expats == 2 and cap == 3 and isinstance(quota_status, str) and quota_status.startswith("COMPLIANT"),
           "2 / 3 / COMPLIANT", f"{expats} / {cap} / {quota_status}", "10% quota")
 
@@ -765,7 +785,8 @@ def main():
                 loan_bad.append(f"{lid}: closed with {out} outstanding")
         else:
             loan_bad.append(f"{lid}: status {status!r} is not a loan state")
-    pay_loans = sum(num(get("15_PAYROLL", f"Y{r}")) or 0 for r in range(5, 35))
+    pay_loans = sum(num(get("15_PAYROLL", f"Y{r}")) or 0
+                    for r in table_rows("15_PAYROLL", "tblPayroll"))
     if abs(pay_loans - monthly) > 0.01:
         loan_bad.append(f"payroll loan deductions {pay_loans} != instalments due {monthly}")
     tie = None
@@ -988,7 +1009,8 @@ def main():
     thr = num(get("01_CONTROL", f"C{row_of['EMERGENCY_FUND_THRESHOLD']}"))
     active_n = num(get("17_COMPLIANCE", "D9"))
     obligation = num(get("17_COMPLIANCE", "E9"))
-    basic_sum = sum(num(get("15_PAYROLL", f"G{r}")) or 0 for r in range(5, 35)
+    basic_sum = sum(num(get("15_PAYROLL", f"G{r}")) or 0
+                    for r in table_rows("15_PAYROLL", "tblPayroll")
                     if get("15_PAYROLL", f"A{r}"))
     expected_fund = basic_sum * rate if (active_n is not None and thr is not None
                                          and rate is not None and active_n >= thr) else 0

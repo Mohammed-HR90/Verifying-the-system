@@ -320,10 +320,17 @@ def sheet_employees(wb, reg):
             f'INDEX(Pattern_Days,MATCH(U{r},Pattern_Code,0)),0)'))
         # Part-time hourly floor (P_MIN_HOURLY_PARTTIME): applies only to a
         # part-time contract or the 4-hour pattern; full-timers are out of scope.
+        # The divisor is the pattern's own daily hours: a 4-hour contract earns
+        # its basic over half the hours, so dividing by a full-time day would
+        # understate the hourly rate and raise a false breach. A part-time
+        # contract whose pattern states no hours cannot be measured, and it is
+        # flagged for review rather than passed.
         ws.cell(row=r, column=40, value=(
             f'=IF(OR(M{r}="PT",U{r}="PT4"),'
-            f'IF(V{r}/P_WORK_DAYS_MONTH/P_WORK_HOURS_DAY<P_MIN_HOURLY_PARTTIME,'
-            f'"BREACH / أقل من الحد","OK / مطابق"),"N/A — full-time")'))
+            f'IF(IFERROR(INDEX(Pattern_Hours,MATCH(U{r},Pattern_Code,0)),0)>0,'
+            f'IF(V{r}/P_WORK_DAYS_MONTH/INDEX(Pattern_Hours,MATCH(U{r},Pattern_Code,0))<P_MIN_HOURLY_PARTTIME,'
+            f'"BREACH / أقل من الحد","OK / مطابق"),'
+            f'"REVIEW / ساعات غير محددة"),"N/A — full-time")'))
         for cc in range(32, 41):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
@@ -403,8 +410,10 @@ def sheet_contracts(wb, reg):
         rows.append((f"CT-{i+1:03d}", eid, 1, ctype, hire, cend, "N/A" if ctype == "UNL" else hire, 90, "Y", "Y", "N",
                      hire, date(9999, 12, 31)))
     # a few renegotiated versions
-    rows.append(("CT-031", "EMP-003", 2, "UNL", date(2025, 2, 1), None, "N/A", 90, "Y", "Y", "Y", date(2025, 2, 1), date(9999, 12, 31)))
-    rows.append(("CT-032", "EMP-004", 2, "UNL", date(2026, 9, 1), None, "N/A", 90, "Y", "Y", "N", date(2026, 9, 1), date(9999, 12, 31)))
+    # Manual rows use 1xx codes: 0xx is generated one per employee, so a typed
+    # CT-031 would have collided with the generated contract of employee 31.
+    rows.append(("CT-101", "EMP-003", 2, "UNL", date(2025, 2, 1), None, "N/A", 90, "Y", "Y", "Y", date(2025, 2, 1), date(9999, 12, 31)))
+    rows.append(("CT-102", "EMP-004", 2, "UNL", date(2026, 9, 1), None, "N/A", 90, "Y", "Y", "N", date(2026, 9, 1), date(9999, 12, 31)))
     # close original rows for those two
     rows[2] = ("CT-003", "EMP-003", 1, "UNL", date(2023, 2, 1), None, "N/A", 90, "Y", "Y", "N", date(2023, 2, 1), date(2025, 1, 31))
     rows[3] = ("CT-004", "EMP-004", 1, "UNL", date(2025, 9, 1), None, "N/A", 90, "Y", "Y", "N", date(2025, 9, 1), date(2026, 8, 31))
@@ -584,7 +593,7 @@ def sheet_pay_history(wb, reg):
 def sheet_timesheet(wb, reg):
     ws = wb.create_sheet("13_TIMESHEET")
     title(ws, "سجل الحضور والإضافي اليومي — محرك الوقت | Daily time, overtime and absence ledger", 14)
-    subtitle(ws, 2, f"{len(spec2.WORKDAYS)} يوم عمل × 30 موظفاً · تُجمع آلياً في كشف الرواتب · نسبة الإضافي النهاري 35% والليلي 70% (قانون العمل م121).", 14)
+    subtitle(ws, 2, f"{len(spec2.WORKDAYS)} يوم عمل × {len(spec2.EMPLOYEES)} موظفاً · تُجمع آلياً في كشف الرواتب · نسبة الإضافي النهاري 35% والليلي 70% (قانون العمل م121).", 14)
     headers = ["الموظف / Employee", "التاريخ / Date", "نوع اليوم / Day type", "ساعات مقررة / Scheduled",
                "ساعات فعلية / Worked", "إضافي نهار / OT day", "إضافي ليل / OT night", "تأخير (دقيقة) / Late",
                "غياب (ساعة) / Absent", "إجازة / Leave", "أجر الساعة / Hourly", "تكلفة الإضافي / OT cost",

@@ -135,16 +135,18 @@ def sheet_performance(wb, reg):
         ws.cell(row=r, column=2, value=e[2])
         ws.cell(row=r, column=3, value=e[17])
         ws.cell(row=r, column=4, value=e[18])
-        g = vals_goals[i]
-        c = vals_goals[i + 1] if i < 29 else 82
+        # Cycle the demo scales instead of indexing them by position: a new
+        # employee must never crash the build or shift every other score.
+        g = vals_goals[i % len(vals_goals)]
+        c = vals_goals[(i + 1) % len(vals_goals)]
         ws.cell(row=r, column=5, value=g)
         ws.cell(row=r, column=6, value=c)
         ws.cell(row=r, column=7, value=f'=ROUND(E{r}*C_PERF_GOALS_WEIGHT+F{r}*C_PERF_COMP_WEIGHT,1)')
         ws.cell(row=r, column=8, value=f'=IF(G{r}>=C_PERF_RATING_A,"A — Outstanding",IF(G{r}>=C_PERF_RATING_B,"B — Exceeds",IF(G{r}>=C_PERF_RATING_C,"C — Meets","D — Below")))')
-        ws.cell(row=r, column=9, value=vals_pot[i])
+        ws.cell(row=r, column=9, value=vals_pot[i % len(vals_pot)])
         ws.cell(row=r, column=10, value=f'=IF(AND(LEFT(H{r},1)="A",I{r}="High"),"9 — Star",IF(AND(LEFT(H{r},1)="A",I{r}="Medium"),"8 — High potential",IF(AND(LEFT(H{r},1)="A",I{r}="Low"),"7 — Expert",IF(AND(LEFT(H{r},1)="B",I{r}="High"),"6 — Growth",IF(AND(LEFT(H{r},1)="B",I{r}="Medium"),"5 — Core",IF(AND(LEFT(H{r},1)="B",I{r}="Low"),"4 — Solid",IF(AND(LEFT(H{r},1)="C",I{r}="High"),"3 — Enigma",IF(AND(LEFT(H{r},1)="C",I{r}="Medium"),"2 — Average","1 — Risk"))))))))')
         ws.cell(row=r, column=11, value=f'=IF(LEFT(J{r},1)="9","نجم — احتفظ ورقّي",IF(LEFT(J{r},1)="8","إمكانات عالية — طوّر",IF(LEFT(J{r},1)="6","نمو — وسّع المسئولية",IF(LEFT(J{r},1)="5","أساسي — حافظ",IF(LEFT(J{r},1)="1","خطر — خطة تحسين","مراجعة")))))')
-        ws.cell(row=r, column=12, value=ready[i])
+        ws.cell(row=r, column=12, value=ready[i % len(ready)])
         ws.cell(row=r, column=13, value="")
         for cc in range(1, 14):
             cell = ws.cell(row=r, column=cc)
@@ -1208,7 +1210,28 @@ SHIFT_DEFS = [
      "وردية مسائية تنتهي منتصف الليل (ساعتان ليل) | Evening shift ending at midnight (2 night hours)"),
     ("C", "ليلي", "Night", 0, 8, 0, "Fri, Sat",
      "وردية ليلية تعبر منتصف الليل (6 ساعات ليل) | Overnight shift (6 night hours)"),
+    # Part-time day: the roster must be able to state four scheduled hours.
+    # Without it a part-time contract cannot be rostered at all, and the
+    # roster-versus-ledger check would fail on every part-time row.
+    ("D", "دوام جزئي", "Part-time", 8, 12, 0, "Fri, Sat",
+     "وردية جزئية 4 ساعات (نمط PT4) | 4-hour part-time shift (PT4 pattern)"),
 ]
+
+FULL_DAY_SHIFT_CODES = ["A", "B", "C"]
+
+
+def roster_shift(emp_id, pattern, index):
+    """The one place that decides which shift an employee works (G-08).
+
+    The roster, the attendance import and the time ledger must never disagree:
+    a 4-hour pattern takes the part-time shift, everyone else rotates over the
+    full-day catalogue. Before this helper the attendance sample computed its
+    own shift from a different modulo, so a change in the catalogue moved the
+    punch clock away from the rosted shift.
+    """
+    if pattern == "PT4":
+        return "D"
+    return FULL_DAY_SHIFT_CODES[index % len(FULL_DAY_SHIFT_CODES)]
 
 
 def sheet_shifts(wb, reg):
@@ -1282,8 +1305,9 @@ def sheet_shifts(wb, reg):
     r = rhead + 1
     first_roster = r
     emps = [e[0] for e in spec2.EMPLOYEES]
+    patterns = {e[0]: e[20] for e in spec2.EMPLOYEES}
     for i, emp in enumerate(emps):
-        code = SHIFT_DEFS[i % len(SHIFT_DEFS)][0]
+        code = roster_shift(emp, patterns[emp], i)
         ws.cell(row=r, column=1, value=emp).fill = INPUT_FILL
         ws.cell(row=r, column=2, value=code).fill = INPUT_FILL
         ws.cell(row=r, column=3, value=date(2026, 1, 1)).number_format = "yyyy-mm-dd"
@@ -1589,7 +1613,9 @@ def sheet_attendance(wb, reg):
     first = r
     for k, row in enumerate(sample, start=1):
         emp, d, _day, _sched, worked, _otd, _otn, late, _absent, _leave = row
-        start = SHIFT_DEFS[emp_idx[emp] % len(SHIFT_DEFS)][3]
+        _pattern = next(e[20] for e in spec2.EMPLOYEES if e[0] == emp)
+        _code = roster_shift(emp, _pattern, emp_idx[emp])
+        start = {s[0]: s for s in SHIFT_DEFS}[_code][3]
         clock_in = clock(start + late / 60)
         clock_out = clock(start + late / 60 + worked)
         ws.cell(row=r, column=1, value=f"P-{k:04d}")

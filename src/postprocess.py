@@ -72,6 +72,29 @@ def _gate_col(ws, col, first, last, toggle, fallback):
     return n
 
 
+def _table_last(ws):
+    """Last data row of the sheet's oldest table, read from its own ref.
+
+    Employee registers grow; a typed row window such as 5..34 would silently
+    stop gating the newest employee.
+    """
+    best = 0
+    for t in ws.tables.values():
+        ref = t.ref if hasattr(t, "ref") else str(t)
+        head, foot = ref.split(":")
+        if int("".join(ch for ch in head if ch.isdigit())) == 4:
+            best = max(best, int("".join(ch for ch in foot if ch.isdigit())))
+    return best or ws.max_row
+
+
+def _table_bounds(ws, name):
+    """First and last data row of a named table, read from its own ref."""
+    ref = ws.tables[name].ref if hasattr(ws.tables[name], "ref") else str(ws.tables[name])
+    head, foot = ref.split(":")
+    return (int("".join(ch for ch in head if ch.isdigit())) + 1,
+            int("".join(ch for ch in foot if ch.isdigit())))
+
+
 def apply_gates(wb, reg):
     miss = 0
     # Compliance register: one gate per control (Applicability / Scoping Rules).
@@ -85,9 +108,9 @@ def apply_gates(wb, reg):
     miss += _gate_col(wb["21_RECRUITMENT"], "M", 5, 18, "MOD_RECRUITMENT", '"OUT OF CYCLE"')
     miss += _gate_col(wb["21_RECRUITMENT"], "J", 23, 37, "MOD_RECRUITMENT", ZERO)
     for col in ("G", "H", "I", "K"):
-        miss += _gate_col(wb["22_PERFORMANCE"], col, 5, 34, "MOD_PERFORMANCE",
+        miss += _gate_col(wb["22_PERFORMANCE"], col, 5, _table_last(wb["22_PERFORMANCE"]), "MOD_PERFORMANCE",
                           ZERO if col == "G" else '""')
-    miss += _gate_col(wb["22_PERFORMANCE"], "J", 5, 34, "MOD_9BOX", '"OUT OF CYCLE"')
+    miss += _gate_col(wb["22_PERFORMANCE"], "J", 5, _table_last(wb["22_PERFORMANCE"]), "MOD_9BOX", '"OUT OF CYCLE"')
     miss += _gate_col(wb["23_TRAINING"], "J", 5, 16, "MOD_TRAINING_ROI", ZERO)
     # Offboarding pay elements.
     miss += _gate_col(wb["25_OFFBOARDING"], "I", 5, 12, "MOD_EOSB", ZERO)
@@ -105,15 +128,18 @@ def apply_gates(wb, reg):
     miss += _gate_col(wb["26_EXPATS"], "B", 17, 17, "MOD_EXPAT_QUOTA", '"OUT OF CYCLE"')
     miss += _gate_col(wb["26_EXPATS"], "I", 5, 6, "MOD_EXPAT_PERMIT", '"OUT OF CYCLE"')
     # Dossier completeness (onboarding) and document expiry.
-    miss += _gate_col(wb["27_DOCS"], "M", 5, 34, "MOD_ONBOARDING", ZERO)
-    miss += _gate_col(wb["27_DOCS"], "G", 39, 47, "MOD_DOCUMENTS", '"OUT OF CYCLE"')
+    miss += _gate_col(wb["27_DOCS"], "M", 5, _table_last(wb["27_DOCS"]), "MOD_ONBOARDING", ZERO)
+    # The expiry table's last row was outside the typed window 39..47, so one
+    # document kept its status after MOD_DOCUMENTS was switched off.
+    _d0, _d1 = _table_bounds(wb["27_DOCS"], "tblDocExpiry")
+    miss += _gate_col(wb["27_DOCS"], "G", _d0, _d1, "MOD_DOCUMENTS", '"OUT OF CYCLE"')
     # Fringe benefits: other allowances stop entering gross when switched off.
-    miss += _gate_col(wb["15_PAYROLL"], "J", 5, 34, "MOD_FRINGE_BENEFIT", ZERO)
+    miss += _gate_col(wb["15_PAYROLL"], "J", 5, _table_last(wb["15_PAYROLL"]), "MOD_FRINGE_BENEFIT", ZERO)
     # The audit summary is authored gated by add_qa_checks, so there is nothing
     # to wrap here — the block did not exist yet when this ran before.
     # Loans and alimony are input columns; gate them inside total deductions.
     ws = wb["15_PAYROLL"]
-    for r in range(5, 35):
+    for r in range(5, _table_last(ws) + 1):
         c = ws[f"AB{r}"]
         if isinstance(c.value, str) and c.value.startswith("=") and "T_MOD_LOANS" not in c.value:
             c.value = re.sub(rf"(?<![A-Z0-9_])Y{r}(?![0-9])", f"IF(T_MOD_LOANS=1,Y{r},0)", c.value)

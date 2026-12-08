@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 101.1,
-  "nodes": 48918,
-  "cells_captured": 47889,
+  "calculation_seconds": 117.2,
+  "nodes": 49672,
+  "cells_captured": 48641,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -90,24 +90,24 @@
       "id": "V04",
       "desc": "Employee social insurance on every payroll row",
       "pass": true,
-      "expected": 30,
-      "actual": 30,
+      "expected": 31,
+      "actual": 31,
       "method": "11% capped"
     },
     {
       "id": "V05",
       "desc": "Income tax on every payroll row",
       "pass": true,
-      "expected": 30,
-      "actual": 30,
+      "expected": 31,
+      "actual": 31,
       "method": "tier brackets"
     },
     {
       "id": "V06",
       "desc": "Net = gross − deductions on every row",
       "pass": true,
-      "expected": 30,
-      "actual": 30,
+      "expected": 31,
+      "actual": 31,
       "method": "identity"
     },
     {
@@ -154,7 +154,7 @@
       "id": "V35",
       "desc": "G-08: shift hours derived, roster covers every employee once, ledger bound to it",
       "pass": true,
-      "expected": "3 shifts, 30 employees covered once, 663 rows bound, 0 mismatch",
+      "expected": "4 shifts, 31 employees covered once, 685 rows bound, 0 mismatch",
       "actual": "shift=0, uncovered=0, overlaps=0, unbound=0, sched mismatch=0",
       "method": "clock arithmetic + roster coverage"
     },
@@ -170,8 +170,8 @@
       "id": "V22",
       "desc": "G-13: PII extract + protected copy hold the controls, working file stays open",
       "pass": true,
-      "expected": "working open, PII 30 rows / 0 formulas, copy fully protected",
-      "actual": "working protected=0, PII 30 rows / 0 formulas, copy unprotected=0, loose formulas=0",
+      "expected": "working open, PII 31 rows / 0 formulas, copy fully protected",
+      "actual": "working protected=0, PII 31 rows / 0 formulas, copy unprotected=0, loose formulas=0",
       "method": "G-13 files"
     },
     {
@@ -224,7 +224,7 @@
     },
     {
       "id": "V15",
-      "desc": "Expat quota engine (2 expats / 30 staff, 10% cap = 3)",
+      "desc": "Expat quota engine (2 expats, 10% cap -> max 3)",
       "pass": true,
       "expected": "2 / 3 / COMPLIANT",
       "actual": "2.0 / 3.0 / COMPLIANT — مطابق",
@@ -314,16 +314,16 @@
       "id": "V38",
       "desc": "G-18/G-19: two calibrated cycles per employee and a derived succession coverage",
       "pass": true,
-      "expected": "60 cycle rows over 2 cycles, 8 critical roles, coverage 50%",
-      "actual": "60 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0",
+      "expected": "62 cycle rows over 2 cycles, 8 critical roles, coverage 50%",
+      "actual": "62 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0",
       "method": "22_PERFORMANCE"
     },
     {
       "id": "V33",
       "desc": "Leave-liability ledger rolls forward and closes at the statutory balance",
       "pass": true,
-      "expected": "30 employees, daily tolerance 0.05",
-      "actual": "30 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0",
+      "expected": "31 employees, daily tolerance 0.05",
+      "actual": "31 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0",
       "method": "14_LEAVE ledger"
     },
     {
@@ -378,8 +378,8 @@
       "id": "V40",
       "desc": "G-11: emergency fund = 1% of basic wages, not of gross pay",
       "pass": true,
-      "expected": "6,608.00 (1% x basic 660,800.00)",
-      "actual": "6608.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0",
+      "expected": "6,688.00 (1% x basic 668,800.00)",
+      "actual": "6688.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0",
       "method": "17_COMPLIANCE C-05 + 04_PARAMS"
     },
     {
@@ -387,7 +387,7 @@
       "desc": "G-08: imported punches resolve to a roster shift and tie to the time ledger",
       "pass": true,
       "expected": "30+ punches, 0 unmatched, 0 variance",
-      "actual": "55 punches, variance 0.0, problems=0",
+      "actual": "56 punches, variance 0.0, problems=0",
       "method": "38_ATTENDANCE + 36_SHIFTS + 13_TIMESHEET"
     },
     {
@@ -426,14 +426,14 @@
       "id": "V46",
       "desc": "every editable cell is covered by the reset map: a named table column or a free-input range",
       "pass": true,
-      "expected": "2585 input cells: 2538 in tables, 47 listed outside tables, 0 uncovered",
+      "expected": "2633 input cells: 2586 in tables, 47 listed outside tables, 0 uncovered",
       "actual": "uncovered=0 declared-but-not-input=0 count_bad=0",
       "method": "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell"
     }
   ],
   "checks_passed": 53,
   "checks_total": 53,
-  "payroll_rows": 30,
+  "payroll_rows": 31,
   "payroll_sample": [
     {
       "emp": "EMP-001",

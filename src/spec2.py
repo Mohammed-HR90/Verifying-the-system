@@ -45,6 +45,9 @@ EMPLOYEES = [
     ("EMP-028", "إسلام جمال", "Islam Gamal", "M", D(1994, 2, 28), "EG", "01", "7890", "M", 0, 1, D(2023, 5, 20), "UNL", None, "مهندس جودة", "Quality Engineer", "ENG", "G4", "ENG-01", "العاشر من رمضان", "STD", 19500, 3500, 1500, 1000, 1500, "EMP-007", "islam.gamal@example.com", "01056789034", "Active", 0),
     ("EMP-029", "هند مجدي", "Hend Magdy", "F", D(1996, 9, 12), "EG", "01", "8901", "S", 0, 0, D(2024, 10, 1), "UNL", None, "أخصائي تسويق", "Marketing Specialist", "SAL", "G5", "SAL-03", "القاهرة — المقر الرئيسي", "HYB", 13500, 2500, 1200, 800, 2000, "EMP-011", "hend.magdy@example.com", "01267890145", "Active", 0),
     ("EMP-030", "محمود عبد الفتاح", "Mahmoud Abdelfattah", "M", D(1983, 6, 4), "EG", "01", "9012", "M", 0, 3, D(2017, 9, 1), "UNL", None, "فني صيانة", "Maintenance Technician", "ENG", "G6", "ENG-01", "العاشر من رمضان", "SHF", 6800, 1000, 800, 0, 1000, "EMP-016", "mahmoud.abdelfattah@example.com", "01178901256", "Active", 1),
+    # Part-time contract (PT + 4-hour pattern). It exists so the part-time hourly
+    # floor (compliance control C-19) runs on a real record, not only in a test.
+    ("EMP-031", "هشام فتحي السيد", "Hesham Fathy Elsayed", "M", D(2002, 6, 15), "EG", "01", "1357", "S", 0, 0, D(2026, 10, 1), "PT", None, "فني دعم ميداني (دوام جزئي)", "Field Support Technician (part-time)", "OPS", "G6", "OPS-02", "القاهرة — المقر الرئيسي", "PT4", 8000, 0, 0, 0, 0, "EMP-012", "hesham.fathy@example.com", "01123456701", "Active", 0),
 ]
 
 # ---------------------------------------------------------- org structure ---
@@ -83,13 +86,14 @@ while _d <= D(2026, 11, 30):
 def timesheet():
     """Deterministic daily records: worked hours, OT, lateness, absence, leave."""
     rows = []
+    # Scheduled hours come from the pattern catalogue itself. The previous
+    # version read e[19], which is the location, so a compressed or part-time
+    # pattern silently ran as an eight-hour day; and it typed 10 and 4 here,
+    # which is a second copy of WORK_PATTERNS.
+    pattern_hours = {p[0]: p[3] for p in WORK_PATTERNS}
     for i, e in enumerate(EMPLOYEES):
-        pattern = e[19]
-        sched = 8
-        if pattern == "CMP":
-            sched = 10
-        elif pattern == "PT4":
-            sched = 4
+        pattern = e[20]
+        sched = pattern_hours.get(pattern, 8)
         for j, d in enumerate(WORKDAYS):
             day_type = "Work"
             worked = float(sched)
@@ -119,6 +123,13 @@ def timesheet():
             if d == D(2026, 11, 18) and i in (4, 10):
                 absent = float(sched)
                 worked = 0.0
+            # A real ten-workday absence run (2-15 Nov 2026). It crosses two
+            # weekends, and it makes Art. 166 deemed resignation reachable from
+            # the ledger itself instead of only from test T27.
+            if e[0] == "EMP-013" and D(2026, 11, 2) <= d <= D(2026, 11, 15):
+                absent = float(sched)
+                worked = 0.0
+                leave = ""
             rows.append((e[0], d, day_type, sched, worked, ot_d, ot_n, late, absent, leave))
     # Rest-day work: Art. 121 pays the equivalent of the day's wage plus a
     # substitute rest day, so the hours are priced by P_OT_RESTDAY_MULTIPLIER.

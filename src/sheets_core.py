@@ -153,7 +153,7 @@ def sheet_control(wb, reg):
         ("FISCAL_YEAR", "السنة المالية", "Fiscal year", spec.FISCAL_YEAR, "FY", "int", ""),
         ("CURRENCY", "العملة", "Currency", "EGP", "CURRENCY", "text", "ISO 4217."),
         ("WORKBOOK_VERSION", "إصدار المصنف", "Workbook version", spec.WB_VERSION, "WB_VER", "text", "Semantic versioning; see 30_CHANGELOG."),
-        ("LAST_VERIFIED_UTC", "آخر تحقق (UTC)", "Last verification (UTC)", "2026-12-08T12:06Z", "LAST_VER", "text", "Populated by the build/verify pipeline."),
+        ("LAST_VERIFIED_UTC", "آخر تحقق (UTC)", "Last verification (UTC)", "2026-12-08T23:30Z", "LAST_VER", "text", "Populated by the build/verify pipeline."),
     ]
     r = 4
     for code, ar, en, val, name, kind, note_txt in controls:

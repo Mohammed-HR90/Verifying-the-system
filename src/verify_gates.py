@@ -55,7 +55,12 @@ def main():
     ot_gate = num(get("03_TOGGLES", f"L{codes['MOD_OVERTIME']}"))
     check("G01", "Dependent gate follows its parent (MOD_PAYROLL off)", ot_gate == 0, 0, ot_gate)
 
-    ot = [num(get("15_PAYROLL", f"L{r}")) for r in range(5, 35)]
+    # Every payroll row, from the table's own ref: a typed window would stop at
+    # the 30th employee and let a new row keep its overtime with payroll off.
+    _head, _foot = wb["15_PAYROLL"].tables["tblPayroll"].ref.split(":")
+    _first = int("".join(c for c in _head if c.isdigit())) + 1
+    _last = int("".join(c for c in _foot if c.isdigit()))
+    ot = [num(get("15_PAYROLL", f"L{r}")) for r in range(_first, _last + 1)]
     check("G02", "Payroll switch stops overtime cost", all(v == 0 for v in ot), "all 0", sum(v or 0 for v in ot))
 
     train = get("20_ISO30414", "F49")

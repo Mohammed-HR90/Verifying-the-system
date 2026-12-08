@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.9"
+WB_VERSION = "2026.1.10"
 AS_OF = date(2026, 11, 29)
 PAY_START = date(2026, 11, 1)
 PAY_END = date(2026, 11, 30)
@@ -405,6 +405,15 @@ P = [
      "قانون 151/2020 م32 — الرد على طلب ممارسة حقوق أصحاب البيانات خلال 6 أيام عمل من تقديمه", "https://pdpc.gov.eg/faq", D(2020, 10, 18), D(9999, 12, 31), 1, "MOD_DATA_PRIVACY"),
     ("PDPL_ROPA_REVIEW_MONTHS", "دورية مراجعة سجل أنشطة المعالجة (RoPA)", "RoPA review period", 12, "months",
      "سياسة الشركة POL-009 + اللائحة التنفيذية 2025 لقانون 151/2020 (سجل أنشطة المعالجة) — مراجعة سنوية", "https://consortiolawfirm.com/egypt-data-protection-law-executive-regulations-2025-english", D(2026, 1, 1), D(9999, 12, 31), 1, "MOD_DATA_PRIVACY"),
+    # --- The last structural constants, moved out of the formulas (2026.1.10)
+    ("EGP_MINOR_UNIT", "أصغر وحدة نقدية في الجنيه (قرش)", "Smallest EGP unit (piaster)", 0.01, "EGP",
+     "قانون البنك المركزي والجهاز المصرفي 194/2020 — الجنيه 100 قرش. تُبنى حدود الشرائح على قاعدة «أكثر من» بإضافة قرش واحد إلى نهاية الشريحة السابقة، ويُعدّ فرق القرش في المطابقة تقريباً لا خلافاً", "https://www.cbe.org.eg/en/laws-regulations", D(2026, 1, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
+    ("NID_CENTURY_1900", "سنة أساس القرن 2 في الرقم القومي", "Base year of century digit 2 in the national ID", 1900, "year",
+     "قانون الأحوال المدنية 143/1994 — الخانة الأولى من الرقم القومي: 2 = مواليد 1900–1999، 3 = مواليد 2000–2099؛ ومنها يُعاد تركيب تاريخ الميلاد للتحقق", "https://www.darelfta.gov.eg/", D(2026, 1, 1), D(9999, 12, 31), 1, "MOD_ONBOARDING"),
+    ("NID_CENTURY_2000", "سنة أساس القرن 3 في الرقم القومي", "Base year of century digit 3 in the national ID", 2000, "year",
+     "قانون الأحوال المدنية 143/1994 — الخانة الأولى 3 = مواليد 2000–2099؛ الحد يُقرأ من المعامل لا من نص المعادلة", "https://www.darelfta.gov.eg/", D(2026, 1, 1), D(9999, 12, 31), 1, "MOD_ONBOARDING"),
+    ("ATTENDANCE_TIME_TOLERANCE_HOURS", "حد تسامح فرق ساعات البصمة مقابل السجل", "Punch-vs-ledger hour tolerance", 0.02, "hours",
+     "سياسة الشركة POL-014: البصمة تُقرَّب لمنزلتين عشريتين، فأي فرق لا يزيد على 0.02 ساعة (72 ثانية) يُعدّ مطابقاً ويُصنَّف الفرق الحقيقي فقط", "https://www.iso.org/standard/79383.html", D(2026, 1, 1), D(9999, 12, 31), 1, "MOD_SHIFTS"),
 ]
 
 # tax brackets: (tier, seq, lower, upper, rate) — tier 1 applies to net annual <= 600,000

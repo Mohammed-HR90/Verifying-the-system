@@ -42,6 +42,8 @@ PARAM_SNAPSHOT = [
     "LEAVE_ACCRUAL_MONTHS", "LEAVE_LIABILITY_TOLERANCE_DAYS", "LEAVE_LIABILITY_TOLERANCE_EGP",
     "IAS19_DISCOUNT_RATE", "IAS19_SALARY_GROWTH", "IAS19_TURNOVER_RATE", "IAS19_AVG_REMAINING_SERVICE",
     "SIM_SCENARIO_UP", "SIM_SCENARIO_DOWN",
+    "EGP_MINOR_UNIT", "NID_CENTURY_1900", "NID_CENTURY_2000",
+    "ATTENDANCE_TIME_TOLERANCE_HOURS",
 ]
 
 # The control panel mirrors the full registry, so nothing can be hidden there.
@@ -151,7 +153,7 @@ def sheet_control(wb, reg):
         ("FISCAL_YEAR", "السنة المالية", "Fiscal year", spec.FISCAL_YEAR, "FY", "int", ""),
         ("CURRENCY", "العملة", "Currency", "EGP", "CURRENCY", "text", "ISO 4217."),
         ("WORKBOOK_VERSION", "إصدار المصنف", "Workbook version", spec.WB_VERSION, "WB_VER", "text", "Semantic versioning; see 30_CHANGELOG."),
-        ("LAST_VERIFIED_UTC", "آخر تحقق (UTC)", "Last verification (UTC)", "2026-12-07T23:20Z", "LAST_VER", "text", "Populated by the build/verify pipeline."),
+        ("LAST_VERIFIED_UTC", "آخر تحقق (UTC)", "Last verification (UTC)", "2026-12-08T12:06Z", "LAST_VER", "text", "Populated by the build/verify pipeline."),
     ]
     r = 4
     for code, ar, en, val, name, kind, note_txt in controls:
@@ -504,7 +506,7 @@ def sheet_tax(wb, reg):
         ws.cell(row=r, column=1, value=tier)
         # The tier ceilings live in 04_PARAMS only. This table reads them, so a
         # change to the law is made once and cannot drift between two copies.
-        frm_cell = 0 if tier == 1 else f'=C{r-1}+0.01'
+        frm_cell = 0 if tier == 1 else f'=C{r-1}+P_EGP_MINOR_UNIT'
         to_cell = f'=P_TAX_TIER{tier}_MAX' if tier < 6 else 999999999999
         ws.cell(row=r, column=2, value=frm_cell).number_format = "#,##0.00"
         ws.cell(row=r, column=3, value=to_cell).number_format = "#,##0"

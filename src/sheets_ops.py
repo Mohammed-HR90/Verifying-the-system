@@ -1293,7 +1293,7 @@ def sheet_shifts(wb, reg):
         # overlap with any other roster row of the same employee
         ws.cell(row=r, column=7, value=(
             f'=MAX(0,SUMPRODUCT((Roster_Emp=$A{r})*(Roster_From<=$D{r})*(Roster_To>=$C{r}))-1)'))
-        ws.cell(row=r, column=8, value=f"=ROW()-{rhead}")
+        ws.cell(row=r, column=8, value=f"=ROW()-ROW($H${rhead})")
         ws.cell(row=r, column=9, value="")
         for cc in range(1, 10):
             cell = ws.cell(row=r, column=cc)
@@ -1532,7 +1532,7 @@ def sheet_custody_loans(wb, reg):
     ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=3)
     c = ws.cell(row=r, column=4, value=(
         f'=IF(T_MOD_LOANS<>1,"OUT OF CYCLE / خارج الدورة",'
-        f'IF(ABS(D{var_row})<0.01,"RECONCILED / مطابق","OPEN ITEM / فرق مفتوح"))'))
+        f'IF(ABS(D{var_row})<P_EGP_MINOR_UNIT,"RECONCILED / مطابق","OPEN ITEM / فرق مفتوح"))'))
     c.font = Font(name=FONT_NAME, size=10, bold=True); c.fill = CALC_FILL
     c.alignment = Alignment(horizontal="center")
     reg["Custody_LoanTieOut"] = f"'37_CUSTODY_LOANS'!$D${r}"
@@ -1622,7 +1622,7 @@ def sheet_attendance(wb, reg):
             f'=IF($G{r}="","NO ROSTER / بلا وردية",'
             f'IF($J{r}="","NO PUNCH / بلا بصمة",'
             f'IF($P{r}="","NOT IN LEDGER / خارج السجل",'
-            f'IF(ABS($J{r}-$P{r})>0.02,"VARIANCE / فرق",'
+            f'IF(ABS($J{r}-$P{r})>P_ATTENDANCE_TIME_TOLERANCE_HOURS,"VARIANCE / فرق",'
             f'IF(AND($L{r}>0,$M{r}>0),"LATE+EARLY",'
             f'IF($L{r}>0,"LATE / تأخير",IF($M{r}>0,"EARLY / انصراف مبكر","MATCH / مطابق")))))))'))
         ws.cell(row=r, column=16, value=(

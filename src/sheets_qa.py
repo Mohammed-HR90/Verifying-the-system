@@ -140,6 +140,9 @@ def sheet_tests(wb, reg):
     _d28 = date.fromordinal(date(2026, 3, 1).toordinal() + int(p["RESIGNATION_DECISION_DAYS"]))
     exp["T28"] = _d28.strftime("%Y-%m-%d")
     exp["T29"] = "BREACH" if 49 > p["WORK_HOURS_WEEK"] else "OK"
+    exp["T30"] = p["EGP_MINOR_UNIT"]
+    exp["T31"] = "PASS" if 0.019 <= p["ATTENDANCE_TIME_TOLERANCE_HOURS"] else "FAIL"
+    exp["T32"] = "PASS"
     exp["T09"] = calc.absence_deduction(10000 / p["WORK_DAYS_MONTH"], 3)
     exp["T10"] = calc.leave_entitlement(3, 30, 0, 0, 40, p)
     exp["T11"] = calc.leave_entitlement(12, 35, 0, 0, 150, p)
@@ -186,6 +189,9 @@ def sheet_tests(wb, reg):
         ("T27", "الاستقالة الحكمية: 10 أيام غياب متصل تبلغ الحد", "10 consecutive days", exp["T27"], '=IF(10>=P_DEEMED_RESIGN_CONSEC_DAYS,"DEEMED","WITHIN")', "م166"),
         ("T28", "آخر يوم للبت في الاستقالة: تقديم 2026-03-01 + مدة البت", "submitted 2026-03-01", exp["T28"], '=TEXT(DATE(2026,3,1)+P_RESIGNATION_DECISION_DAYS,"yyyy-mm-dd")', "م167"),
         ("T29", "أسبوع 49 ساعة يتجاوز الحد الأسبوعي", "49h", exp["T29"], '=IF(49>P_WORK_HOURS_WEEK,"BREACH","OK")', "م117: 48 ساعة"),
+        ("T30", "حد الشريحة الثانية = نهاية الأولى + أصغر وحدة نقدية (لا رقم مكتوب)", "tier2 from - tier1 to", exp["T30"], "='05_TAX'!$B$7-'05_TAX'!$C$6", "قانون البنك المركزي 194/2020: الجنيه 100 قرش"),
+        ("T31", "فرق بصمة 0.019 ساعة داخل حد التسامح المعامل", "0.019h vs tolerance", exp["T31"], '=IF(0.019<=P_ATTENDANCE_TIME_TOLERANCE_HOURS,"PASS","FAIL")', "سياسة الشركة POL-014"),
+        ("T32", "القرن 3 في الرقم القومي يُقرأ 2005 من المعامل لا 1905", "NID 30501011234567", exp["T32"], '=IF(DATE(VALUE(MID("30501011234567",2,2))+IF(LEFT("30501011234567",1)="2",P_NID_CENTURY_1900,P_NID_CENTURY_2000),1,1)=DATE(2005,1,1),"PASS","FAIL")', "قانون الأحوال المدنية 143/1994"),
     ]
     r = 5
     for num, name, inp, expected, actual, source in tests:
@@ -331,6 +337,9 @@ def sheet_changelog(wb, reg):
         (spec.WB_VERSION, date(2026, 12, 7), "No-dead-parameter",
          "G-29 closed: the last eight parameters that no formula consumed are now wired, so the dead-parameter allowlist is empty and V44 fails on any orphan. Art. 166 deemed resignation is computed per employee (interrupted absence days plus the longest consecutive run derived row-by-row in 13_TIMESHEET) against its two dates parameters; Art. 167 decision and withdrawal windows are counted from a new resignation-submission date column in 25_OFFBOARDING; the part-time hourly floor is checked per employee in 09_EMPLOYEES (N/A where no part-time contract exists) and reported as compliance control C-19; the weekly-hours cap is checked against the longest shift x 6 days in 36_SHIFTS; and the up/down simulation multipliers price the register's net in 33_PAY_RUNS. Five engineering constants moved out of formulas into dated parameters: minutes-per-day (1440), days-per-year (365.25), national-ID length (14) and the four structural boundaries of the Labour Law books. Four new tests (T26-T29) prove the threshold, the deemed-resignation trigger, the resignation deadline and the weekly cap.",
          "An unwired parameter is a rule that exists on paper only. Every one of the 106 codes now has a consumer, and the four boundaries of the Labour Law are data, not literals.", "HR + Legal", "25_OFFBOARDING, 13_TIMESHEET, 09_EMPLOYEES, 36_SHIFTS, 33_PAY_RUNS, 04_PARAMS, 29_TEST_CERT"),
+        (spec.WB_VERSION, date(2026, 12, 8), "No-hardcoded-constant",
+         "The last structural numbers left in formulas became dated parameters: EGP_MINOR_UNIT (the piaster) now sets each tax-tier floor as the previous ceiling plus one piaster and serves as the piaster tolerance in the net-pay, custody and loan reconciliations; NID_CENTURY_1900/2000 drive the birth-date reconstructed from the national ID instead of two typed years; ATTENDANCE_TIME_TOLERANCE_HOURS replaces the typed 0.02-hour comparison between device punches and the timesheet ledger; and the roster index reads ROW() of its own header instead of a typed offset. Tests T30-T32 prove the bracket floor, the time tolerance and the century reading. The only numbers the audit still lists are the deliberate test-fixture inputs on 29_TEST_CERT and the sheet numbers on 99_INDEX, both documented as data rather than rules.",
+         "A tolerance or a structural boundary written inside a formula cannot be versioned, so a change of currency precision or ID format would have to be hunted through every sheet. Now it is one dated row each.", "HR", "04_PARAMS, 05_TAX, 15_PAYROLL, 37_CUSTODY_LOANS, 38_ATTENDANCE, 09_EMPLOYEES, 36_SHIFTS, 29_TEST_CERT"),
     ]
     r = 5
     for row in rows:

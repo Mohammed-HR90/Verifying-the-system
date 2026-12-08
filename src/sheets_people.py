@@ -301,11 +301,11 @@ def sheet_employees(wb, reg):
             f'IF(ISERROR(--G{r}),"FAIL: not numeric",'
             f'IF(AND(VALUE(LEFT(G{r},1))<>2,VALUE(LEFT(G{r},1))<>3),"FAIL: century",'
             f'IF(OR(VALUE(MID(G{r},4,2))<1,VALUE(MID(G{r},4,2))>12),"FAIL: month",'
-            f'IF(DAY(DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",1900,2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))))<>VALUE(MID(G{r},6,2)),"FAIL: invalid date",'
-            f'IF(E{r}<>DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",1900,2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))),"FAIL: DOB mismatch",'
+            f'IF(DAY(DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",P_NID_CENTURY_1900,P_NID_CENTURY_2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))))<>VALUE(MID(G{r},6,2)),"FAIL: invalid date",'
+            f'IF(E{r}<>DATE(VALUE(MID(G{r},2,2))+IF(LEFT(G{r},1)="2",P_NID_CENTURY_1900,P_NID_CENTURY_2000),VALUE(MID(G{r},4,2)),VALUE(MID(G{r},6,2))),"FAIL: DOB mismatch",'
             f'IF(ISERROR(MATCH(MID(G{r},8,2),Gov_Code,0)),"FAIL: governorate",'
             f'IF(MID(G{r},11,4)="0000","FAIL: serial",'
-            f'IF(MOD(VALUE(MID(G{r},13,1)),2)<>IF(D{r}="M",1,0),"FAIL: gender parity","PASS"))))))))))'))
+            f'IF(MOD(VALUE(MID(G{r},P_NATIONAL_ID_LENGTH-1,1)),2)<>IF(D{r}="M",1,0),"FAIL: gender parity","PASS"))))))))))'))
         ws.cell(row=r, column=33, value=f'=DATEDIF(E{r},AS_OF,"y")')
         ws.cell(row=r, column=34, value=f'=IF(L{r}>AS_OF,0,DATEDIF(L{r},AS_OF,"y"))')
         ws.cell(row=r, column=35, value=f'=IF(M{r}="UNL","N/A",EDATE(L{r},P_PROBATION_MAX_MONTHS))')

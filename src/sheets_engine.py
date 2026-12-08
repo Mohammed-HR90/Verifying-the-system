@@ -88,7 +88,7 @@ def sheet_payroll(wb, reg):
                                          f'MIN(P_TRAINING_FUND_MAX,MAX(P_TRAINING_FUND_MIN,P_TRAINING_FUND_RATE*P_NOSI_MIN_WAGE))/12,0)'
                                          f'+IF(AND(COUNTIF(Employee_Status,"Active")>=P_EMERGENCY_FUND_THRESHOLD,T_MOD_EMERGENCY_FUND=1),G{r}*P_EMERGENCY_FUND_RATE,0)'))
         ws.cell(row=r, column=31, value=f'=IF(N{r}>=P_MIN_WAGE,"OK / مطابق","BREACH / أقل من الحد")')
-        ws.cell(row=r, column=32, value=f'=IF(ABS(AC{r}-(N{r}-AB{r}))<0.01,"OK","FAIL")')
+        ws.cell(row=r, column=32, value=f'=IF(ABS(AC{r}-(N{r}-AB{r}))<P_EGP_MINOR_UNIT,"OK","FAIL")')
         ws.cell(row=r, column=33, value=(f'=IF(T_MOD_PAYROLL=0,"PAYROLL OFF / الرواتب موقوفة",'
                                          f'"OT:"&IF(T_MOD_OVERTIME=1,"ON","OFF")&" · ABS:"&IF(T_MOD_ABSENCE_DEDUCTION=1,"ON","OFF")'
                                          f'&" · FUND:"&IF(T_MOD_TRAINING_FUND=1,"ON","OFF"))'))

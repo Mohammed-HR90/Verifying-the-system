@@ -35,6 +35,7 @@ STAGES = [
     ("scenarios", "src/verify_scenarios.py", "effective-dated evaluation and newest version"),
     ("gates", "src/verify_gates.py", "module switches and display modes"),
     ("negative", "src/verify_negative.py", "negative test proving V21 can fail"),
+    ("sensitivity", "src/verify_sensitivity.py", "inject lifecycle defects and prove C-11/C-20/C-21 and V47 catch them"),
     ("engines", "src/verify_engines.py", "LibreOffice and formulas agree cell by cell"),
     ("libreoffice", "src/verify_libreoffice.py", "open, recalculate and export in LibreOffice"),
     ("archive", "src/archive.py", "AES-256 portable archive with a proved round trip"),

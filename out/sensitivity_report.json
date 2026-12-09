@@ -1,0 +1,179 @@
+{
+  "engines": [
+    "libreoffice"
+  ],
+  "checks": [
+    {
+      "case": "S0 intact",
+      "check": "C-20 clean",
+      "pass": true,
+      "expected": "0",
+      "actual": 0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-20 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-21 clean",
+      "pass": true,
+      "expected": "0",
+      "actual": 0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-21 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-11 clean",
+      "pass": true,
+      "expected": "0",
+      "actual": 0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-11 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S1 expired contract",
+      "check": "C-20 counts it",
+      "pass": true,
+      "expected": "1",
+      "actual": 1
+    },
+    {
+      "case": "S1 expired contract",
+      "check": "C-20 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S1 expired contract",
+      "check": "C-21 did not move",
+      "pass": true,
+      "expected": "0",
+      "actual": 0
+    },
+    {
+      "case": "S1 expired contract",
+      "check": "V47 guard names the employee",
+      "pass": true,
+      "expected": [
+        "EMP-013"
+      ],
+      "actual": [
+        "EMP-013"
+      ]
+    },
+    {
+      "case": "S1 expired contract",
+      "check": "injected",
+      "pass": true,
+      "expected": "CT-103 end 2027-06-09 00:00:00 -> 2020-01-01",
+      "actual": "CT-103 end 2027-06-09 00:00:00 -> 2020-01-01"
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "C-21 counts it",
+      "pass": true,
+      "expected": "1",
+      "actual": 1
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "C-21 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "C-20 did not move",
+      "pass": true,
+      "expected": "0",
+      "actual": 0
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "lifecycle column reads EFFECTIVE",
+      "pass": true,
+      "expected": "EFFECTIVE / نافذ",
+      "actual": "EFFECTIVE / نافذ"
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "V47 guard names the record",
+      "pass": true,
+      "expected": [
+        "SEP-001/EMP-013"
+      ],
+      "actual": [
+        "SEP-001/EMP-013"
+      ]
+    },
+    {
+      "case": "S2 effective separation",
+      "check": "injected",
+      "pass": true,
+      "expected": "SEP-001 last day 2026-06-30, clearance Y",
+      "actual": "SEP-001 last day 2026-06-30, clearance Y"
+    },
+    {
+      "case": "S3 unregistered contract",
+      "check": "C-11 counts it",
+      "pass": true,
+      "expected": "1",
+      "actual": 1
+    },
+    {
+      "case": "S3 unregistered contract",
+      "check": "C-11 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S3 unregistered contract",
+      "check": "injected",
+      "pass": true,
+      "expected": "CT-001 registration Y -> N",
+      "actual": "CT-001 registration Y -> N"
+    },
+    {
+      "case": "S4 toggle off",
+      "check": "C-20 leaves the cycle",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S4 toggle off",
+      "check": "C-21 leaves the cycle",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S4 toggle off",
+      "check": "injected",
+      "pass": true,
+      "expected": "MOD_OFFBOARDING -> N",
+      "actual": "MOD_OFFBOARDING -> N"
+    }
+  ],
+  "passed": 23,
+  "total": 23,
+  "result": "PASS"
+}

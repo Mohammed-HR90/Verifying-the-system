@@ -77,6 +77,55 @@ def table_rows(sheet, table):
     return range(first, last + 1)
 
 
+def as_day(value):
+    """A date, or the date part of a datetime; any other value passes through."""
+    return value.date() if hasattr(value, "date") else value
+
+
+def lifecycle_counts(book, as_of):
+    """Recompute the contract/separation lifecycle from the sheets themselves.
+
+    V47 and the sensitivity test use this one function, so a mutation that the
+    test shows the guard catching is the same code that judges the real file.
+    Returns the live contracts and every record that breaks the lifecycle:
+    an expired fixed-term contract, an effective separation on an active
+    employee, a leaver with no separation record, and a master contract end that
+    disagrees with the live contract row.
+    """
+    stat, cend, sepemp = {}, {}, set()
+    for row in book["09_EMPLOYEES"].iter_rows(min_row=5, values_only=True):
+        if row and isinstance(row[0], str) and row[0].startswith("EMP-"):
+            stat[row[0]] = row[29]
+            cend[row[0]] = as_day(row[13])
+    live, badend = [], []
+    ws = book["10_CONTRACTS"]
+    for r in range(5, ws.max_row + 1):
+        cid, emp = ws[f"A{r}"].value, ws[f"B{r}"].value
+        if not (isinstance(cid, str) and cid.startswith("CT-")):
+            continue
+        vf, vt = as_day(ws[f"L{r}"].value), as_day(ws[f"M{r}"].value)
+        ctype, cendate = ws[f"D{r}"].value, as_day(ws[f"F{r}"].value)
+        if vf and vt and vf <= as_of <= vt:
+            live.append((emp, ctype, cendate))
+            if stat.get(emp) == "Active" and cendate and cendate != cend.get(emp):
+                badend.append(f"{cid}/{emp}")
+    expired = [e for e, t, c in live if t != "UNL" and c and c < as_of]
+    sepbad = []
+    ws = book["25_OFFBOARDING"]
+    for r in range(5, ws.max_row + 1):
+        sid = ws[f"A{r}"].value
+        if not (isinstance(sid, str) and sid.startswith("SEP-")):
+            continue
+        emp, clo = ws[f"B{r}"].value, ws[f"O{r}"].value
+        last = as_day(ws[f"D{r}"].value)
+        sepemp.add(emp)
+        if clo == "Y" and last and last <= as_of and stat.get(emp) == "Active":
+            sepbad.append(f"{sid}/{emp}")
+    norec = [e for e, s in stat.items() if s != "Active" and e not in sepemp]
+    return {"stat": stat, "live": live, "expired": expired, "sepbad": sepbad,
+            "norec": norec, "badend": badend}
+
+
 def stamped_results(book):
     """QA rows that claim to be formula-driven but hold a typed literal.
 
@@ -368,9 +417,6 @@ def main():
         # serial numbers for date-formatted cells.
         roster.append((emp, shift_ws[f"B{r}"].value,
                        shift_ws[f"C{r}"].value, shift_ws[f"D{r}"].value))
-
-    def as_day(value):
-        return value.date() if hasattr(value, "date") else value
 
     def covers(row, day):
         try:
@@ -1295,38 +1341,9 @@ def main():
     _asof47 = as_day(_wb["01_CONTROL"]["C4"].value)
     if not hasattr(_asof47, "toordinal"):
         _asof47 = datetime(1899, 12, 30) + timedelta(days=int(_asof47))
-    _stat47, _cend47, _sepemp47 = {}, {}, set()
-    for _row in _wb["09_EMPLOYEES"].iter_rows(min_row=5, values_only=True):
-        if _row and isinstance(_row[0], str) and _row[0].startswith("EMP-"):
-            _stat47[_row[0]] = _row[29]
-            _cend47[_row[0]] = as_day(_row[13])
-    _live47, _badend47 = [], []
-    _ws47 = _wb["10_CONTRACTS"]
-    for _r in range(5, _ws47.max_row + 1):
-        _cid, _emp = _ws47[f"A{_r}"].value, _ws47[f"B{_r}"].value
-        if not (isinstance(_cid, str) and _cid.startswith("CT-")):
-            continue
-        _vf, _vt = as_day(_ws47[f"L{_r}"].value), as_day(_ws47[f"M{_r}"].value)
-        _ctype, _cend = _ws47[f"D{_r}"].value, as_day(_ws47[f"F{_r}"].value)
-        if _vf and _vt and _vf <= _asof47 <= _vt:
-            _live47.append((_emp, _ctype, _cend))
-            if _stat47.get(_emp) == "Active" and _cend and _cend != _cend47.get(_emp):
-                _badend47.append(f"{_cid}/{_emp}")
-    _exp47 = [e for e, t, c in _live47 if t != "UNL" and c and _asof47 and c < _asof47]
-    _eff47, _sepbad47 = 0, []
-    _ws47b = _wb["25_OFFBOARDING"]
-    for _r in range(5, _ws47b.max_row + 1):
-        _sid = _ws47b[f"A{_r}"].value
-        if not (isinstance(_sid, str) and _sid.startswith("SEP-")):
-            continue
-        _emp, _clo = _ws47b[f"B{_r}"].value, _ws47b[f"O{_r}"].value
-        _last = as_day(_ws47b[f"D{_r}"].value)
-        _sepemp47.add(_emp)
-        if _clo == "Y" and _last and _asof47 and _last <= _asof47:
-            _eff47 += 1
-            if _stat47.get(_emp) == "Active":
-                _sepbad47.append(f"{_sid}/{_emp}")
-    _norec47 = [e for e, s in _stat47.items() if s != "Active" and e not in _sepemp47]
+    _lc47 = lifecycle_counts(_wb, _asof47)
+    _live47, _badend47 = _lc47["live"], _lc47["badend"]
+    _exp47, _sepbad47, _norec47 = _lc47["expired"], _lc47["sepbad"], _lc47["norec"]
     _c20 = num(get("17_COMPLIANCE", "D24")) or 0
     _c21 = num(get("17_COMPLIANCE", "D25")) or 0
     _c20s, _c21s = get("17_COMPLIANCE", "F24"), get("17_COMPLIANCE", "F25")

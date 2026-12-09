@@ -558,15 +558,15 @@ def sheet_offboarding(wb, reg):
                "رصيد الإجازات / Leave days", "قيمة الإجازات / Leave encashment", "بدل إخطار / Notice pay",
                "قروض متبقية / Loans", "تسوية نهائية / Net settlement", "إخلاء طرف / Clearance", "ملاحظة / Note",
                "تاريخ تقديم الاستقالة / Resignation submitted", "آخر يوم للبت / Decision due",
-               "آخر يوم للعدول / Withdrawal due"]
-    header_row(ws, 4, headers, [14, 12, 10, 11, 10, 11, 12, 9, 12, 11, 13, 12, 11, 13, 14, 26, 14, 12, 12], 44)
+               "آخر يوم للعدول / Withdrawal due", "حالة الموظف / Employee status", "حالة الترك / Lifecycle state"]
+    header_row(ws, 4, headers, [14, 12, 10, 11, 10, 11, 12, 9, 12, 11, 13, 12, 11, 13, 14, 26, 14, 12, 12, 14, 20], 44)
     rows = [
-        ("SEP-001", "EMP-013", "EOC", date(2026, 6, 9), 2.0, 16000, "N", 1, "", 5, "", 0, 0, "", "Y", "انتهاء عقد محدد المدة (<5 سنوات)", None),
-        ("SEP-002", "EMP-023", "RES", date(2026, 6, 30), 1.0, 7800, "N", 1, "", 0, "", 0, 0, "", "Y", "استقالة", date(2026, 5, 20)),
+        ("SEP-001", "EMP-013", "EOC", date(2027, 6, 9), 3.0, 16000, "N", 1, "", 5, "", 0, 0, "", "N", "انتهاء العقد المجدد (<5 سنوات) — لم يُخطر بعد", None),
+        ("SEP-002", "EMP-023", "RES", date(2026, 12, 31), 0.5, 7800, "N", 1, "", 0, "", 0, 0, "", "N", "استقالة — مهلة إخطار تنتهي 2026-12-31", date(2026, 10, 2)),
         ("SEP-003", "EMP-017", "RES", date(2027, 1, 11), 1.0, 8500, "N", 1, "", 0, "", 0, 0, "", "N", "قيد الإخطار", date(2026, 12, 20)),
         ("SEP-004", "EMP-005", "TRM", date(2027, 10, 14), 1.0, 7000, "N", 1, "", 0, "", 0, 0, "", "N", "عقد محدد المدة — إنهاء من صاحب العمل قبل 5 سنوات", None),
-        ("SEP-005", "EMP-024", "RES", date(2026, 9, 30), 8.5, 27000, "N", 1, "", 14, "", 40500, 12000, "", "Y", "استقالة مع إخطار", date(2026, 9, 10)),
-        ("SEP-006", "EMP-019", "MUT", date(2026, 11, 15), 3.0, 12500, "N", 1, "", 8, "", 0, 0, "", "Y", "اتفاق متبادل", None),
+        ("SEP-005", "EMP-024", "RES", date(2026, 12, 31), 8.75, 27000, "N", 1, "", 14, "", 40500, 12000, "", "N", "استقالة مع إخطار — تسوية عند آخر يوم", date(2026, 10, 2)),
+        ("SEP-006", "EMP-019", "MUT", date(2027, 1, 31), 3.4, 12500, "N", 1, "", 8, "", 0, 0, "", "N", "اتفاق متبادل — ينفذ 2027-01-31", None),
         ("SEP-007", "EMP-008", "EOC", date(2028, 8, 14), 6.0, 40000, "Y", 1, "", 10, "", 0, 0, "", "N", "عقد 6 سنوات — إنهاء من صاحب العمل يستوجب مكافأة", None),
         ("SEP-008", "EMP-021", "RET", date(2027, 3, 19), 13.5, 26000, "N", 1, "", 20, "", 0, 0, "", "N", "بلوغ سن المعاش", None),
     ]
@@ -591,18 +591,30 @@ def sheet_offboarding(wb, reg):
         ws.cell(row=r, column=19, value=f'=IF(Q{r}="","",Q{r}+P_RESIGNATION_WITHDRAW_DAYS)')
         ws.cell(row=r, column=18).number_format = "yyyy-mm-dd"
         ws.cell(row=r, column=19).number_format = "yyyy-mm-dd"
-        for cc in (8, 9, 11, 14, 18, 19):
+        # The employee's own status, and the lifecycle state of the record: a
+        # separation is EFFECTIVE only when its last day has passed and the
+        # clearance is signed. Anything else is still a plan, and a plan must not
+        # sit next to a leaver's payroll. Control C-21 reads these two columns.
+        ws.cell(row=r, column=20, value=f'=IFERROR(INDEX(Employee_Status,MATCH($B{r},Employee_ID,0)),"")')
+        ws.cell(row=r, column=21, value=(f'=IF($O{r}<>"Y","PENDING / معلق",'
+                                         f'IF($D{r}<=AS_OF,"EFFECTIVE / نافذ","PENDING / معلق"))'))
+        for cc in (8, 9, 11, 14, 18, 19, 20, 21):
             ws.cell(row=r, column=cc).fill = CALC_FILL
         r += 1
     last = r - 1
-    make_table(ws, f"A4:S{last}", "tblSeparations")
+    make_table(ws, f"A4:U{last}", "tblSeparations")
     dv_list(ws, f"C5:C{last}", "=Sep_Code", "Separation reason")
     dv_list(ws, f"G5:G{last}", '"Y,N"', "EOSB eligible")
     cf_equal(ws, f"G5:G{last}", "Y", GREEN)
     reg.update({
         "Separation_ID": f"'25_OFFBOARDING'!$A$5:$A${last}",
+        "Separation_Emp": f"'25_OFFBOARDING'!$B$5:$B${last}",
         "Separation_Reason": f"'25_OFFBOARDING'!$C$5:$C${last}",
         "Separation_EOSB": f"'25_OFFBOARDING'!$I$5:$I${last}",
+        "Separation_LastDay": f"'25_OFFBOARDING'!$D$5:$D${last}",
+        "Separation_Clearance": f"'25_OFFBOARDING'!$O$5:$O${last}",
+        "Separation_EmpStatus": f"'25_OFFBOARDING'!$T$5:$T${last}",
+        "Separation_Effective": f"'25_OFFBOARDING'!$U$5:$U${last}",
     })
     note(ws, last + 2, 16, "السند: م154 — إذا أنهى صاحب العمل عقداً محدد المدة استحق العامل مكافأة شهر عن كل سنة خدمة. م156 — إخطار ثلاثة أشهر للعقد غير محدد المدة. "
                            "م167 — استقالة كتابية معتمدة وقرار قبول خلال 10 أيام. م175 — شهادة خبرة خلال 15 يوماً. "
@@ -652,8 +664,9 @@ def sheet_offboarding(wb, reg):
     section(ws, wr, "مراقبة الاستقالة الحكمية — م166: الغياب المتصل والمتقطع | Deemed-resignation watch (Art. 166)", 16)
     header_row(ws, wr + 1, ["الموظف / Emp", "أيام الغياب المتقطع / Interrupted days",
                             "أطول غياب متصل / Longest run", "حد المتصل / Consecutive cap",
-                            "حد المتقطع / Total cap", "الحالة / Status"],
-               [12, 20, 18, 14, 14, 26], 40)
+                            "حد المتقطع / Total cap", "الحالة / Status",
+                            "سجل الترك / Separation record"],
+               [12, 20, 18, 14, 14, 26, 24], 40)
     rr = wr + 2
     for e in spec2.EMPLOYEES:
         ws.cell(row=rr, column=1, value=e[0]).font = Font(name=FONT_NAME, size=8)
@@ -665,7 +678,12 @@ def sheet_offboarding(wb, reg):
         ws.cell(row=rr, column=5, value="=P_DEEMED_RESIGN_TOTAL_DAYS")
         ws.cell(row=rr, column=6, value=(f'=IF(OR($C{rr}>=$D{rr},$B{rr}>=$E{rr}),'
                                          f'"DEEMED / استقالة حكمية","WITHIN / داخل الحد")'))
-        for cc in range(1, 7):
+        # A deemed resignation is a legal state, not a settlement: the record that
+        # ends the relationship is separate. This column shows whether one exists,
+        # so the gap is visible on the row it belongs to instead of in a note.
+        ws.cell(row=rr, column=7, value=(f'=IFERROR(INDEX(Separation_Effective,'
+                                         f'MATCH($A{rr},Separation_Emp,0)),"NONE / لا يوجد")'))
+        for cc in range(1, 8):
             cell = ws.cell(row=rr, column=cc)
             cell.border = BOX
             cell.font = Font(name=FONT_NAME, size=8)

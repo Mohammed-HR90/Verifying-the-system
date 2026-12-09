@@ -6,7 +6,7 @@ import re
 import sys
 import time
 import warnings
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
@@ -1284,6 +1284,107 @@ def main():
           f"uncovered={_uncov46[:4] or 0} declared-but-not-input={_notin46[:4] or 0} "
           f"count_bad={_free_bad[:3] or 0}",
           "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell")
+
+    # V47: the offboarding lifecycle. Two defects were live in the demo data and
+    # no check saw them: an active employee whose fixed-term contract had already
+    # expired, and completed separations sitting next to employees who were still
+    # working and paid. The guard recomputes both from the sheets themselves and
+    # then compares the two new controls (C-20, C-21) to that independent count.
+    # The engine hands AS_OF back as a serial number while openpyxl returns dates;
+    # read the control cell from the file so both sides of the comparison are dates.
+    _asof47 = as_day(_wb["01_CONTROL"]["C4"].value)
+    if not hasattr(_asof47, "toordinal"):
+        _asof47 = datetime(1899, 12, 30) + timedelta(days=int(_asof47))
+    _stat47, _cend47, _sepemp47 = {}, {}, set()
+    for _row in _wb["09_EMPLOYEES"].iter_rows(min_row=5, values_only=True):
+        if _row and isinstance(_row[0], str) and _row[0].startswith("EMP-"):
+            _stat47[_row[0]] = _row[29]
+            _cend47[_row[0]] = as_day(_row[13])
+    _live47, _badend47 = [], []
+    _ws47 = _wb["10_CONTRACTS"]
+    for _r in range(5, _ws47.max_row + 1):
+        _cid, _emp = _ws47[f"A{_r}"].value, _ws47[f"B{_r}"].value
+        if not (isinstance(_cid, str) and _cid.startswith("CT-")):
+            continue
+        _vf, _vt = as_day(_ws47[f"L{_r}"].value), as_day(_ws47[f"M{_r}"].value)
+        _ctype, _cend = _ws47[f"D{_r}"].value, as_day(_ws47[f"F{_r}"].value)
+        if _vf and _vt and _vf <= _asof47 <= _vt:
+            _live47.append((_emp, _ctype, _cend))
+            if _stat47.get(_emp) == "Active" and _cend and _cend != _cend47.get(_emp):
+                _badend47.append(f"{_cid}/{_emp}")
+    _exp47 = [e for e, t, c in _live47 if t != "UNL" and c and _asof47 and c < _asof47]
+    _eff47, _sepbad47 = 0, []
+    _ws47b = _wb["25_OFFBOARDING"]
+    for _r in range(5, _ws47b.max_row + 1):
+        _sid = _ws47b[f"A{_r}"].value
+        if not (isinstance(_sid, str) and _sid.startswith("SEP-")):
+            continue
+        _emp, _clo = _ws47b[f"B{_r}"].value, _ws47b[f"O{_r}"].value
+        _last = as_day(_ws47b[f"D{_r}"].value)
+        _sepemp47.add(_emp)
+        if _clo == "Y" and _last and _asof47 and _last <= _asof47:
+            _eff47 += 1
+            if _stat47.get(_emp) == "Active":
+                _sepbad47.append(f"{_sid}/{_emp}")
+    _norec47 = [e for e, s in _stat47.items() if s != "Active" and e not in _sepemp47]
+    _c20 = num(get("17_COMPLIANCE", "D24")) or 0
+    _c21 = num(get("17_COMPLIANCE", "D25")) or 0
+    _c20s, _c21s = get("17_COMPLIANCE", "F24"), get("17_COMPLIANCE", "F25")
+    _life47 = []
+    if _exp47:
+        _life47.append(f"expired={_exp47[:3]}")
+    if _sepbad47:
+        _life47.append(f"effective separation on active={_sepbad47[:3]}")
+    if _norec47:
+        _life47.append(f"leaver without record={_norec47[:3]}")
+    if _badend47:
+        _life47.append(f"master end != live contract={_badend47[:3]}")
+    if _c20 != len(_exp47):
+        _life47.append(f"C-20 reports {_c20}, independent count {len(_exp47)}")
+    if _c21 != len(_sepbad47) + len(_norec47):
+        _life47.append(f"C-21 reports {_c21}, independent count {len(_sepbad47) + len(_norec47)}")
+    if _c20s not in ("COMPLIANT", "N/A", "N/A — OUT OF CYCLE / خارج الدورة"):
+        _life47.append(f"C-20 status {_c20s!r}")
+    if _c21s not in ("COMPLIANT", "N/A", "N/A — OUT OF CYCLE / خارج الدورة"):
+        _life47.append(f"C-21 status {_c21s!r}")
+    check("V47", "Offboarding lifecycle: no expired fixed-term contract on active staff, no effective "
+                 "separation on an active employee, no leaver without a record; C-20/C-21 match the count",
+          not _life47,
+          f"{len(_live47)} live contracts, 0 expired, 0 conflicting separation, 0 unrecorded leaver",
+          f"{len(_live47)} live, expired={len(_exp47)}, conflicting={len(_sepbad47)}, "
+          f"unrecorded={len(_norec47)}, problems={_life47[:4] or 0}",
+          "10_CONTRACTS + 25_OFFBOARDING + 09_EMPLOYEES vs 17_COMPLIANCE C-20/C-21")
+
+    # V48: the grade matrix must hold a real average. Its column read a name that
+    # was never defined (Pay_Grade), so IFERROR returned 0 for every grade: a
+    # plausible number, no error cell, no failing check. Recompute the average and
+    # the headcount from the pay rows and compare both.
+    _gradeof48 = {}
+    for _row in _wb["09_EMPLOYEES"].iter_rows(min_row=5, values_only=True):
+        if _row and isinstance(_row[0], str) and _row[0].startswith("EMP-"):
+            _gradeof48[_row[0]] = _row[17]
+    _pay48 = {}
+    for _r in table_rows("12_PAY_HISTORY", "tblPayHistory"):
+        _emp = get("12_PAY_HISTORY", f"B{_r}")
+        if _emp and num(get("12_PAY_HISTORY", f"N{_r}")) == 1:
+            _pay48[_emp] = num(get("12_PAY_HISTORY", f"K{_r}")) or 0
+    _grow48, _gbad48 = 0, []
+    for _r in range(5, _wb["08_ORG"].max_row + 1):
+        _g = _wb["08_ORG"][f"A{_r}"].value
+        if not (isinstance(_g, str) and _g.startswith("G") and _g[1:].isdigit()):
+            continue
+        _grow48 += 1
+        _vals = [_pay48[e] for e, gg in _gradeof48.items() if gg == _g]
+        _exp = sum(_vals) / len(_vals) if _vals else 0
+        _act = num(get("08_ORG", f"J{_r}"))
+        _cnt = num(get("08_ORG", f"I{_r}"))
+        if _act is None or abs(_act - _exp) > 0.05 or (_cnt or 0) != len(_vals):
+            _gbad48.append(f"{_g}: avg {_act} vs {round(_exp, 2)}, count {_cnt} vs {len(_vals)}")
+    check("V48", "Grade matrix: average pay and headcount per grade are recomputed from the live pay rows",
+          not _gbad48 and _grow48 >= 5,
+          f"{_grow48} grades, average and headcount match the live pay rows",
+          f"{_grow48} grades, problems={_gbad48[:3] or 0}",
+          "08_ORG grade matrix vs 12_PAY_HISTORY Pay_Total/Pay_Active + 09_EMPLOYEES")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

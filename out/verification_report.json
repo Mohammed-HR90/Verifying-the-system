@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 117.2,
-  "nodes": 49672,
-  "cells_captured": 48641,
+  "calculation_seconds": 102.5,
+  "nodes": 49907,
+  "cells_captured": 48861,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -394,8 +394,8 @@
       "id": "V42",
       "desc": "G-06: both language views cover every label and every table column",
       "pass": true,
-      "expected": "64 labels, 792 table columns",
-      "actual": "AR 792 / EN 792 columns, 64 labels, problems=0",
+      "expected": "64 labels, 795 table columns",
+      "actual": "AR 795 / EN 795 columns, 64 labels, problems=0",
       "method": "02A_VIEW_AR + 02B_VIEW_EN vs every table"
     },
     {
@@ -429,10 +429,26 @@
       "expected": "2633 input cells: 2586 in tables, 47 listed outside tables, 0 uncovered",
       "actual": "uncovered=0 declared-but-not-input=0 count_bad=0",
       "method": "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell"
+    },
+    {
+      "id": "V47",
+      "desc": "Offboarding lifecycle: no expired fixed-term contract on active staff, no effective separation on an active employee, no leaver without a record; C-20/C-21 match the count",
+      "pass": true,
+      "expected": "31 live contracts, 0 expired, 0 conflicting separation, 0 unrecorded leaver",
+      "actual": "31 live, expired=0, conflicting=0, unrecorded=0, problems=0",
+      "method": "10_CONTRACTS + 25_OFFBOARDING + 09_EMPLOYEES vs 17_COMPLIANCE C-20/C-21"
+    },
+    {
+      "id": "V48",
+      "desc": "Grade matrix: average pay and headcount per grade are recomputed from the live pay rows",
+      "pass": true,
+      "expected": "6 grades, average and headcount match the live pay rows",
+      "actual": "6 grades, problems=0",
+      "method": "08_ORG grade matrix vs 12_PAY_HISTORY Pay_Total/Pay_Active + 09_EMPLOYEES"
     }
   ],
-  "checks_passed": 53,
-  "checks_total": 53,
+  "checks_passed": 55,
+  "checks_total": 55,
   "payroll_rows": 31,
   "payroll_sample": [
     {

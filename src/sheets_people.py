@@ -260,10 +260,10 @@ def sheet_employees(wb, reg):
         "أجر متغير / Variable", "المدير / Manager", "البريد / Email", "الهاتف / Phone", "الحالة / Status",
         "عمل خطر؟ / Hazard (Y/N)", "فحص الرقم القومي / NID check", "العمر / Age", "سنوات الخدمة / Service yrs",
         "نهاية الاختبار / Probation end", "مهلة الإخطار / Notice (days)", "أدنى أجر؟ / Min-wage check", "FTE",
-        "ساعات أسبوعية / Weekly hours", "فحص أجر الساعة / Hourly check",
+        "ساعات أسبوعية / Weekly hours", "فحص أجر الساعة / Hourly check", "سجلات الترك / Separation records",
     ]
     widths = [11, 26, 28, 7, 11, 8, 15, 13, 8, 8, 8, 11, 8, 11, 24, 26, 9, 8, 11, 20, 8,
-              10, 10, 10, 10, 10, 11, 26, 14, 8, 8, 26, 7, 8, 11, 9, 18, 7, 11, 20]
+              10, 10, 10, 10, 10, 11, 26, 14, 8, 8, 26, 7, 8, 11, 9, 18, 7, 11, 20, 14]
     header_row(ws, 4, headers, widths, 54)
     r = 5
     for e in spec2.EMPLOYEES:
@@ -331,7 +331,11 @@ def sheet_employees(wb, reg):
             f'IF(V{r}/P_WORK_DAYS_MONTH/INDEX(Pattern_Hours,MATCH(U{r},Pattern_Code,0))<P_MIN_HOURLY_PARTTIME,'
             f'"BREACH / أقل من الحد","OK / مطابق"),'
             f'"REVIEW / ساعات غير محددة"),"N/A — full-time")'))
-        for cc in range(32, 41):
+        # How many separation records name this employee. It is a scalar per row,
+        # so the lifecycle control C-21 reads it with SUMPRODUCT and never needs
+        # an array COUNTIF that the independent engine could reject.
+        ws.cell(row=r, column=41, value=f'=COUNTIF(Separation_Emp,$A{r})')
+        for cc in range(32, 42):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
@@ -339,7 +343,7 @@ def sheet_employees(wb, reg):
             cell.alignment = Alignment(horizontal="center")
         r += 1
     last = r - 1
-    make_table(ws, f"A4:AN{last}", "tblEmployees")
+    make_table(ws, f"A4:AO{last}", "tblEmployees")
     dv_list(ws, f"D5:D{last}", '"M,F"', "Sex")
     dv_list(ws, f"F5:F{last}", "=Country_Code", "Nationality (ISO 3166-1)")
     dv_list(ws, f"I5:I{last}", "=Marital_Code", "Marital status")
@@ -386,6 +390,7 @@ def sheet_employees(wb, reg):
         "Employee_FTE": f"'09_EMPLOYEES'!$AL$5:$AL${last}",
         "Employee_WeeklyHours": f"'09_EMPLOYEES'!$AM$5:$AM${last}",
         "Employee_HourlyCheck": f"'09_EMPLOYEES'!$AN$5:$AN${last}",
+        "Employee_SepCount": f"'09_EMPLOYEES'!$AO$5:$AO${last}",
         "Employee_BasicInput": f"'09_EMPLOYEES'!$V$5:$V${last}",
     })
     note(ws, last + 2, 20, "الفحص البنيوي الكامل: 14 رقماً كلها أرقام · القرن (2=1900، 3=2000) · الشهر 1–12 · اليوم صحيح بالتقويم (لا يقبل 31 فبراير) · تطابق تاريخ الميلاد · كود المحافظة من قائمة العناوين الرسمية · تسلسل غير صفري · تطابق خانة النوع (فردي=ذكر). "
@@ -417,6 +422,14 @@ def sheet_contracts(wb, reg):
     # close original rows for those two
     rows[2] = ("CT-003", "EMP-003", 1, "UNL", date(2023, 2, 1), None, "N/A", 90, "Y", "Y", "N", date(2023, 2, 1), date(2025, 1, 31))
     rows[3] = ("CT-004", "EMP-004", 1, "UNL", date(2025, 9, 1), None, "N/A", 90, "Y", "Y", "N", date(2025, 9, 1), date(2026, 8, 31))
+    # A fixed-term renewal is a new version, not an edit: employee 13's first year
+    # ended on 2026-06-09 and the second year starts the next day. Without this
+    # row the employee stays active on an expired contract, which is exactly the
+    # state control C-20 now measures.
+    rows.append(("CT-103", "EMP-013", 2, "FT1", date(2026, 6, 10), date(2027, 6, 9), "N/A", 90, "Y", "Y", "N",
+                 date(2026, 6, 10), date(9999, 12, 31)))
+    rows[12] = ("CT-013", "EMP-013", 1, "FT1", date(2024, 6, 10), date(2026, 6, 9), "N/A", 90, "Y", "Y", "N",
+                date(2024, 6, 10), date(2026, 6, 9))
     r = 5
     for row in rows:
         for ci, v in enumerate(row, start=1):
@@ -445,6 +458,7 @@ def sheet_contracts(wb, reg):
         "Contract_Start": f"'10_CONTRACTS'!$E$5:$E${last}",
         "Contract_End": f"'10_CONTRACTS'!$F$5:$F${last}",
         "Contract_Active": f"'10_CONTRACTS'!$N$5:$N${last}",
+        "Contract_Registered": f"'10_CONTRACTS'!$J$5:$J${last}",
     })
     note(ws, last + 2, 14, "قاعدة SCD2: عند تجديد العقد أو تعديل نوعه، أغلق الصف القديم بتاريخ (الجديد - 1 يوم) وأضف صفاً جديداً. لا تعدّل صفاً ساري الماضي حتى تظل التقارير التاريخية قابلة لإعادة الإنتاج.")
     print_setup(ws)
@@ -577,10 +591,20 @@ def sheet_pay_history(wb, reg):
         "Pay_Version": f"'12_PAY_HISTORY'!$C$5:$C${last}",
         "Pay_Active": f"'12_PAY_HISTORY'!$N$5:$N${last}",
         "Pay_Key": f"'12_PAY_HISTORY'!$O$5:$O${last}",
+        "Pay_Grade": f"'12_PAY_HISTORY'!$P$5:$P${last}",
     })
     # lookup key column O
     for rr in range(5, last + 1):
         c = ws.cell(row=rr, column=15, value=f'=B{rr}&"|"&N{rr}')
+        c.font = Font(name=FONT_NAME, size=8)
+        c.fill = CALC_FILL
+        c.border = BOX
+    # Helper column P: the grade each pay row belongs to. 08_ORG averaged pay by
+    # a name that was never defined, so IFERROR turned the whole column into a
+    # legitimate-looking zero. The grade comes from Employee_Grade, the same
+    # source as the headcount beside it, so the two columns answer one question.
+    for rr in range(5, last + 1):
+        c = ws.cell(row=rr, column=16, value=f'=IFERROR(INDEX(Employee_Grade,MATCH($B{rr},Employee_ID,0)),"")')
         c.font = Font(name=FONT_NAME, size=8)
         c.fill = CALC_FILL
         c.border = BOX

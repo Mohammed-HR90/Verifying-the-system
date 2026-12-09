@@ -307,10 +307,13 @@ def sheet_compliance(wb, reg):
          '=COUNTIFS(Pay_Version,2,Pay_Active,1)',
          '=IF(E14>=D14,"COMPLIANT","BREACH")',
          "قانون العمل 14/2025 م12", "12_PAY_HISTORY", "صرف العلاوة أو التقدم للمجلس القومي للأجور", "High"),
-        ("C-11", "تسجيل العقود بمكتب العمل / Contracts registered", "=COUNTIF(Contract_Active,1)",
-         '=SUMPRODUCT((Contract_Active=1)*(LEN(Contract_ID&"")>0))', "=D15",
-         '=IF(COUNTIFS(Contract_Active,1)>0,"COMPLIANT","BREACH")',
-         "قانون العمل 14/2025 م90-92", "10_CONTRACTS", "تسجيل العقود غير المسجلة", "Medium"),
+        # The control is named after registration, so it must read the registration
+        # column. Before, it counted live contracts and its status ignored its own
+        # actual and required cells: it could never fail whichever way it was read.
+        ("C-11", "عقود سارية غير مسجلة بمكتب العمل / Live contracts not registered with MoL", "=0",
+         '=SUMPRODUCT((Contract_Active=1)*(Contract_Registered<>"Y"))', "=0",
+         '=IF(COUNTIF(Contract_Active,1)=0,"N/A",IF(D15=0,"COMPLIANT","BREACH"))',
+         "قانون العمل 14/2025 م90-92", "10_CONTRACTS عمود التسجيل", "سجل العقود غير المسجلة بمكتب العمل داخل المهلة", "Medium"),
         ("C-12", "إبلاغ الجهة الإدارية عن الحادث الجسيم خلال 24 ساعة / Serious accident reported within 24 hours", "=P_INJURY_NOTICE_HOURS",
          '=COUNTIF(Injury_ReportedInTime,"Y")', '=COUNTA(Injury_ReportedInTime)',
          '=IF(E16=0,"N/A",IF(D16=E16,"COMPLIANT","BREACH"))',
@@ -346,6 +349,21 @@ def sheet_compliance(wb, reg):
          '=COUNTIF(Employee_HourlyCheck,"BREACH*")', "=0",
          '=IF(COUNTIF(Employee_ContractType,"PT")+COUNTIF(Employee_Pattern,"PT4")=0,"N/A",IF(D23=0,"COMPLIANT","BREACH"))',
          "قرار المجلس القومي للأجور 9/2/2025", "09_EMPLOYEES فحص أجر الساعة", "ارفع أجر الساعة أو حوّل العقد لدوام كامل", "High"),
+        # Lifecycle consistency, not a financial control: an expired fixed-term
+        # contract on an active employee, and a completed separation next to an
+        # employee who is still paid. Both were present in the demo data and no
+        # check saw them, so they are measured here and guarded by V47.
+        ("C-20", "عقود محددة المدة منتهية لموظف نشط / Expired fixed-term contract on active staff", "=0",
+         '=SUMPRODUCT((Contract_Active=1)*(Contract_Type<>"UNL")*(Contract_End<AS_OF)*(Contract_End<>""))', "=0",
+         '=IF(T_MOD_OFFBOARDING<>1,"N/A — OUT OF CYCLE / خارج الدورة",IF(D24=0,"COMPLIANT","BREACH"))',
+         "قانون العمل 14/2025 م154 وم90", "10_CONTRACTS نهاية العقد × 09_EMPLOYEES الحالة",
+         "جدّد العقد أو أنهِ العلاقة وسوِّ المستحقات قبل تاريخ الانتهاء", "High"),
+        ("C-21", "تعارض سجل الترك مع حالة الموظف / Separation record conflicts with employee status", "=0",
+         '=SUMPRODUCT((Separation_Effective="EFFECTIVE / نافذ")*(Separation_EmpStatus="Active"))'
+         '+SUMPRODUCT((Employee_Status<>"Active")*(Employee_SepCount=0))', "=0",
+         '=IF(T_MOD_OFFBOARDING<>1,"N/A — OUT OF CYCLE / خارج الدورة",IF(D25=0,"COMPLIANT","BREACH"))',
+         "قانون العمل 14/2025 م166 وم167", "25_OFFBOARDING حالة الترك × 09_EMPLOYEES الحالة",
+         "أغلق سجل الترك أو صحّح حالة الموظف قبل تشغيل الرواتب", "High"),
     ]
     for code, ind, thr, act, req, status, legal, evidence, action, risk in indicators:
         vals = [code, ind, thr, act, req, status, legal, evidence, action, risk]
@@ -693,8 +711,11 @@ def sheet_iso30414(wb, reg):
         "HS-05": '=IFERROR(SUM(TS_Absent)/MAX(1,SUM(TS_Scheduled)),0)',
         "LC-02": '=IFERROR(COUNTIF(Employee_Status,"Active")/COUNTIFS(Employee_Grade,"G1",Employee_Status,"Active")+COUNTIFS(Employee_Grade,"G2",Employee_Status,"Active"),0)',
         "CP-04": '=IFERROR(COUNTIF(Compliance_Status,"COMPLIANT")/COUNTA(Compliance_Status),0)',
-        "RC-01": '=IFERROR(COUNTA(Separation_ID)/COUNTIF(Employee_Status,"Active"),0)',
-        "RC-02": '=IFERROR(COUNTIFS(Separation_Reason,"RES")/COUNTIF(Employee_Status,"Active"),0)',
+        # Turnover counts people who actually left the relationship. A separation
+        # record that is still a plan (notice running, clearance unsigned) is not
+        # a leaver; counting it inflated turnover by the whole forward book.
+        "RC-01": '=IFERROR(COUNTIF(Separation_Effective,"EFFECTIVE / نافذ")/COUNTIF(Employee_Status,"Active"),0)',
+        "RC-02": '=IFERROR(SUMPRODUCT((Separation_Reason="RES")*(Separation_Effective="EFFECTIVE / نافذ"))/COUNTIF(Employee_Status,"Active"),0)',
         "RC-03": '=IFERROR(SUM(Req_Cost)/MAX(1,SUM(Req_Hires)),0)',
         "RC-04": '=IFERROR(AVERAGE(Req_TimeToFill),0)',
         "SC-01": '=IFERROR(COUNTIF(Succession_Ready,"Y")/COUNTA(Succession_Role),0)',

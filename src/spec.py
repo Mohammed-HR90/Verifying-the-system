@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.12"
+WB_VERSION = "2026.1.13"
 
 # Sheets that are never wiped when the workbook is reused for another company:
 # the reference layer (laws, parameters, lists), the derived registers and the

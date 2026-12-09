@@ -7,7 +7,11 @@ impossible to ship: build.py refuses to save if any reference is undefined.
 """
 import re
 
-_TOKEN = re.compile(r"(?<![A-Za-z0-9_.])([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b")
+# CamelCase names too. The first pattern was upper-case only, so a name such as
+# Separation_Emp or TS_Emp was invisible to this audit: build.py passed, V19
+# passed, and only LibreOffice saw the #NAME?. Every defined name in this workbook
+# is CamelCase with an underscore, so the token must accept lower-case letters.
+_TOKEN = re.compile(r"(?<![A-Za-z0-9_.])([A-Z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+)\b")
 
 
 def undefined_names(wb):
@@ -24,7 +28,9 @@ def undefined_names(wb):
                 s = re.sub(r"(?:'[^']*'|[A-Za-z0-9_]+)!", "", s)  # sheet qualifiers
                 s = re.sub(r"\[[^\]]*\]", "", s)        # structured references
                 for tok in _TOKEN.findall(s):
-                    if tok in names:
+                    # names are stored upper-case; the token keeps its CamelCase,
+                    # so comparing it raw made every CamelCase name look missing.
+                    if tok.upper() in names:
                         continue
                     missing.setdefault(tok, f"{ws.title}!{cell.coordinate}")
     return missing

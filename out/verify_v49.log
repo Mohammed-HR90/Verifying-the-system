@@ -1,0 +1,69 @@
+  0%|          | 0/1238 [00:00<?, ?it/s] 35%|███▍      | 429/1238 [00:00<00:00, 4088.70it/s] 77%|███████▋  | 958/1238 [00:00<00:00, 4757.23it/s]100%|██████████| 1238/1238 [00:00<00:00, 4190.35it/s]
+engine calculated 52697 nodes in 154.0s; captured 51633 cells
+{
+  "engine": "formulas 1.3.4",
+  "calculation_seconds": 154.0,
+  "nodes": 52697,
+  "cells_captured": 51633,
+  "error_cells": 0,
+  "errors_sample": [],
+  "checks_passed": 56,
+  "checks_total": 56,
+  "payroll_rows": 31
+}
+PASS  V01 Minimum wage as of 2026-11-29 | expected: 7000 | actual: 7000.0
+PASS  V02-NOSI_MIN_WAGE Parameter NOSI_MIN_WAGE resolved | expected: 2700 | actual: 2700.0
+PASS  V02-NOSI_MAX_WAGE Parameter NOSI_MAX_WAGE resolved | expected: 16700 | actual: 16700.0
+PASS  V02-NOSI_EE_RATE Parameter NOSI_EE_RATE resolved | expected: 0.11 | actual: 0.11
+PASS  V02-NOSI_ER_RATE Parameter NOSI_ER_RATE resolved | expected: 0.1875 | actual: 0.1875
+PASS  V02-TAX_PERSONAL_EXEMPTION Parameter TAX_PERSONAL_EXEMPTION resolved | expected: 20000 | actual: 20000.0
+PASS  V02-INJURY_NOTICE_HOURS Parameter INJURY_NOTICE_HOURS resolved | expected: 24 | actual: 24.0
+PASS  V03-240000 Tax for net annual 240000 | expected: 38750.0 | actual: 38750.0
+PASS  V03-650000 Tax for net annual 650000 | expected: 141250.0 | actual: 141250.0
+PASS  V03-1500000 Tax for net annual 1500000 | expected: 382500.0 | actual: 382500.0
+PASS  V04 Employee social insurance on every payroll row | expected: 31 | actual: 31
+PASS  V05 Income tax on every payroll row | expected: 31 | actual: 31
+PASS  V06 Net = gross − deductions on every row | expected: 31 | actual: 31
+PASS  V07 Workbook self-tests | expected: 20 | actual: 20/20
+PASS  V08 QA audit checks | expected: 37 | actual: 37/37 fail=[]
+PASS  V20 QA pass rate = 100% and quality score = 100, named cells below tblQA | expected: 1.0 / 100 below the table | actual: 1.0 / 100.0 @ ('28_QA_AUDIT', 'D43') / ('28_QA_AUDIT', 'D44')
+PASS  V21 Every in-sheet QA result is a live formula (nothing stamped over it) | expected: 0 | actual: 0
+PASS  V24 G-07: retro Delta tax and Delta NOSI = independent recomputation per version | expected: 4 rows, tax and NOSI differ by 0 | actual: tax problems=0, NOSI problems=0
+PASS  V35 G-08: shift hours derived, roster covers every employee once, ledger bound to it | expected: 4 shifts, 31 employees covered once, 685 rows bound, 0 mismatch | actual: shift=0, uncovered=0, overlaps=0, unbound=0, sched mismatch=0
+PASS  V23 G-07: retro settlements = independent recomputation from the pay versions | expected: 26,141.13 (python, calendar arithmetic) | actual: 26,141.13 in 32_RETRO_PAY
+PASS  V22 G-13: PII extract + protected copy hold the controls, working file stays open | expected: working open, PII 31 rows / 0 formulas, copy fully protected | actual: working protected=0, PII 31 rows / 0 formulas, copy unprotected=0, loose formulas=0
+PASS  V09 Compliance register resolves | expected: >=16 valid | actual: 21 rows
+PASS  V10 No Excel error values anywhere | expected: 0 | actual: 0
+PASS  V11 ISO 30414 metrics computed | expected: >=25 | actual: 30
+PASS  V12 Leave entitlement for PWD = 45 | expected: 45 | actual: 45.0
+PASS  V13 Leave entitlement 10+ years = 30 | expected: 30 | actual: 30.0
+PASS  V14 EOSB 6 years × 40,000 = 240,000 | expected: 240000 | actual: 240000.0
+PASS  V15 Expat quota engine (2 expats, 10% cap -> max 3) | expected: 2 / 3 / COMPLIANT | actual: 2.0 / 3.0 / COMPLIANT — مطابق
+PASS  V25 Permit-fee ladder published in the sheet equals Decree 279/2025 art. 18 | expected: 6,000/9,000/20,000/23,000 → cap 100,000 | actual: 60 years, max 100000.0
+PASS  V26 Every expat fee equals the ladder value for that permit year | expected: ladder value | actual: match
+PASS  V27 Permit year is derived, never typed | expected: >=1 | actual: derived
+PASS  V28 Independent tax recomputation agrees on every worked example | expected: all OK | actual: 8/8 OK
+PASS  V29 Permit renewal lead time resolves to 60 days (art. 24) | expected: 60 | actual: 60.0
+PASS  V30 G-23: five-party reconciliation ties every period inside the dated tolerance | expected: 15 legs, 0 outside tolerance | actual: 15 legs, tol=0.05, problems=0
+PASS  V31 G-24: breach (72h / 3 working days) and request (6 working days) deadlines met | expected: 3+ breaches, 4+ requests, COMPLIANT | actual: 3 breaches, 4 requests, COMPLIANT / ممتثل, 0
+PASS  V32 Named decisions are indexed and every bound citation resolves inside the library | expected: 5 decisions indexed, 0 citations outside the library | actual: 5 indexed, problems=0, orphan citations=0
+PASS  V36 G-01: all 298 annexed-law articles carry their text, path, domain and source stamp | expected: 298 rows with text, 57 cited, 143 corroborated 2+/3, 234 with a statutory figure | actual: 298 rows, 57 cited of 57 in library, text=298.0, corroborated=143.0, figures=234.0, problems=0
+PASS  V37 G-17: custody status derives from dates and loans tie to the payroll deduction | expected: 11 assets (10 held), 3 active loans, instalments 20,500 = payroll, variance 0 | actual: 11 assets (10 held), 3 active loans, instalments 20,500, payroll 20,500, outstanding 185,000, problems=0
+PASS  V38 G-18/G-19: two calibrated cycles per employee and a derived succession coverage | expected: 62 cycle rows over 2 cycles, 8 critical roles, coverage 50% | actual: 62 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0
+PASS  V33 Leave-liability ledger rolls forward and closes at the statutory balance | expected: 31 employees, daily tolerance 0.05 | actual: 31 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0
+PASS  V34 G-25: document lines match by reference across voucher, bank and ledger | expected: 12 lines, all matched, state ALL PARTIES RECONCILED | actual: 12 lines, state ALL PARTIES RECONCILED / مطابقة تامة, problems=0
+PASS  V16 Every feature flag is consumed by a formula | expected: 0 | actual: 0.0
+PASS  V17 Every sheet title follows the display mode | expected: 0 | actual: 0.0
+PASS  V18 Every module calculation honours its flag | expected: 0 | actual: 0.0
+PASS  V19 Every name used in a formula is defined | expected: 0 | actual: 0
+PASS  V39 LAMBDA name(s) (none) are defined and never called from a worksheet formula (the engine-safe copy stays value-identical) | expected: 0 | actual: 0
+PASS  V40 G-11: emergency fund = 1% of basic wages, not of gross pay | expected: 6,688.00 (1% x basic 668,800.00) | actual: 6688.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0
+PASS  V41 G-08: imported punches resolve to a roster shift and tie to the time ledger | expected: 30+ punches, 0 unmatched, 0 variance | actual: 56 punches, variance 0.0, problems=0
+PASS  V42 G-06: both language views cover every label and every table column | expected: 64 labels, 797 table columns | actual: AR 797 / EN 797 columns, 64 labels, problems=0
+PASS  V43 SCD2: every parameter code has non-overlapping, gapless windows and one live row at AS_OF | expected: 126 rows / 114 codes, 0 overlap, 0 gap, 1 live each | actual: 114 codes, problems=0
+PASS  V44 Every parameter code is consumed by a formula, or on the frozen G-29 allowlist | expected: 114 codes, 0 orphan outside the 0-code allowlist | actual: 0 known orphan, new=0
+PASS  V45 40_COMPANY_RESET covers every table once with the same clear/formula split; no mixed column | expected: 70 tables, clear/formula split matches, 0 mixed column | actual: missing=0 extra=0 dup=0 mismatch=0 mixed=0
+PASS  V46 every editable cell is covered by the reset map: a named table column or a free-input range | expected: 2638 input cells: 2585 in tables, 53 listed outside tables, 0 uncovered | actual: uncovered=0 declared-but-not-input=0 count_bad=0
+PASS  V47 Offboarding lifecycle: no expired fixed-term contract on active staff, no effective separation on an active employee, no leaver without a record; C-20/C-21 match the count | expected: 31 live contracts, 0 expired, 0 conflicting separation, 0 unrecorded leaver | actual: 31 live, expired=0, conflicting=0, unrecorded=0, problems=0
+PASS  V48 Grade matrix: average pay and headcount per grade are recomputed from the live pay rows | expected: 6 grades, average and headcount match the live pay rows | actual: 6 grades, problems=0
+PASS  V49 Art. 54: the reduced daily hour reaches the daily ledger inside the dated window only | expected: 3 dated pregnancies, 23 reduced ledger rows, 0 mismatch | actual: windows=3, reduced=23, problems=0

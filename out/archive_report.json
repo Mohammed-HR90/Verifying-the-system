@@ -8,13 +8,13 @@
     "timestamp.json",
     "build_stats.json"
   ],
-  "plaintext_sha256": "25274ca4eff555fc0cb8f3709134ac58c5bc05e45814af8b13152a86a6d9d81f",
-  "ciphertext_sha256": "69dceab561e44eb14ea75476dd2f0962a45d45793d7472d261445fbf50fea9fa",
-  "restored_workbook_sha256": "de16ae3cdb4df8282483559a5a02a1223a14cc9252a6da3f9d02e03350f41a2c",
-  "workbook_sha256": "de16ae3cdb4df8282483559a5a02a1223a14cc9252a6da3f9d02e03350f41a2c",
+  "plaintext_sha256": "3c0bb7a0aadee9397dbd0ec00386c38fc155306bc2fe6433dc0d753c947c8c36",
+  "ciphertext_sha256": "574cb45f4be51f937e8eacf191b597cd3a54d60ccf47634691241aaafa74f60c",
+  "restored_workbook_sha256": "15e4a828dd8407c714025515fd6de72e947ed046e272a8c105443684bb1c980e",
+  "workbook_sha256": "15e4a828dd8407c714025515fd6de72e947ed046e272a8c105443684bb1c980e",
   "wrong_passphrase_rejected": true,
   "bytes": 0,
   "archive": "",
-  "checked_utc": "2026-12-05T16:57:36Z",
+  "checked_utc": "2026-12-13T12:57:45Z",
   "note": "Set EG_HRIS_PROTECT_PASSWORD to produce the company archive; this run proved the round trip with a one-time passphrase that was never stored."
 }

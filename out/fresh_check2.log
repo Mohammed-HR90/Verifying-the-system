@@ -1,0 +1,414 @@
+
+=== [1/15] build: build the workbook and its structural audit
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:136: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:147: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+{
+  "version": "2026.1.16",
+  "built_utc": "2026-12-11T11:58:41Z",
+  "sheets": 43,
+  "tables": 73,
+  "validations": 34,
+  "conditional_formats": 69,
+  "defined_names": 555,
+  "formulas": 16725,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 697930,
+  "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
+  "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
+  "protected_copy_cells": {
+    "formulas_locked": 16725,
+    "editable_cells": 46942
+  }
+}
+--- build: PASS in 10.1s
+
+=== [2/15] seal: verify the tamper-evidence chain and seal this build
+seal: appended record 19 (new build) — a5a5cacf56fbc366… (698,482 bytes), chain of 19 links verified
+--- seal: PASS in 0.1s
+
+=== [3/15] timestamp: RFC 3161 trusted timestamp, verified against the TSA certificate
+timestamp: VERIFIED — Dec 11 11:58:48 2026 GMT (Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert); record in out/timestamp.json
+--- timestamp: PASS in 3.4s
+
+=== [4/15] audit: independent atomic audit of the produced file
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 73   defined names: 555
+formulas : 16725   validations: 34   cond-formats: 69
+params   : 112 codes / 124 dated rows
+legal    : 109 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 16725 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula
+--- audit: PASS in 2.3s
+
+=== [5/15] visual: presentation audit: empty structures, palette, row heights, bi-lingual parity
+sheets=43 tables=73 fills=7 fonts=['Calibri']
+ERROR=0 WARN=0
+report -> out/visual_report.json
+--- visual: PASS in 4.2s
+
+=== [6/15] meta: cross-sheet keys, payroll identity, label parity, duplication, literal surface
+meta-audit out/EG_HRIS_v2026.1.xlsx: ERROR=0 WARN=0 INFO=17
+report -> out/meta_audit_report.json
+--- meta: PASS in 3.5s
+
+=== [7/15] mutation: prove the audit can fail on 14 injected defects
+[baseline] exit=0 errors=0 warnings=0
+  CAUGHT  F-params   <- param window gap
+  CAUGHT  F-params   <- param version numbering
+  CAUGHT  F-params   <- param loses its legal basis
+  CAUGHT  G-legal    <- duplicate legal id
+  CAUGHT  B-refs     <- formula points at a missing sheet
+  CAUGHT  B-refs     <- structured ref to a missing column
+  CAUGHT  A-names    <- defined name points at a missing sheet
+  CAUGHT  H-toggles  <- toggle dependency cycle
+  CAUGHT  H-toggles  <- toggle without a consumer
+  CAUGHT  K-qa       <- typed PASS in the QA audit
+  CAUGHT  L-citation <- cited article missing from the library
+  CAUGHT  L-citation <- article bound to the wrong law
+  CAUGHT  L-citation <- law number hidden inside a longer number
+  CAUGHT  A-tables   <- merged cell inside an Excel table
+
+MUTATION TEST PASSED: 14/14 injected defects caught, baseline clean
+--- mutation: PASS in 69.0s
+
+=== [8/15] verify: full recalculation with an independent engine
+  0%|          | 0/1232 [00:00<?, ?it/s] 39%|███▉      | 485/1232 [00:00<00:00, 4846.27it/s] 95%|█████████▌| 1174/1232 [00:00<00:00, 6043.17it/s]100%|██████████| 1232/1232 [00:00<00:00, 5801.80it/s]
+engine calculated 50461 nodes in 109.8s; captured 49412 cells
+{
+  "engine": "formulas 1.3.4",
+  "calculation_seconds": 109.8,
+  "nodes": 50461,
+  "cells_captured": 49412,
+  "error_cells": 0,
+  "errors_sample": [],
+  "checks_passed": 55,
+  "checks_total": 55,
+  "payroll_rows": 31
+}
+PASS  V01 Minimum wage as of 2026-11-29 | expected: 7000 | actual: 7000.0
+PASS  V02-NOSI_MIN_WAGE Parameter NOSI_MIN_WAGE resolved | expected: 2700 | actual: 2700.0
+PASS  V02-NOSI_MAX_WAGE Parameter NOSI_MAX_WAGE resolved | expected: 16700 | actual: 16700.0
+PASS  V02-NOSI_EE_RATE Parameter NOSI_EE_RATE resolved | expected: 0.11 | actual: 0.11
+PASS  V02-NOSI_ER_RATE Parameter NOSI_ER_RATE resolved | expected: 0.1875 | actual: 0.1875
+PASS  V02-TAX_PERSONAL_EXEMPTION Parameter TAX_PERSONAL_EXEMPTION resolved | expected: 20000 | actual: 20000.0
+PASS  V02-INJURY_NOTICE_HOURS Parameter INJURY_NOTICE_HOURS resolved | expected: 24 | actual: 24.0
+PASS  V03-240000 Tax for net annual 240000 | expected: 38750.0 | actual: 38750.0
+PASS  V03-650000 Tax for net annual 650000 | expected: 141250.0 | actual: 141250.0
+PASS  V03-1500000 Tax for net annual 1500000 | expected: 382500.0 | actual: 382500.0
+PASS  V04 Employee social insurance on every payroll row | expected: 31 | actual: 31
+PASS  V05 Income tax on every payroll row | expected: 31 | actual: 31
+PASS  V06 Net = gross − deductions on every row | expected: 31 | actual: 31
+PASS  V07 Workbook self-tests | expected: 20 | actual: 20/20
+PASS  V08 QA audit checks | expected: 37 | actual: 37/37 fail=[]
+PASS  V20 QA pass rate = 100% and quality score = 100, named cells below tblQA | expected: 1.0 / 100 below the table | actual: 1.0 / 100.0 @ ('28_QA_AUDIT', 'D43') / ('28_QA_AUDIT', 'D44')
+PASS  V21 Every in-sheet QA result is a live formula (nothing stamped over it) | expected: 0 | actual: 0
+PASS  V24 G-07: retro Δ tax and Δ NOSI = independent recomputation per version | expected: 4 rows, tax and NOSI differ by 0 | actual: tax problems=0, NOSI problems=0
+PASS  V35 G-08: shift hours derived, roster covers every employee once, ledger bound to it | expected: 4 shifts, 31 employees covered once, 685 rows bound, 0 mismatch | actual: shift=0, uncovered=0, overlaps=0, unbound=0, sched mismatch=0
+PASS  V23 G-07: retro settlements = independent recomputation from the pay versions | expected: 26,141.13 (python, calendar arithmetic) | actual: 26,141.13 in 32_RETRO_PAY
+PASS  V22 G-13: PII extract + protected copy hold the controls, working file stays open | expected: working open, PII 31 rows / 0 formulas, copy fully protected | actual: working protected=0, PII 31 rows / 0 formulas, copy unprotected=0, loose formulas=0
+PASS  V09 Compliance register resolves | expected: >=16 valid | actual: 21 rows
+PASS  V10 No Excel error values anywhere | expected: 0 | actual: 0
+PASS  V11 ISO 30414 metrics computed | expected: >=25 | actual: 30
+PASS  V12 Leave entitlement for PWD = 45 | expected: 45 | actual: 45.0
+PASS  V13 Leave entitlement 10+ years = 30 | expected: 30 | actual: 30.0
+PASS  V14 EOSB 6 years × 40,000 = 240,000 | expected: 240000 | actual: 240000.0
+PASS  V15 Expat quota engine (2 expats, 10% cap -> max 3) | expected: 2 / 3 / COMPLIANT | actual: 2.0 / 3.0 / COMPLIANT — مطابق
+PASS  V25 Permit-fee ladder published in the sheet equals Decree 279/2025 art. 18 | expected: 6,000/9,000/20,000/23,000 → cap 100,000 | actual: 60 years, max 100000.0
+PASS  V26 Every expat fee equals the ladder value for that permit year | expected: ladder value | actual: match
+PASS  V27 Permit year is derived, never typed | expected: >=1 | actual: derived
+PASS  V28 Independent tax recomputation agrees on every worked example | expected: all OK | actual: 8/8 OK
+PASS  V29 Permit renewal lead time resolves to 60 days (art. 24) | expected: 60 | actual: 60.0
+PASS  V30 G-23: five-party reconciliation ties every period inside the dated tolerance | expected: 15 legs, 0 outside tolerance | actual: 15 legs, tol=0.05, problems=0
+PASS  V31 G-24: breach (72h / 3 working days) and request (6 working days) deadlines met | expected: 3+ breaches, 4+ requests, COMPLIANT | actual: 3 breaches, 4 requests, COMPLIANT / ممتثل, 0
+PASS  V32 Named decisions are indexed and every bound citation resolves inside the library | expected: 5 decisions indexed, 0 citations outside the library | actual: 5 indexed, problems=0, orphan citations=0
+PASS  V36 G-01: all 298 annexed-law articles carry their text, path, domain and source stamp | expected: 298 rows with text, 57 cited, 143 corroborated 2+/3, 234 with a statutory figure | actual: 298 rows, 57 cited of 57 in library, text=298.0, corroborated=143.0, figures=234.0, problems=0
+PASS  V37 G-17: custody status derives from dates and loans tie to the payroll deduction | expected: 11 assets (10 held), 3 active loans, instalments 20,500 = payroll, variance 0 | actual: 11 assets (10 held), 3 active loans, instalments 20,500, payroll 20,500, outstanding 185,000, problems=0
+PASS  V38 G-18/G-19: two calibrated cycles per employee and a derived succession coverage | expected: 62 cycle rows over 2 cycles, 8 critical roles, coverage 50% | actual: 62 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0
+PASS  V33 Leave-liability ledger rolls forward and closes at the statutory balance | expected: 31 employees, daily tolerance 0.05 | actual: 31 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0
+PASS  V34 G-25: document lines match by reference across voucher, bank and ledger | expected: 12 lines, all matched, state ALL PARTIES RECONCILED | actual: 12 lines, state ALL PARTIES RECONCILED / مطابقة تامة, problems=0
+PASS  V16 Every feature flag is consumed by a formula | expected: 0 | actual: 0.0
+PASS  V17 Every sheet title follows the display mode | expected: 0 | actual: 0.0
+PASS  V18 Every module calculation honours its flag | expected: 0 | actual: 0.0
+PASS  V19 Every name used in a formula is defined | expected: 0 | actual: 0
+PASS  V39 LAMBDA name(s) (none) are defined and never called from a worksheet formula (the engine-safe copy stays value-identical) | expected: 0 | actual: 0
+PASS  V40 G-11: emergency fund = 1% of basic wages, not of gross pay | expected: 6,688.00 (1% x basic 668,800.00) | actual: 6688.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0
+PASS  V41 G-08: imported punches resolve to a roster shift and tie to the time ledger | expected: 30+ punches, 0 unmatched, 0 variance | actual: 56 punches, variance 0.0, problems=0
+PASS  V42 G-06: both language views cover every label and every table column | expected: 64 labels, 795 table columns | actual: AR 795 / EN 795 columns, 64 labels, problems=0
+PASS  V43 SCD2: every parameter code has non-overlapping, gapless windows and one live row at AS_OF | expected: 124 rows / 112 codes, 0 overlap, 0 gap, 1 live each | actual: 112 codes, problems=0
+PASS  V44 Every parameter code is consumed by a formula, or on the frozen G-29 allowlist | expected: 112 codes, 0 orphan outside the 0-code allowlist | actual: 0 known orphan, new=0
+PASS  V45 40_COMPANY_RESET covers every table once with the same clear/formula split; no mixed column | expected: 70 tables, clear/formula split matches, 0 mixed column | actual: missing=0 extra=0 dup=0 mismatch=0 mixed=0
+PASS  V46 every editable cell is covered by the reset map: a named table column or a free-input range | expected: 2632 input cells: 2585 in tables, 47 listed outside tables, 0 uncovered | actual: uncovered=0 declared-but-not-input=0 count_bad=0
+PASS  V47 Offboarding lifecycle: no expired fixed-term contract on active staff, no effective separation on an active employee, no leaver without a record; C-20/C-21 match the count | expected: 31 live contracts, 0 expired, 0 conflicting separation, 0 unrecorded leaver | actual: 31 live, expired=0, conflicting=0, unrecorded=0, problems=0
+PASS  V48 Grade matrix: average pay and headcount per grade are recomputed from the live pay rows | expected: 6 grades, average and headcount match the live pay rows | actual: 6 grades, problems=0
+--- verify: PASS in 144.0s
+
+=== [9/15] scenarios: effective-dated evaluation and newest version
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+{"engines": ["libreoffice", "libreoffice", "libreoffice", "libreoffice", "libreoffice"], "as_of": "2024-06-30", "seconds": [9.7, 7.4, 7.9, 7.2, 9.0], "passed": 17, "total": 17}
+PASS  S01 Time travel 2024-06-30: minimum wage = 6,000 | expected: 6000 | actual: 6000
+PASS  S02 Time travel 2024-06-30: insurable cap = 12,600 | expected: 12600 | actual: 12600
+PASS  S03 Time travel 2024-06-30: employee NOSI = 11% x 12,600 = 1,386 | expected: 1386 | actual: 1386
+PASS  S04 Fallback OFF: minimum wage = newest defined version 8,500 | expected: 8500 | actual: 8500
+PASS  S05 Fallback OFF: insurable cap = newest defined version 19,300 | expected: 19300 | actual: 19300
+PASS  S06 Fallback OFF: employee NOSI = 11.5% x 19,300 = 2,219.50 | expected: 2219.5 | actual: 2219.5
+PASS  S07 Rise due on the 1st, paid two months later: 2025-11-01 to 2026-01-01 settles 2 months + 0/31 days | expected: 16,300.00 = delta x (2 + 0/31) | actual: 16300.0 months=2.0 rest=0.0/31.0
+PASS  S08 Rise due on the 1st, paid one month later: 2025-12-01 to 2026-01-01 settles 1 months + 0/31 days | expected: 8,150.00 = delta x (1 + 0/31) | actual: 8150.0 months=1.0 rest=0.0/31.0
+PASS  S09 Due date equal to paid date: 2026-01-01 to 2026-01-01 settles 0 months + 0/31 days | expected: 0.00 = delta x (0 + 0/31) | actual: 0.0 months=0.0 rest=0.0/31.0
+PASS  S10 Rise due mid-month: 2025-10-15 to 2026-01-01 settles 2 months + 17/31 days | expected: 20,769.35 = delta x (2 + 17/31) | actual: 20769.35 months=2.0 rest=17.0/31.0
+PASS  S11 Rise due on the 31st of a 31-day month: 2025-10-31 to 2026-01-01 settles 2 months + 1/31 days | expected: 16,562.90 = delta x (2 + 1/31) | actual: 16562.9 months=2.0 rest=1.0/31.0
+PASS  S12 Rise due on a leap day: 2024-02-29 to 2026-01-01 settles 22 months + 3/31 days | expected: 180,088.71 = delta x (22 + 3/31) | actual: 180088.71 months=22.0 rest=3.0/31.0
+PASS  S13 Rise due on the last day, paid the next day: 2025-12-31 to 2026-01-01 settles 0 months + 1/31 days | expected: 262.90 = delta x (0 + 1/31) | actual: 262.9 months=0.0 rest=1.0/31.0
+PASS  S14 Every settlement row satisfies amount = monthly delta x (months + rest/days) | expected: 0 rows breaking the contract | actual: 0
+PASS  S15 Retro gate MOD_RETRO_PAY off: every settlement drops to zero | expected: every settlement 0 | actual: [0.0, 0.0, 0.0, 0.0]
+PASS  S16 Retro gate off: the summary reports DEFINED, OUT | expected: DEFINED, OUT / معرّف خارج الدورة | actual: DEFINED, OUT / معرّف خارج الدورة
+PASS  S17 Retro gate off does not change the payroll gross it is measured against | expected: 912028.708333333 | actual: 912028.708333333
+--- scenarios: PASS in 56.1s
+
+=== [10/15] gates: module switches and display modes
+  0%|          | 0/1232 [00:00<?, ?it/s] 34%|███▍      | 416/1232 [00:00<00:00, 4136.96it/s] 68%|██████▊   | 843/1232 [00:00<00:00, 4126.24it/s]100%|██████████| 1232/1232 [00:00<00:00, 3767.52it/s]
+{
+  "seconds": 140.2,
+  "off": [
+    "MOD_PAYROLL",
+    "MOD_TRAINING",
+    "MOD_ISO30414",
+    "MOD_EOSB",
+    "MOD_WFP"
+  ],
+  "passed": 9,
+  "total": 9
+}
+PASS  G01 Dependent gate follows its parent (MOD_PAYROLL off) | expected: 0 | actual: 0.0
+PASS  G02 Payroll switch stops overtime cost | expected: all 0 | actual: 0
+PASS  G03 Training metrics leave the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  G04 Workforce-planning metrics leave the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  G05 EOSB switch zeroes the benefit | expected: 0 | actual: 0
+PASS  G06 Unrelated compliance control stays live | expected: COMPLIANT | actual: COMPLIANT
+PASS  G07 Payroll row reports its switch state | expected: contains OFF | actual: PAYROLL OFF / الرواتب موقوفة
+PASS  G08 VIEW_MODE=EN switches every sheet title | expected: Monthly payroll engine… | actual: Monthly payroll engine: no hard-coded st
+PASS  G09 VIEW_MODE=EN switches the payslip | expected: Payslip — … | actual: Payslip — Ahmed Mostafa Abdelrahman
+--- gates: PASS in 150.4s
+
+=== [11/15] negative: negative test proving V21 can fail
+workbook: out/EG_HRIS_v2026.1.xlsx
+formula-driven checks found by scanning the sheet: 27
+PASS  intact workbook: V21 reports nothing (expected nothing)
+PASS  literal PASS over QA-01 only: V21 reports ['QA-01'] (expected ['QA-01'])
+PASS  literal PASS over QA-01/QA-14/QA-38: V21 reports ['QA-01', 'QA-14', 'QA-38'] (expected ['QA-01', 'QA-14', 'QA-38'])
+PASS  literal PASS over all 27 formula rows: V21 reports 27 checks (expected 27 checks)
+       F5 now holds 'PASS' — a value that reads PASS and V21 still rejects it
+       V21 verdict on the fully stamped copy: FAIL (must be FAIL)
+negative test: PASS
+--- negative: PASS in 11.4s
+
+=== [12/15] sensitivity: inject one defect per control and prove all 21 compliance controls and V47 catch them
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+{
+  "engines": [
+    "libreoffice"
+  ],
+  "passed": 142,
+  "total": 142,
+  "result": "PASS"
+}
+PASS  S0 intact | C-01 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-01 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-02 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-02 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-03 meets requirement | expected: >= 2.0 | actual: 2.0
+PASS  S0 intact | C-03 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-04 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-04 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-05 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-05 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-06 population | expected: > 0 | actual: 14.0
+PASS  S0 intact | C-06 status | expected: N/A | actual: N/A
+PASS  S0 intact | C-07 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-07 status | expected: N/A | actual: N/A
+PASS  S0 intact | C-08 population | expected: > 0 | actual: 2.0
+PASS  S0 intact | C-08 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-09 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-09 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-10 meets requirement | expected: >= 26.0 | actual: 26.0
+PASS  S0 intact | C-10 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-11 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-11 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-12 meets requirement | expected: >= 6.0 | actual: 6.0
+PASS  S0 intact | C-12 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-13 clean (weakest file) | expected: 1 | actual: 1.0
+PASS  S0 intact | C-13 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-14 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-15 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-16 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-16 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-17 status | expected: SCHEDULED | actual: SCHEDULED
+PASS  S0 intact | C-18 status | expected: SCHEDULED | actual: SCHEDULED
+PASS  S0 intact | C-19 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-19 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-20 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-20 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-21 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-21 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S1 expired contract | C-20 counts it | expected: 1 | actual: 1
+PASS  S1 expired contract | C-20 status | expected: BREACH | actual: BREACH
+PASS  S1 expired contract | C-21 did not move | expected: 0 | actual: 0
+PASS  S1 expired contract | V47 guard names the employee | expected: ['EMP-013'] | actual: ['EMP-013']
+PASS  S1 expired contract | injected | expected: CT-103 end 2027-06-09 00:00:00 -> 2020-01-01 | actual: CT-103 end 2027-06-09 00:00:00 -> 2020-01-01
+PASS  S2 effective separation | C-21 counts it | expected: 1 | actual: 1
+PASS  S2 effective separation | C-21 status | expected: BREACH | actual: BREACH
+PASS  S2 effective separation | C-20 did not move | expected: 0 | actual: 0
+PASS  S2 effective separation | lifecycle column reads EFFECTIVE | expected: EFFECTIVE / نافذ | actual: EFFECTIVE / نافذ
+PASS  S2 effective separation | V47 guard names the record | expected: ['SEP-001/EMP-013'] | actual: ['SEP-001/EMP-013']
+PASS  S2 effective separation | injected | expected: SEP-001 last day 2026-06-30, clearance Y | actual: SEP-001 last day 2026-06-30, clearance Y
+PASS  S3 unregistered contract | C-11 counts it | expected: 1 | actual: 1
+PASS  S3 unregistered contract | C-11 status | expected: BREACH | actual: BREACH
+PASS  S3 unregistered contract | injected | expected: CT-001 registration Y -> N | actual: CT-001 registration Y -> N
+PASS  S4 toggle off | C-20 leaves the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  S4 toggle off | C-21 leaves the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  S4 toggle off | injected | expected: MOD_OFFBOARDING -> N | actual: MOD_OFFBOARDING -> N
+PASS  S5 work-regulations policy lapsed | C-02 status | expected: BREACH | actual: BREACH
+PASS  S5 work-regulations policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S5 work-regulations policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S5 work-regulations policy lapsed | injected | expected: POL-012 policy end -> 2020-01-01 | actual: POL-012 policy end -> 2020-01-01
+PASS  S6 disability quota shortfall | C-03 counts it | expected: 1 | actual: 1.0
+PASS  S6 disability quota shortfall | C-03 status | expected: BREACH | actual: BREACH
+PASS  S6 disability quota shortfall | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S6 disability quota shortfall | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S6 disability quota shortfall | injected | expected: PWD EMP-006 Y -> N | actual: PWD EMP-006 Y -> N
+PASS  S7 expat quota exceeded | C-08 counts it | expected: 4 | actual: 4.0
+PASS  S7 expat quota exceeded | C-08 status | expected: BREACH | actual: BREACH
+PASS  S7 expat quota exceeded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S7 expat quota exceeded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S7 expat quota exceeded | injected | expected: nationality EG -> SD: ['EMP-001', 'EMP-002'] | actual: nationality EG -> SD: ['EMP-001', 'EMP-002']
+PASS  S8 below minimum wage | C-09 counts it | expected: 1 | actual: 1.0
+PASS  S8 below minimum wage | C-09 status | expected: BREACH | actual: BREACH
+PASS  S8 below minimum wage | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S8 below minimum wage | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S8 below minimum wage | injected | expected: EMP-005 active pay row 13: gross -> 1000 | actual: EMP-005 active pay row 13: gross -> 1000
+PASS  S9 weakened dossier | C-13 counts it | expected: < 0.95 | actual: 0.875
+PASS  S9 weakened dossier | C-13 status | expected: BREACH | actual: BREACH
+PASS  S9 weakened dossier | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S9 weakened dossier | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S9 weakened dossier | EMP-001 dossier status | expected: PARTIAL / جزئي | actual: PARTIAL / جزئي
+PASS  S9 weakened dossier | injected | expected: EMP-001 document D01 -> N (7 of 8) | actual: EMP-001 document D01 -> N (7 of 8)
+PASS  S10 retention policy lapsed | C-14 status | expected: BREACH | actual: BREACH
+PASS  S10 retention policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S10 retention policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S10 retention policy lapsed | injected | expected: POL-007 policy end -> 2020-01-01 | actual: POL-007 policy end -> 2020-01-01
+PASS  S11 harassment policy lapsed | C-15 counts it | expected: 0 | actual: 0.0
+PASS  S11 harassment policy lapsed | C-15 status | expected: BREACH | actual: BREACH
+PASS  S11 harassment policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S11 harassment policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S11 harassment policy lapsed | injected | expected: POL-011 policy end -> 2020-01-01 | actual: POL-011 policy end -> 2020-01-01
+PASS  S12 sick entitlement exceeded | C-16 counts it | expected: 1 | actual: 1.0
+PASS  S12 sick entitlement exceeded | C-16 status | expected: BREACH | actual: BREACH
+PASS  S12 sick entitlement exceeded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S12 sick entitlement exceeded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S12 sick entitlement exceeded | injected | expected: EMP-001 sick days taken -> 400 (entitlement 360) | actual: EMP-001 sick days taken -> 400 (entitlement 360)
+PASS  S13 part-time hourly floor | C-19 counts it | expected: 1 | actual: 1.0
+PASS  S13 part-time hourly floor | C-19 status | expected: BREACH | actual: BREACH
+PASS  S13 part-time hourly floor | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S13 part-time hourly floor | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S13 part-time hourly floor | injected | expected: EMP-031 part-time basic 8000 -> 1000 | actual: EMP-031 part-time basic 8000 -> 1000
+PASS  S14 no staff | C-01 counts it | expected: 0 | actual: 0.0
+PASS  S14 no staff | C-01 status | expected: N/A | actual: N/A
+PASS  S14 no staff | injected | expected: 31 employees Active -> Inactive | actual: 31 employees Active -> Inactive
+PASS  S15 training fund switched off | C-04 status | expected: BREACH | actual: BREACH
+PASS  S15 training fund switched off | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S15 training fund switched off | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S15 training fund switched off | injected | expected: MOD_TRAINING_FUND -> N | actual: MOD_TRAINING_FUND -> N
+PASS  S16 emergency fund switched off | C-05 status | expected: BREACH | actual: BREACH
+PASS  S16 emergency fund switched off | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S16 emergency fund switched off | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S16 emergency fund switched off | injected | expected: MOD_EMERGENCY_FUND -> N | actual: MOD_EMERGENCY_FUND -> N
+PASS  S17 fund thresholds above headcount | C-04 status | expected: N/A | actual: N/A
+PASS  S17 fund thresholds above headcount | C-05 status | expected: N/A | actual: N/A
+PASS  S17 fund thresholds above headcount | injected | expected: TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40 | actual: TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40
+PASS  S18 nursery threshold reached | C-06 status | expected: BREACH | actual: BREACH
+PASS  S18 nursery threshold reached | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S18 nursery threshold reached | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S18 nursery threshold reached | injected | expected: NURSERY_THRESHOLD_FEMALES 100 -> 10 | actual: NURSERY_THRESHOLD_FEMALES 100 -> 10
+PASS  S19 nursery recorded | C-06 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S19 nursery recorded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S19 nursery recorded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S19 nursery recorded | injected | expected: NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01 | actual: NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01
+PASS  S20 union threshold reached | C-07 status | expected: BREACH | actual: BREACH
+PASS  S20 union threshold reached | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S20 union threshold reached | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S20 union threshold reached | injected | expected: UNION_THRESHOLD 50 -> 20 | actual: UNION_THRESHOLD 50 -> 20
+PASS  S21 committee recorded | C-07 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S21 committee recorded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S21 committee recorded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S21 committee recorded | injected | expected: UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01 | actual: UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01
+PASS  S22 increment pay version closed | C-10 requirement | expected: 25 | actual: 25.0
+PASS  S22 increment pay version closed | C-10 status | expected: BREACH | actual: BREACH
+PASS  S22 increment pay version closed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S22 increment pay version closed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S22 increment pay version closed | injected | expected: pay row 6 (EMP-001 v2) closed at 2020-01-01 | actual: pay row 6 (EMP-001 v2) closed at 2020-01-01
+PASS  S23 injury reported late | C-12 counts it | expected: 5 | actual: 5.0
+PASS  S23 injury reported late | C-12 status | expected: BREACH | actual: BREACH
+PASS  S23 injury reported late | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S23 injury reported late | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S23 injury reported late | injected | expected: INC-001 reported within 48h Y -> N | actual: INC-001 reported within 48h Y -> N
+PASS  S24 date past both deadlines | C-17 status | expected: DUE — verify payment | actual: DUE — verify payment
+PASS  S24 date past both deadlines | C-18 status | expected: DUE — verify payment | actual: DUE — verify payment
+PASS  S24 date past both deadlines | injected | expected: AS_OF 2026-11-29 00:00:00 -> 2027-01-31 | actual: AS_OF 2026-11-29 00:00:00 -> 2027-01-31
+report: out/sensitivity_report.json
+--- sensitivity: PASS in 236.3s
+
+=== [13/15] engines: LibreOffice and formulas agree cell by cell
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+  0%|          | 0/1232 [00:00<?, ?it/s] 39%|███▊      | 476/1232 [00:00<00:00, 4755.55it/s]100%|█████████▉| 1227/1232 [00:00<00:00, 6345.61it/s]100%|██████████| 1232/1232 [00:00<00:00, 5977.77it/s]
+{"workbook": "EG_HRIS_v2026.1.xlsx", "checked_utc": "2026-12-11T12:11:50Z", "workbook_sha256": "a5a5cacf56fbc36661267e50f2d0f8318c45683ac7030c6321c38bc9b0688790", "libreoffice_seconds": 4.7, "libreoffice_cells": 63667, "formulas_cells": 49412, "compared_cells": 49412, "cells_only_one_engine": {"libreoffice": 14255, "formulas": 0}, "cells_both_empty": 749, "mismatches": 0, "mismatch_by_sheet": {}, "result": "PASS"}
+--- engines: PASS in 111.6s
+
+=== [14/15] libreoffice: open, recalculate and export in LibreOffice
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+[2/3] recalculated in 14s -> EG_HRIS_v2026.1_LibreOffice_verified.xlsx
+[3/3] audit
+      engine: LibreOffice 26.8.3.1 headless, OOXMLRecalcMode=always
+      sheets: 43
+      defined_names: 555
+      formulas: 16725
+      error_cells: 0
+      qa_passed: 37
+      qa_total: 37
+      tests_passed: 35
+      tests_total: 35
+      qa_pass_rate: 1.0
+      data_quality_score: 100
+      pass_rate_named_cell: 1
+      certified: True
+      recalc_seconds: 14.0
+      result: PASS
+      report: out/libreoffice_report.json
+--- libreoffice: PASS in 17.7s
+
+=== [15/15] archive: AES-256 portable archive with a proved round trip
+archive: VERIFIED (self-test) — 4 members, round trip matched, wrong passphrase rejected
+--- archive: PASS in 1.6s
+
+============== pipeline summary ==============
+PASS  build           10.1s  exit=0
+PASS  seal             0.1s  exit=0
+PASS  timestamp        3.4s  exit=0
+PASS  audit            2.3s  exit=0
+PASS  visual           4.2s  exit=0
+PASS  meta             3.5s  exit=0
+PASS  mutation        69.0s  exit=0
+PASS  verify         144.0s  exit=0
+PASS  scenarios       56.1s  exit=0
+PASS  gates          150.4s  exit=0
+PASS  negative        11.4s  exit=0
+PASS  sensitivity    236.3s  exit=0
+PASS  engines        111.6s  exit=0
+PASS  libreoffice     17.7s  exit=0
+PASS  archive          1.6s  exit=0
+PASS  overall: 15/15 stages in 821.5s
+      report: out/all_checks_report.json

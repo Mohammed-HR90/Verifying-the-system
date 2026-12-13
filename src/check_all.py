@@ -2,7 +2,8 @@
 
     .venv/bin/python src/check_all.py
 
-Stages, in order: build, the independent atomic audit, the mutation test that
+Stages, in order: build, the independent atomic audit, the presentation audit,
+the meta-audit (keys, identity, labels, literals), the mutation test that
 proves that audit can fail, formula-engine verification, temporal scenarios,
 feature-flag/display gates, the negative test for the V21 guard, the two-engine
 cell-by-cell agreement, and the real LibreOffice recalculation. Each child writes its own output as it runs, so the
@@ -30,12 +31,16 @@ STAGES = [
     ("seal", "src/seal.py", "verify the tamper-evidence chain and seal this build"),
     ("timestamp", "src/timestamp.py", "RFC 3161 trusted timestamp, verified against the TSA certificate"),
     ("audit", "src/audit_atomic.py", "independent atomic audit of the produced file"),
+    ("visual", "src/audit_visual.py", "presentation audit: empty structures, palette, row heights, bi-lingual parity"),
+    ("meta", "src/audit_meta.py", "cross-sheet keys, payroll identity, label parity, duplication, literal surface"),
+    ("empty", "src/audit_empty.py", "empty tables, header-only columns, dead names, blank dropdowns, placeholders"),
+    ("empty_meta", "src/verify_empty_auditor.py", "prove the empty-structure audit catches 5 planted defects and never cries wolf"),
     ("mutation", "src/verify_auditor.py", "prove the audit can fail on 14 injected defects"),
     ("verify", "src/verify.py", "full recalculation with an independent engine"),
     ("scenarios", "src/verify_scenarios.py", "effective-dated evaluation and newest version"),
     ("gates", "src/verify_gates.py", "module switches and display modes"),
     ("negative", "src/verify_negative.py", "negative test proving V21 can fail"),
-    ("sensitivity", "src/verify_sensitivity.py", "inject lifecycle defects and prove C-11/C-20/C-21 and V47 catch them"),
+    ("sensitivity", "src/verify_sensitivity.py", "inject one defect per control and prove all 21 compliance controls and V47 catch them"),
     ("engines", "src/verify_engines.py", "LibreOffice and formulas agree cell by cell"),
     ("libreoffice", "src/verify_libreoffice.py", "open, recalculate and export in LibreOffice"),
     ("archive", "src/archive.py", "AES-256 portable archive with a proved round trip"),

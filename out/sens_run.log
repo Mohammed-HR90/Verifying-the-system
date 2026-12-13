@@ -1,0 +1,152 @@
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+{
+  "engines": [
+    "libreoffice"
+  ],
+  "passed": 142,
+  "total": 142,
+  "result": "PASS"
+}
+PASS  S0 intact | C-01 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-01 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-02 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-02 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-03 meets requirement | expected: >= 2.0 | actual: 2.0
+PASS  S0 intact | C-03 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-04 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-04 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-05 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-05 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-06 population | expected: > 0 | actual: 14.0
+PASS  S0 intact | C-06 status | expected: N/A | actual: N/A
+PASS  S0 intact | C-07 population | expected: > 0 | actual: 31.0
+PASS  S0 intact | C-07 status | expected: N/A | actual: N/A
+PASS  S0 intact | C-08 population | expected: > 0 | actual: 2.0
+PASS  S0 intact | C-08 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-09 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-09 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-10 meets requirement | expected: >= 26.0 | actual: 26.0
+PASS  S0 intact | C-10 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-11 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-11 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-12 meets requirement | expected: >= 6.0 | actual: 6.0
+PASS  S0 intact | C-12 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-13 clean (weakest file) | expected: 1 | actual: 1.0
+PASS  S0 intact | C-13 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-14 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-15 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-16 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-16 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-17 status | expected: SCHEDULED | actual: SCHEDULED
+PASS  S0 intact | C-18 status | expected: SCHEDULED | actual: SCHEDULED
+PASS  S0 intact | C-19 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-19 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-20 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-20 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S0 intact | C-21 clean | expected: 0 | actual: 0.0
+PASS  S0 intact | C-21 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S1 expired contract | C-20 counts it | expected: 1 | actual: 1
+PASS  S1 expired contract | C-20 status | expected: BREACH | actual: BREACH
+PASS  S1 expired contract | C-21 did not move | expected: 0 | actual: 0
+PASS  S1 expired contract | V47 guard names the employee | expected: ['EMP-013'] | actual: ['EMP-013']
+PASS  S1 expired contract | injected | expected: CT-103 end 2027-06-09 00:00:00 -> 2020-01-01 | actual: CT-103 end 2027-06-09 00:00:00 -> 2020-01-01
+PASS  S2 effective separation | C-21 counts it | expected: 1 | actual: 1
+PASS  S2 effective separation | C-21 status | expected: BREACH | actual: BREACH
+PASS  S2 effective separation | C-20 did not move | expected: 0 | actual: 0
+PASS  S2 effective separation | lifecycle column reads EFFECTIVE | expected: EFFECTIVE / نافذ | actual: EFFECTIVE / نافذ
+PASS  S2 effective separation | V47 guard names the record | expected: ['SEP-001/EMP-013'] | actual: ['SEP-001/EMP-013']
+PASS  S2 effective separation | injected | expected: SEP-001 last day 2026-06-30, clearance Y | actual: SEP-001 last day 2026-06-30, clearance Y
+PASS  S3 unregistered contract | C-11 counts it | expected: 1 | actual: 1
+PASS  S3 unregistered contract | C-11 status | expected: BREACH | actual: BREACH
+PASS  S3 unregistered contract | injected | expected: CT-001 registration Y -> N | actual: CT-001 registration Y -> N
+PASS  S4 toggle off | C-20 leaves the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  S4 toggle off | C-21 leaves the cycle | expected: N/A — OUT OF CYCLE | actual: N/A — OUT OF CYCLE / خارج الدورة
+PASS  S4 toggle off | injected | expected: MOD_OFFBOARDING -> N | actual: MOD_OFFBOARDING -> N
+PASS  S5 work-regulations policy lapsed | C-02 status | expected: BREACH | actual: BREACH
+PASS  S5 work-regulations policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S5 work-regulations policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S5 work-regulations policy lapsed | injected | expected: POL-012 policy end -> 2020-01-01 | actual: POL-012 policy end -> 2020-01-01
+PASS  S6 disability quota shortfall | C-03 counts it | expected: 1 | actual: 1.0
+PASS  S6 disability quota shortfall | C-03 status | expected: BREACH | actual: BREACH
+PASS  S6 disability quota shortfall | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S6 disability quota shortfall | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S6 disability quota shortfall | injected | expected: PWD EMP-006 Y -> N | actual: PWD EMP-006 Y -> N
+PASS  S7 expat quota exceeded | C-08 counts it | expected: 4 | actual: 4.0
+PASS  S7 expat quota exceeded | C-08 status | expected: BREACH | actual: BREACH
+PASS  S7 expat quota exceeded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S7 expat quota exceeded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S7 expat quota exceeded | injected | expected: nationality EG -> SD: ['EMP-001', 'EMP-002'] | actual: nationality EG -> SD: ['EMP-001', 'EMP-002']
+PASS  S8 below minimum wage | C-09 counts it | expected: 1 | actual: 1.0
+PASS  S8 below minimum wage | C-09 status | expected: BREACH | actual: BREACH
+PASS  S8 below minimum wage | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S8 below minimum wage | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S8 below minimum wage | injected | expected: EMP-005 active pay row 13: gross -> 1000 | actual: EMP-005 active pay row 13: gross -> 1000
+PASS  S9 weakened dossier | C-13 counts it | expected: < 0.95 | actual: 0.875
+PASS  S9 weakened dossier | C-13 status | expected: BREACH | actual: BREACH
+PASS  S9 weakened dossier | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S9 weakened dossier | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S9 weakened dossier | EMP-001 dossier status | expected: PARTIAL / جزئي | actual: PARTIAL / جزئي
+PASS  S9 weakened dossier | injected | expected: EMP-001 document D01 -> N (7 of 8) | actual: EMP-001 document D01 -> N (7 of 8)
+PASS  S10 retention policy lapsed | C-14 status | expected: BREACH | actual: BREACH
+PASS  S10 retention policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S10 retention policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S10 retention policy lapsed | injected | expected: POL-007 policy end -> 2020-01-01 | actual: POL-007 policy end -> 2020-01-01
+PASS  S11 harassment policy lapsed | C-15 counts it | expected: 0 | actual: 0.0
+PASS  S11 harassment policy lapsed | C-15 status | expected: BREACH | actual: BREACH
+PASS  S11 harassment policy lapsed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S11 harassment policy lapsed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S11 harassment policy lapsed | injected | expected: POL-011 policy end -> 2020-01-01 | actual: POL-011 policy end -> 2020-01-01
+PASS  S12 sick entitlement exceeded | C-16 counts it | expected: 1 | actual: 1.0
+PASS  S12 sick entitlement exceeded | C-16 status | expected: BREACH | actual: BREACH
+PASS  S12 sick entitlement exceeded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S12 sick entitlement exceeded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S12 sick entitlement exceeded | injected | expected: EMP-001 sick days taken -> 400 (entitlement 360) | actual: EMP-001 sick days taken -> 400 (entitlement 360)
+PASS  S13 part-time hourly floor | C-19 counts it | expected: 1 | actual: 1.0
+PASS  S13 part-time hourly floor | C-19 status | expected: BREACH | actual: BREACH
+PASS  S13 part-time hourly floor | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S13 part-time hourly floor | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S13 part-time hourly floor | injected | expected: EMP-031 part-time basic 8000 -> 1000 | actual: EMP-031 part-time basic 8000 -> 1000
+PASS  S14 no staff | C-01 counts it | expected: 0 | actual: 0.0
+PASS  S14 no staff | C-01 status | expected: N/A | actual: N/A
+PASS  S14 no staff | injected | expected: 31 employees Active -> Inactive | actual: 31 employees Active -> Inactive
+PASS  S15 training fund switched off | C-04 status | expected: BREACH | actual: BREACH
+PASS  S15 training fund switched off | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S15 training fund switched off | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S15 training fund switched off | injected | expected: MOD_TRAINING_FUND -> N | actual: MOD_TRAINING_FUND -> N
+PASS  S16 emergency fund switched off | C-05 status | expected: BREACH | actual: BREACH
+PASS  S16 emergency fund switched off | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S16 emergency fund switched off | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S16 emergency fund switched off | injected | expected: MOD_EMERGENCY_FUND -> N | actual: MOD_EMERGENCY_FUND -> N
+PASS  S17 fund thresholds above headcount | C-04 status | expected: N/A | actual: N/A
+PASS  S17 fund thresholds above headcount | C-05 status | expected: N/A | actual: N/A
+PASS  S17 fund thresholds above headcount | injected | expected: TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40 | actual: TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40
+PASS  S18 nursery threshold reached | C-06 status | expected: BREACH | actual: BREACH
+PASS  S18 nursery threshold reached | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S18 nursery threshold reached | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S18 nursery threshold reached | injected | expected: NURSERY_THRESHOLD_FEMALES 100 -> 10 | actual: NURSERY_THRESHOLD_FEMALES 100 -> 10
+PASS  S19 nursery recorded | C-06 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S19 nursery recorded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S19 nursery recorded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S19 nursery recorded | injected | expected: NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01 | actual: NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01
+PASS  S20 union threshold reached | C-07 status | expected: BREACH | actual: BREACH
+PASS  S20 union threshold reached | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S20 union threshold reached | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S20 union threshold reached | injected | expected: UNION_THRESHOLD 50 -> 20 | actual: UNION_THRESHOLD 50 -> 20
+PASS  S21 committee recorded | C-07 status | expected: COMPLIANT | actual: COMPLIANT
+PASS  S21 committee recorded | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S21 committee recorded | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S21 committee recorded | injected | expected: UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01 | actual: UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01
+PASS  S22 increment pay version closed | C-10 requirement | expected: 25 | actual: 25.0
+PASS  S22 increment pay version closed | C-10 status | expected: BREACH | actual: BREACH
+PASS  S22 increment pay version closed | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S22 increment pay version closed | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S22 increment pay version closed | injected | expected: pay row 6 (EMP-001 v2) closed at 2020-01-01 | actual: pay row 6 (EMP-001 v2) closed at 2020-01-01
+PASS  S23 injury reported late | C-12 counts it | expected: 5 | actual: 5.0
+PASS  S23 injury reported late | C-12 status | expected: BREACH | actual: BREACH
+PASS  S23 injury reported late | C-20 stayed clean | expected: 0 | actual: 0
+PASS  S23 injury reported late | C-21 stayed clean | expected: 0 | actual: 0
+PASS  S23 injury reported late | injected | expected: INC-001 reported within 48h Y -> N | actual: INC-001 reported within 48h Y -> N
+PASS  S24 date past both deadlines | C-17 status | expected: DUE — verify payment | actual: DUE — verify payment
+PASS  S24 date past both deadlines | C-18 status | expected: DUE — verify payment | actual: DUE — verify payment
+PASS  S24 date past both deadlines | injected | expected: AS_OF 2026-11-29 00:00:00 -> 2027-01-31 | actual: AS_OF 2026-11-29 00:00:00 -> 2027-01-31
+report: out/sensitivity_report.json

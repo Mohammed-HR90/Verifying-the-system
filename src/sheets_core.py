@@ -14,13 +14,14 @@ PARAM_SNAPSHOT = [
     "MIN_WAGE", "MIN_HOURLY_PARTTIME", "NOSI_EE_RATE", "NOSI_ER_RATE",
     "NOSI_MIN_WAGE", "NOSI_MAX_WAGE", "TAX_PERSONAL_EXEMPTION",
     "TAX_ROUNDING_UNIT", "TAX_TIER1_MAX", "TAX_TIER2_MAX", "TAX_TIER3_MAX",
-    "TAX_TIER4_MAX", "TAX_TIER5_MAX", "TAX_TOP_RATE", "WORK_HOURS_DAY",
+    "TAX_TIER4_MAX", "TAX_TIER5_MAX", "TAX_TIER6_MAX", "TAX_TOP_RATE", "WORK_HOURS_DAY",
     "WORK_DAYS_MONTH", "MINUTES_PER_DAY", "DAYS_PER_YEAR", "NATIONAL_ID_LENGTH",
     "L14_BOOK1_MAX", "L14_BOOK2_MAX", "L14_BOOK3_MAX", "L14_BOOK4_MAX",
-    "PROBATION_MAX_MONTHS", "NOTICE_MONTHS",
+    "PROBATION_MAX_MONTHS", "NOTICE_MONTHS", "CALENDAR_DAYS_MONTH", "NOTICE_FIXED_FACTOR",
     "LEAVE_YEAR1", "LEAVE_YEAR2", "LEAVE_YEAR10", "LEAVE_DISABILITY",
     "LEAVE_HAZARD_EXTRA", "LEAVE_MIN_SERVICE_MONTHS", "MATERNITY_DAYS", "MATERNITY_MAX_TIMES",
-    "PATERNITY_DAYS", "CASUAL_LEAVE_DAYS", "TAX_ROUNDING_UNIT",
+    "MATERNITY_REDUCE_HOURS", "MATERNITY_REDUCE_POST_MONTHS",
+    "PATERNITY_DAYS", "CASUAL_LEAVE_DAYS",
     "TAX_RETURN_MONTHLY_DAY", "NOSI_PAYMENT_GRACE_DAYS",
     "WORK_REGS_DAYS", "INJURY_POLICE_HOURS", "INJURY_STATS_MONTHS",
     "OT_DAY_PREMIUM", "OT_NIGHT_PREMIUM", "OT_RESTDAY_MULTIPLIER",
@@ -53,7 +54,10 @@ CONTROL_TOGGLES = [t[0] for t in spec.TOGGLES]
 def sheet_readme(wb, reg):
     ws = wb.create_sheet("00_READ_ME")
     ws.sheet_view.showGridLines = False
-    widths = [3, 34, 96, 28]
+    # 34 points of Arabic in column B were too narrow: the justified Arabic run
+    # spilled across the column edge and printed on top of the English text in
+    # column C. 52 gives each language its own room.
+    widths = [3, 52, 86, 20]
     for i, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     title(ws, "نظام إدارة رأس المال البشري المتكامل — مصر | Integrated Human Capital Management System — Egypt", 4)
@@ -99,12 +103,12 @@ def sheet_readme(wb, reg):
          "Switch VIEW_MODE between AR / EN / BILINGUAL. 02_LABELS holds the full dictionary (key, Arabic, English, abbreviation, standard reference) with a live DISPLAY column; "
          "the payslip, dashboard and certificate follow the same mode."),
         ("SECTION", "6. ما تم التحقق منه فعلياً | What was actually verified"),
-                 ("ROW", "أُعيد حساب المصنف بمحرك معادلات Excel مستقل (Python 'formulas') ثم قُورنت النتائج بعمليات حسابية مستقلة في Python: الضريبة، التأمينات، الإضافي، الغياب، الإجازات، نهاية الخدمة، صندوق التدريب، نسب الامتثال. معالجة retro tax/NOSI settlement مغلقة الآن في ورقة 32_RETRO_SETTLEMENT (إجمالات لكل دورة). تفاصيل الاختبارات في 29_TEST_CERT.",
-         "The workbook is recalculated by an independent Excel formula engine and every key output is compared with an independent Python computation: tax, social insurance, overtime, absence, leave, end-of-service, training fund and compliance ratios. Retro tax/NOSI settlement gaps are now closed in sheet 32_RETRO_SETTLEMENT (totals per cycle). Test evidence is on 29_TEST_CERT."),
-        ("ROW", "حدود التحقق: لا يوجد Excel أو LibreOffice في بيئة البناء، لذلك لم يُفتح الملف في Excel نفسه. التحقق تم عبر محرك معادلات مطابق + فحص بنيوي "
-                "لكل جدول واسم معرف وقائمة تحقق وتنسيق شرطي. راجع 31_GAP_REGISTER للحدود المتبقية.",
-         "Verification limits: Excel/LibreOffice is not available in the build environment, so the file was not opened in Excel itself. Verification used a compatible formula engine "
-         "plus structural checks of every table, defined name, validation and conditional format. Remaining limits are listed on 31_GAP_REGISTER."),
+                 ("ROW", "أُعيد حساب المصنف بمحركين مستقلين: LibreOffice 26.8.3.1 (فتح فعلي وإعادة حساب وتصدير) ومحرك معادلات Excel في Python ('formulas')، ثم قُورنت كل الخلايا التي أنتجها الاثنان. وكل ناتج رئيسي يقابله حساب Python مستقل: الضريبة، التأمينات، الإضافي، الغياب، الإجازات، نهاية الخدمة، صندوق التدريب، نسب الامتثال. تسويات الأثر الرجعي في ورقة 32_RETRO_PAY. تفاصيل الاختبارات في 29_TEST_CERT.",
+         "The workbook is recalculated by two independent engines — LibreOffice 26.8.3.1 (real open, recalc and export) and the Python 'formulas' engine — and every cell both produced is compared. Each key output is also recomputed in plain Python: tax, social insurance, overtime, absence, leave, end-of-service, training fund and compliance ratios. Retroactive settlements are on 32_RETRO_PAY. Test evidence is on 29_TEST_CERT."),
+        ("ROW", "حدود التحقق: Excel 365 نفسه غير متاح في بيئة البناء بلا واجهة، لذلك لم يُفتح الملف داخل Excel. فُتح وأُعيد حسابه فعلياً في LibreOffice 26.8.3.1 "
+                "(0 خلية خطأ، وتصدير PDF)، مع محرك معادلات ثانٍ وفحص بنيوي لكل جدول واسم معرف وقائمة تحقق وتنسيق شرطي، وفحص بصري للشكل. راجع 31_GAP_REGISTER للحدود المتبقية.",
+         "Verification limits: Excel 365 itself is not available headless, so the file was not opened inside Excel. It was really opened and recalculated in LibreOffice 26.8.3.1 "
+         "(0 error cells, PDF exported), with a second formula engine, structural checks of every table, defined name, validation and conditional format, and a presentation audit. Remaining limits are listed on 31_GAP_REGISTER."),
         ("SECTION", "7. إخلاء مسئولية | Disclaimer"),
         ("ROW", "هذا نظام تشغيلي وليس استشارة قانونية. المعاملات المؤرخة مأخوذة من مصادر منشورة ومُعلَّم عليها بحالة التحقق (تمت مراجعة النص الرسمي / مصدر ثانوي / يحتاج مراجعة قانونية). "
                 "قبل الاستخدام في نزاع أو تدقيق حكومي، راجع النص في الجريدة الرسمية مع مستشارك القانوني. جميع بيانات الموظفين هنا وهمية للاختبار.",
@@ -467,7 +471,7 @@ def sheet_params(wb, reg):
             cell.alignment = Alignment(vertical="center", wrap_text=(cc in (2, 3, 6, 16)))
         if ver > 1:
             for cc in range(1, 17):
-                ws.cell(row=r, column=cc).fill = PatternFill("solid", fgColor="F7F7F7")
+                ws.cell(row=r, column=cc).fill = PatternFill("solid", fgColor="F2F2F2")
         r += 1
     last = r - 1
     make_table(ws, f"A4:P{last}", "tblParams")
@@ -507,7 +511,7 @@ def sheet_tax(wb, reg):
         # The tier ceilings live in 04_PARAMS only. This table reads them, so a
         # change to the law is made once and cannot drift between two copies.
         frm_cell = 0 if tier == 1 else f'=C{r-1}+P_EGP_MINOR_UNIT'
-        to_cell = f'=P_TAX_TIER{tier}_MAX' if tier < 6 else 999999999999
+        to_cell = f'=P_TAX_TIER{tier}_MAX'
         ws.cell(row=r, column=2, value=frm_cell).number_format = "#,##0.00"
         ws.cell(row=r, column=3, value=to_cell).number_format = "#,##0"
         ws.cell(row=r, column=4, value=label)
@@ -524,12 +528,13 @@ def sheet_tax(wb, reg):
 
     section(ws, tier_last + 2, "ثانياً: حدود الشرائح ونسبها لكل جدول | Brackets per tier", 8)
     hr = tier_last + 3
-    header_row(ws, hr, ["Tier", "Lower / من", "Upper / إلى", "Rate / النسبة", "الوصف / Description"], [10, 18, 18, 12, 50], 24)
+    header_row(ws, hr, ["Tier / الشريحة", "Lower / من", "Upper / إلى", "Rate / النسبة", "الوصف / Description"], [10, 18, 18, 12, 50], 24)
     r = hr + 1
     for tier, lo, hi, rate in spec.TAX_BRACKETS:
         ws.cell(row=r, column=1, value=tier)
         ws.cell(row=r, column=2, value=lo).number_format = "#,##0"
-        ws.cell(row=r, column=3, value=hi if hi < 1e11 else 999999999999).number_format = "#,##0"
+        ws.cell(row=r, column=3,
+                value=(hi if hi < 1e11 else '=P_TAX_TIER6_MAX')).number_format = "#,##0"
         ws.cell(row=r, column=4, value=rate).number_format = "0.0%"
         ws.cell(row=r, column=5, value=f"شريحة {int(rate*1000)/10}% للجزء من {lo:,.0f} إلى {hi:,.0f}" if hi < 1e11 else f"شريحة {int(rate*1000)/10}% لما زاد على {lo:,.0f}")
         for cc in range(1, 6):
@@ -703,14 +708,13 @@ def sheet_index(wb, reg):
     header_row(ws, 4, ["#", "الورقة / Sheet", "الطبقة / Layer", "الغرض / Purpose", "عدد الصفوف / Rows"], [6, 30, 14, 90, 14], 26)
     r = 5
     for i, name in enumerate(wb.sheetnames, start=1):
-        if name == "99_INDEX":
-            continue
+        # The index lists itself last: a map that omits its own sheet is not a map.
         ws.cell(row=r, column=1, value=i)
         c = ws.cell(row=r, column=2, value=name)
         c.hyperlink = f"#'{name}'!A1"
         c.font = Font(name=FONT_NAME, size=9, color="0563C1", underline="single")
         ws.cell(row=r, column=3, value=name[:2] if name[:2].isdigit() else "—")
-        purpose = {
+        purposes = {
             "00_READ_ME": "الدليل والمنهجية وإخلاء المسئولية | Guide, method, disclaimer",
             "01_CONTROL": "التاريخ والشركة واللغة ولقطة المعاملات والمؤشرات | Date, company, language, snapshot, KPIs",
             "02_LABELS": "قاموس المصطلحات ثلاثي الأوجه — كل مصطلح له Display حي يتبدل AR / EN / BILINGUAL | Three-view terminology dictionary, live DISPLAY per term",
@@ -750,7 +754,15 @@ def sheet_index(wb, reg):
             "34_PAY_RECON": "مطابقة الدفع والتوريد عبر الأطراف | Payment and remittance reconciliation",
             "35_PDPL": "سجلات حماية البيانات الشخصية (RoPA/اختراق/طلبات/DPO) | PDPL operational records (RoPA, breach, requests, DPO)",
             "37_CUSTODY_LOANS": "العهد والأصول والسلف والقروض كدورة حياة ومطابقة الاستقطاع | Asset custody, loans, instalments and the payroll tie-out",
-        }.get(name, "")
+            "38_ATTENDANCE": "بصمات الأجهزة — استيراد، وردية مشتقة، ومطابقة مع سجل الوقت والورديات | Device punches — import, derived shift, tie-out to the time ledger and roster",
+            "02A_VIEW_AR": "عرض عربي كامل لكل عمود في كل جدول (مرجع تحقق للترجمة) | Full Arabic view of every table column (translation check reference)",
+            "02B_VIEW_EN": "عرض إنجليزي كامل لكل عمود في كل جدول (مرجع تحقق للترجمة) | Full English view of every table column (translation check reference)",
+            "99_INDEX": "فهرس التنقل هذا — خريطة كل ورقة وطبقتها وغرضها | This navigation index — every sheet, its layer and purpose",
+        }
+        # A blank purpose is a phantom structure. Refuse to build instead.
+        if name not in purposes:
+            raise RuntimeError(f"99_INDEX: no purpose declared for sheet {name}")
+        purpose = purposes[name]
         ws.cell(row=r, column=4, value=purpose)
         try:
             target_last = max(int(wb[name].max_row), 50) + 200

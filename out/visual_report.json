@@ -1,0 +1,19 @@
+{
+  "sheets": 43,
+  "tables": 73,
+  "errors": 0,
+  "warnings": 0,
+  "findings": [],
+  "fills": {
+    "1F3864": 1024,
+    "EEF3FA": 52,
+    "2F5597": 107,
+    "EDEDED": 13599,
+    "FFF2CC": 2638,
+    "F2F2F2": 556,
+    "D9E2F3": 2
+  },
+  "fonts": {
+    "Calibri": 67148
+  }
+}

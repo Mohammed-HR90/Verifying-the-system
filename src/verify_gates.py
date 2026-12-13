@@ -16,7 +16,9 @@ import xlsxcalc  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "out", "EG_HRIS_v2026.1.xlsx")
-TMP = os.path.join(ROOT, "out", "_gate_test.xlsx")
+# One scratch file per process: two parallel gate runs once deleted each other's
+# mutant and the check crashed with FileNotFoundError instead of judging.
+TMP = os.path.join(ROOT, "out", f"_gate_test_{os.getpid()}.xlsx")
 
 OFF = ["MOD_PAYROLL", "MOD_TRAINING", "MOD_ISO30414", "MOD_EOSB", "MOD_WFP"]
 

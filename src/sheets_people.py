@@ -37,9 +37,11 @@ def sheet_company(wb, reg):
         ("ترخيص صناعي / Industrial licence (Law 15/2017)", "لا ينطبق", "قانون 15/2017", "No", "يؤثر على نظام المرضي الصناعي"),
         ("مجموعة التأمين / NOSI group", "المجموعة الأولى — القطاع الخاص", "قانون 148/2019", "Yes", "11% عامل / 18.75% صاحب عمل"),
         ("أيام العمل / Work week", "الأحد — الخميس", "لائحة تنظيم العمل", "Yes", "الجمعة والسبت راحة"),
-        ("ساعات العمل اليومية / Daily hours", "8", "قانون العمل م117", "Yes", "اقرأها من 04_PARAMS"),
-        ("بداية السنة المالية / Fiscal year start", "2026-01-01", "النظام المحاسبي", "Yes", ""),
-        ("نهاية السنة المالية / Fiscal year end", "2026-12-31", "النظام المحاسبي", "Yes", ""),
+        # A daily-hours figure and two fiscal dates are numbers/dates, not text:
+        # text here would make every downstream comparison silently wrong.
+        ("ساعات العمل اليومية / Daily hours", 8, "قانون العمل م117", "Yes", "اقرأها من 04_PARAMS"),
+        ("بداية السنة المالية / Fiscal year start", date(2026, 1, 1), "النظام المحاسبي", "Yes", ""),
+        ("نهاية السنة المالية / Fiscal year end", date(2026, 12, 31), "النظام المحاسبي", "Yes", ""),
         ("المدير المسئول / Authorised signatory", "أحمد مصطفى عبد الرحمن — مدير العمليات", "تفويض مجلس الإدارة", "Yes", ""),
         ("مسئول الموارد البشرية / HR owner", "منى كامل السيد — مدير الموارد البشرية", "الهيكل التنظيمي", "Yes", ""),
         ("البنك / Payroll bank", "البنك الأهلي المصري", "اتفاقية الرواتب", "Yes", ""),
@@ -52,11 +54,17 @@ def sheet_company(wb, reg):
         ("سياسة الخصوصية / Data privacy policy", "معتمدة — 2026-01-01", "قانون 151/2020", "Yes", "حماية بيانات العاملين"),
     ]
     r = 6
+    field_row = {}
     for a, b, c, d, e in profile:
+        field_row[a] = r
         ws.cell(row=r, column=1, value=a).font = Font(name=FONT_NAME, size=9, bold=True)
         v = ws.cell(row=r, column=2, value=b)
         v.fill = INPUT_FILL
         v.font = Font(name=FONT_NAME, size=9)
+        if isinstance(b, date):
+            v.number_format = "yyyy-mm-dd"
+        elif isinstance(b, (int, float)):
+            v.number_format = "#,##0"
         ws.cell(row=r, column=3, value=c).font = Font(name=FONT_NAME, size=8, italic=True)
         ws.cell(row=r, column=4, value=d).font = Font(name=FONT_NAME, size=8)
         ws.cell(row=r, column=5, value=e).font = Font(name=FONT_NAME, size=8, italic=True, color="595959")
@@ -64,6 +72,12 @@ def sheet_company(wb, reg):
             ws.cell(row=r, column=cc).border = BOX
             ws.cell(row=r, column=cc).alignment = Alignment(vertical="center", wrap_text=(cc == 5))
         r += 1
+
+    # The two statutory control records are addressed by name, not by a typed
+    # row number: compliance reads them, so a reordered profile cannot make the
+    # control read the wrong field.
+    reg["Company_UnionRecord"] = f"'07_COMPANY'!$B${field_row['اللجنة النقابية / Union committee']}"
+    reg["Company_NurseryRecord"] = f"'07_COMPANY'!$B${field_row['دار الحضانة / Nursery']}"
 
     r += 1
     section(ws, r, "ثانياً: الفروع ومواقع العمل | Branches & work sites", 8)
@@ -310,7 +324,11 @@ def sheet_employees(wb, reg):
         ws.cell(row=r, column=34, value=f'=IF(L{r}>AS_OF,0,DATEDIF(L{r},AS_OF,"y"))')
         ws.cell(row=r, column=35, value=f'=IF(M{r}="UNL","N/A",EDATE(L{r},P_PROBATION_MAX_MONTHS))')
         ws.cell(row=r, column=35).number_format = "yyyy-mm-dd"
-        ws.cell(row=r, column=36, value=f'=IF(M{r}="UNL",P_NOTICE_MONTHS*30,ROUND(P_NOTICE_MONTHS*30*0.5,0))')
+        # Both factors are dated parameters now: the calendar month (Art. 2)
+        # and the fixed-term notice factor. No bare number is left here.
+        ws.cell(row=r, column=36, value=(
+            f'=IF(M{r}="UNL",P_NOTICE_MONTHS*P_CALENDAR_DAYS_MONTH,'
+            f'ROUND(P_NOTICE_MONTHS*P_CALENDAR_DAYS_MONTH*P_NOTICE_FIXED_FACTOR,0))'))
         ws.cell(row=r, column=37, value=f'=IF(V{r}>=P_MIN_WAGE,"OK / مطابق","BREACH / أقل من الحد")')
         ws.cell(row=r, column=38, value=f'=IF(U{r}="PT4",0.5,1)')
         # Weekly scheduled hours are derived from the work pattern, never typed;
@@ -622,8 +640,9 @@ def sheet_timesheet(wb, reg):
                "ساعات فعلية / Worked", "إضافي نهار / OT day", "إضافي ليل / OT night", "تأخير (دقيقة) / Late",
                "غياب (ساعة) / Absent", "إجازة / Leave", "أجر الساعة / Hourly", "تكلفة الإضافي / OT cost",
                "تكلفة الغياب / Absence cost", "حالة / Flag", "الوردية / Shift",
-               "ليلية؟ / Night shift", "مقررة من السجل / Roster hours", "سلسلة غياب / Absence run"]
-    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24, 9, 9, 12, 10], 40)
+               "ليلية؟ / Night shift", "مقررة من السجل / Roster hours", "سلسلة غياب / Absence run",
+               "تخفيض م54 / Art.54 cut", "ساعات اليوم المخفضة / Payable hours"]
+    header_row(ws, 4, headers, [12, 11, 9, 10, 10, 10, 10, 10, 10, 8, 12, 12, 12, 24, 9, 9, 12, 10, 10, 12], 40)
     # Ordered by employee then date so the consecutive-absence run can be derived
     # row by row (Art. 166 deemed resignation); aggregates elsewhere are order-free.
     rows = sorted(spec2.timesheet(), key=lambda x: (x[0], x[1]))
@@ -653,19 +672,31 @@ def sheet_timesheet(wb, reg):
             f'=IF($O{r}="","",IF($C{r}="Rest",0,IFERROR(INDEX(Shift_Sched,MATCH($O{r},Shift_Code,0)),"")))'))
         ws.cell(row=r, column=18, value=(
             f'=IF($I{r}>0,IF(ROW()=5,1,IF(AND($A{r}=$A{r-1},$B{r}-$B{r-1}<=3),$R{r-1}+1,1)),0)'))
-        for cc in (11, 12, 13, 14, 15, 16, 17, 18):
+        # Art. 54: the reduced daily hour comes from the dated pregnancy window
+        # in 14_LEAVE, one row per day, so the ledger itself shows the shorter
+        # day instead of leaving it in a note. A day outside the window, or a
+        # woman with no pregnancy row, keeps the full scheduled hours.
+        ws.cell(row=r, column=19, value=(
+            f'=IF(T_MOD_MATERNITY<>1,0,SUMPRODUCT((MAT_RED_EMP=$A{r})*(MAT_RED_FROM<>"")'
+            f'*(MAT_RED_FROM<=$B{r})*(($B{r}<=MAT_RED_TO)+(MAT_RED_TO=""))*MAT_RED_CUT))'))
+        ws.cell(row=r, column=20, value=(
+            f'=IF($C{r}="Rest",0,MAX(0,$D{r}-$S{r}))'))
+        for cc in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
             ws.cell(row=r, column=cc).fill = CALC_FILL
             ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)
             ws.cell(row=r, column=cc).border = BOX
         ws.cell(row=r, column=15).alignment = Alignment(horizontal="center")
         ws.cell(row=r, column=16).alignment = Alignment(horizontal="center")
         ws.cell(row=r, column=17).number_format = "0.00"
+        ws.cell(row=r, column=19).number_format = "0.00"
+        ws.cell(row=r, column=20).number_format = "0.00"
         r += 1
     last = r - 1
-    make_table(ws, f"A4:R{last}", "tblTimesheet", style="TableStyleMedium4")
+    make_table(ws, f"A4:T{last}", "tblTimesheet", style="TableStyleMedium4")
     dv_list(ws, f"J5:J{last}", "=Leave_Code", "Leave type (blank = worked)")
     cf_formula(ws, f"N5:N{last}", f'N5="ABSENT"', RED)
     cf_formula(ws, f"N5:N{last}", f'N5="LEAVE"', AMBER)
+    cf_formula(ws, f"S5:S{last}", f'S5>0', AMBER)
     reg.update({
         "TS_Emp": f"'13_TIMESHEET'!$A$5:$A${last}",
         "TS_Date": f"'13_TIMESHEET'!$B$5:$B${last}",
@@ -681,6 +712,8 @@ def sheet_timesheet(wb, reg):
         "TS_RosterSched": f"'13_TIMESHEET'!$Q$5:$Q${last}",
         "TS_AbsRun": f"'13_TIMESHEET'!$R$5:$R${last}",
         "TS_Flag": f"'13_TIMESHEET'!$N$5:$N${last}",
+        "TS_Cut": f"'13_TIMESHEET'!$S$5:$S${last}",
+        "TS_PaySched": f"'13_TIMESHEET'!$T$5:$T${last}",
     })
     print_setup(ws)
     ws.freeze_panes = "C5"
@@ -785,6 +818,13 @@ def sheet_leave(wb, reg):
     cf_equal(ws, f"S5:S{last}", "OK / سليم", GREEN)
     cf_formula(ws, f"V5:V{last}", f'LEFT(V5,6)="EXCESS"', RED)
     cf_equal(ws, f"V5:V{last}", "OK / سليم", GREEN)
+    # Art. 54 caps maternity at three times in service: the count cell refuses a
+    # fourth entry instead of only flagging it afterwards. The ceiling is the
+    # dated parameter, never a literal 3.
+    dv_custom(ws, f"Y5:Y{last}", "Y5<=P_MATERNITY_MAX_TIMES",
+              "The law allows at most P_MATERNITY_MAX_TIMES maternity leaves in service (Art. 54). "
+              "The fourth request cannot be recorded here. / القانون يجيز ثلاث مرات وضع على الأكثر (م54)؛ "
+              "لا يمكن تسجيل طلب رابع في هذا العمود.")
     cf_formula(ws, f"Z5:Z{last}", 'LEFT(Z5,9)="EXCEEDED"', RED)
     cf_formula(ws, f"Z5:Z{last}", 'LEFT(Z5,6)="EXCESS"', RED)
     cf_equal(ws, f"Z5:Z{last}", "OK / سليم", GREEN)
@@ -984,5 +1024,74 @@ def sheet_leave(wb, reg):
          "the liability is that balance at the daily wage. Both tolerances are dated parameters and monthly days taken are "
          "inputs evidenced by leave records. The actuarial liability is computed by the section above: simple liability × factor (1+g)^t/(1+d)^t × (1-turnover) with the dated parameters (IAS19_SALARY_GROWTH, IAS19_DISCOUNT_RATE, IAS19_TURNOVER_RATE, IAS19_AVG_REMAINING_SERVICE); this proxy estimates the reporting liability, and a full actuarial valuation is still required for reporting. "
          "the current balance at today's wage.")
+
+    # ---- Art. 54 working-hour reduction (G-28) ------------------------------
+    r += 4
+    section(ws, r, "تخفيض ساعة العمل اليومية للحمل والوضع (م54): من الشهر السادس للحمل حتى ستة أشهر بعد الوضع | "
+                   "Daily working-hour reduction for pregnancy and maternity (Art. 54): from the sixth month of pregnancy to six months after delivery", 19)
+    r += 1
+    head = ["الموظف / Employee", "الاسم / Name", "بدء الحمل / Pregnancy start",
+            "تاريخ الوضع / Delivery date", "بداية التخفيض / Reduction from",
+            "نهاية التخفيض / Reduction to", "تخفيض ساعة/يوم / Hours cut",
+            "ساعات اليوم / Daily hours", "الحالة / Status"]
+    header_row(ws, r, head, [12, 26, 14, 14, 14, 14, 12, 13, 24], 30)
+    r += 1
+    red_first = r
+    demo_red = [(spec2.D(2026, 6, 1), spec2.D(2026, 12, 1)),
+                (spec2.D(2026, 9, 1), None),
+                (spec2.D(2025, 1, 5), spec2.D(2025, 6, 5))]
+    females = [e for e in spec2.EMPLOYEES if e[3] == "F"][:3]
+    for e, (preg, deliv) in zip(females, demo_red):
+        ws.cell(row=r, column=1, value=e[0])
+        ws.cell(row=r, column=2, value=f'=IFERROR(INDEX(Employee_NameAR,MATCH($A{r},Employee_ID,0)),"")')
+        c = ws.cell(row=r, column=3, value=preg)
+        c.number_format = "yyyy-mm-dd"
+        c.fill = INPUT_FILL
+        c = ws.cell(row=r, column=4, value=deliv)
+        c.number_format = "yyyy-mm-dd"
+        c.fill = INPUT_FILL
+        ws.cell(row=r, column=5, value=f'=IF($C{r}="","",EDATE($C{r},5))').number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=6, value=f'=IF($D{r}="","",EDATE($D{r},P_MATERNITY_REDUCE_POST_MONTHS))').number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=7, value=(
+            f'=IF(OR($C{r}="",T_MOD_MATERNITY<>1),0,P_MATERNITY_REDUCE_HOURS)')).number_format = "0.00"
+        ws.cell(row=r, column=8, value=f'=P_WORK_HOURS_DAY-$G{r}').number_format = "0.00"
+        ws.cell(row=r, column=9, value=(
+            f'=IF(T_MOD_MATERNITY<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF($C{r}="","NO DATA / بلا تاريخ حمل",'
+            f'IF(AS_OF<$E{r},"SCHEDULED / مجدول",'
+            f'IF($F{r}="","ONGOING / جارٍ",'
+            f'IF(AS_OF<=$F{r},"ACTIVE / ساري","ENDED / منتهي")))))'))
+        for cc in range(1, 10):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+            if cc >= 5:
+                cell.fill = CALC_FILL
+        r += 1
+    red_last = r - 1
+    # The daily ledger reads the window from these ranges, so the reduction is a
+    # data row per woman, never a number typed into 13_TIMESHEET.
+    reg.update({
+        "MAT_RED_EMP": f"'14_LEAVE'!$A${red_first}:$A${red_last}",
+        "MAT_RED_FROM": f"'14_LEAVE'!$E${red_first}:$E${red_last}",
+        "MAT_RED_TO": f"'14_LEAVE'!$F${red_first}:$F${red_last}",
+        "MAT_RED_CUT": f"'14_LEAVE'!$G${red_first}:$G${red_last}",
+    })
+    cf_equal(ws, f"I{red_first}:I{red_last}", "ACTIVE / ساري", GREEN)
+    cf_equal(ws, f"I{red_first}:I{red_last}", "SCHEDULED / مجدول", AMBER)
+    cf_equal(ws, f"I{red_first}:I{red_last}", "NO DATA / بلا تاريخ حمل", RED)
+    r += 1
+    note(ws, r, 30,
+         "المادة 54 تخفض ساعة عمل يومية من الشهر السادس للحمل حتى ستة أشهر بعد الوضع. "
+         "الجدول يقرأ تاريخ بدء الحمل وتاريخ الوضع لكل عاملة (مدخلات)، ويحسب بداية التخفيض EDATE(بدء الحمل, 5) "
+         "ونهايته EDATE(تاريخ الوضع, MATERNITY_REDUCE_POST_MONTHS)، وقيمة التخفيض من المعامل MATERNITY_REDUCE_HOURS، "
+         "فتصير ساعات اليوم = WORK_HOURS_DAY − التخفيض. الحالة تقارن تاريخ اليوم AS_OF بالنافذة، "
+         "وسطر بلا تاريخ حمل يُعرض NO DATA ولا يُعد سليماً. الصفوف الثلاثة بيانات تجريبية للاختبار. | "
+         "Art. 54 reduces the working day by one hour from the sixth month of pregnancy until six months after delivery. "
+         "The table reads each employee's pregnancy start and delivery date as inputs, computes the window from "
+         "EDATE(pregnancy,5) to EDATE(delivery, MATERNITY_REDUCE_POST_MONTHS), and takes the reduction from "
+         "MATERNITY_REDUCE_HOURS, so daily hours = WORK_HOURS_DAY minus the cut. Status compares AS_OF with the window; "
+         "a row with no pregnancy date shows NO DATA and is never counted as sound. The three rows are test data.")
+
     print_setup(ws)
     return ws

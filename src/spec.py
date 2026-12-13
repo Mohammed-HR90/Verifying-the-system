@@ -6,7 +6,7 @@ legal basis and source, so the workbook is bi-temporal and auditable.
 """
 from datetime import date
 
-WB_VERSION = "2026.1.13"
+WB_VERSION = "2026.1.16"
 
 # Sheets that are never wiped when the workbook is reused for another company:
 # the reference layer (laws, parameters, lists), the derived registers and the
@@ -134,7 +134,6 @@ TOGGLES = [
     ("MOD_MARTYRS_FUND", "صندوق الشهداء والمصابين 0.05%", "Martyrs & victims fund 0.05%", "Payroll", 1, "MOD_PAYROLL", 1, "Deduction", "Law 16/2018"),
     ("MOD_EMERGENCY_FUND", "صندوق الطوارئ 1%", "Emergency fund 1%", "Payroll", 1, "MOD_PAYROLL", 1, "Employer cost", "Law 156/2002"),
     ("MOD_TRAINING_FUND", "صندوق التدريب 0.25%", "Training fund 0.25%", "Payroll", 1, "MOD_PAYROLL", 1, "Employer cost", "Art. 21"),
-    ("MOD_LOANS", "السلف والقروض", "Loans & advances", "Reward", 1, "", 0, "Module", "Company policy"),
     ("MOD_ALIMONY", "خصم النفقة", "Alimony garnishee", "Payroll", 1, "", 1, "Deduction", "Law 1/2000"),
     ("MOD_FRINGE_BENEFIT", "المزايا العينية", "Fringe benefits", "Reward", 1, "", 0, "Module", "Art. 11"),
     ("MOD_PERFORMANCE", "إدارة الأداء", "Performance management", "Talent", 1, "", 0, "Module", "OKR / 9-box"),
@@ -227,6 +226,8 @@ P = [
      "قانون 91/2005 م8 كما عدل بالقانون 7/2024 — فوق 900,000 تُسحب شريحة 20% أيضاً", "https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf", D(2024, 3, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
     ("TAX_TIER5_MAX", "حد سحب شريحة 22.5% (1.2 مليون)", "Income level above which the 22.5% band is withdrawn", 1200000, "EGP/year",
      "قانون 91/2005 م8 كما عدل بالقانون 7/2024 — فوق 1,200,000 تُسحب شريحة 22.5% ويطبق 25% ثم 27.5%", "https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf", D(2024, 3, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
+    ("TAX_TIER6_MAX", "سقف هندسي لأعلى شريحة مفتوحة (لا سقف قانوني)", "Engineering ceiling for the open top tax band (no statutory cap)", 999999999999, "EGP/year",
+     "قانون 91/2005 م8 — أعلى شريحة بلا حد أعلى قانوني؛ هذا سقف إداري للجدول فقط وليس حكماً قانونياً", "https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf", D(2024, 3, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
     ("TAX_TOP_RATE", "أعلى سعر ضريبي", "Top marginal tax rate", 0.275, "ratio",
      "قانون 91/2005 م8 كما عدل بالقانون 7/2024 — 27.5% لما زاد على 1,200,000", "https://eta.gov.eg/sites/default/files/2024-03/law_no.7-2024.pdf", D(2024, 3, 1), D(9999, 12, 31), 1, "MOD_PAYROLL"),
     # Working time and leave (Law 14/2025)
@@ -258,6 +259,13 @@ P = [
      "قانون العمل 14/2025 م90", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_ONBOARDING"),
     ("NOTICE_MONTHS", "مهلة الإخطار للعقد غير محدد المدة", "Notice period (indefinite contract)", 3, "months",
      "قانون العمل 14/2025 م156", "https://drhisham.org/tax-law/%D9%82%D9%88%D8%A7%D9%86%D9%8A%D9%86-%D8%A3%D8%AE%D8%B1%D9%89-%D8%B0%D8%A7%D8%AA-%D8%B5%D9%84%D8%A9/%D9%82%D8%A7%D9%86%D9%88%D9%86-14-%D9%84%D8%B3%D9%86%D8%A9-2025", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_OFFBOARDING"),
+    # Calendar month and the fixed-term notice factor were bare literals (30
+    # and 0.5) inside the notice-days formula; they are dated rows now, so no
+    # formula carries a number that a legislative or policy change must edit.
+    ("CALENDAR_DAYS_MONTH", "أيام الشهر التقويمي لحساب المهلة", "Calendar days per month (notice arithmetic)", 30, "days",
+     "قانون العمل 14/2025 م2 — الشهر 30 يوماً؛ يُستخدم لتحويل مهلة الإخطار من شهور إلى أيام تقويمية", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_OFFBOARDING"),
+    ("NOTICE_FIXED_FACTOR", "معامل مهلة الإخطار للعقد محدد المدة", "Notice factor — fixed-term contract", 0.5, "ratio",
+     "قانون العمل 14/2025 م156 — مهلة الإخطار؛ والمعامل 0.5 افتراض تشغيلي للعقد محدد المدة يُراجع مع المستشار (مثل G-09)", "https://drhisham.org/tax-law/%D9%82%D9%88%D8%A7%D9%86%D9%8A%D9%86-%D8%A3%D8%AE%D8%B1%D9%89-%D8%B0%D8%A7%D8%AA-%D8%B5%D9%84%D8%A9/%D9%82%D8%A7%D9%86%D9%88%D9%86-14-%D9%84%D8%B3%D9%86%D8%A9-2025", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_OFFBOARDING"),
     ("LEAVE_YEAR1", "الإجازة السنوية — السنة الأولى", "Annual leave — first year", 15, "days/year",
      "قانون العمل 14/2025 م124", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_LEAVE_ENCASH"),
     ("LEAVE_YEAR2", "الإجازة السنوية — من السنة الثانية", "Annual leave — from second year", 21, "days/year",
@@ -291,6 +299,10 @@ P = [
     ("MATERNITY_DAYS", "إجازة الوضع", "Maternity leave", 120, "days",
      "قانون العمل 14/2025 م54", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_MATERNITY"),
     ("MATERNITY_MAX_TIMES", "أقصى عدد مرات لإجازة الوضع", "Maximum maternity leaves in service", 3, "times",
+     "قانون العمل 14/2025 م54", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_MATERNITY"),
+    ("MATERNITY_REDUCE_HOURS", "تخفيض ساعة العمل اليومية أثناء الحمل والوضع", "Daily working-hour reduction for pregnancy and maternity", 1, "hours/day",
+     "قانون العمل 14/2025 م54", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_MATERNITY"),
+    ("MATERNITY_REDUCE_POST_MONTHS", "مدة التخفيض بعد الوضع", "Reduction window after delivery", 6, "months",
      "قانون العمل 14/2025 م54", "https://www.eastlaws.com/legislation-full-text/ar/egypt/law/03-05-2025/no-14?id=2165366&sub=11404110&type=1", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_MATERNITY"),
     ("PATERNITY_DAYS", "إجازة الوضع للعامل (يوم المولود)", "Paternity leave (day of birth)", 1, "days",
      "قانون العمل 14/2025 م128", "http://fahmqanon.com/en/laws/14-2025/128", D(2025, 9, 1), D(9999, 12, 31), 1, "MOD_PATERNITY"),
@@ -522,15 +534,16 @@ GRADES = [
     ("G6", "الدرجة السادسة — مبتدئ", "Grade 6 — Entry", 100, 199, 6000, 9000),
 ]
 JOB_FAMILIES = [
-    ("EXEC", "القيادة التنفيذية", "Executive", "1"),
-    ("HR", "الموارد البشرية", "Human resources", "1"),
-    ("FIN", "المالية والمحاسبة", "Finance & accounting", "1"),
-    ("ENG", "الهندسة", "Engineering", "2"),
-    ("IT", "تقنية المعلومات", "Information technology", "2"),
-    ("OPS", "العمليات", "Operations", "2"),
-    ("SAL", "المبيعات", "Sales", "3"),
-    ("HSE", "السلامة والصحة المهنية", "Health, safety & environment", "3"),
-    ("ADM", "الشئون الإدارية", "Administration", "4"),
+    # ISCO-08 major group is a number, so it is stored as one.
+    ("EXEC", "القيادة التنفيذية", "Executive", 1),
+    ("HR", "الموارد البشرية", "Human resources", 1),
+    ("FIN", "المالية والمحاسبة", "Finance & accounting", 1),
+    ("ENG", "الهندسة", "Engineering", 2),
+    ("IT", "تقنية المعلومات", "Information technology", 2),
+    ("OPS", "العمليات", "Operations", 2),
+    ("SAL", "المبيعات", "Sales", 3),
+    ("HSE", "السلامة والصحة المهنية", "Health, safety & environment", 3),
+    ("ADM", "الشئون الإدارية", "Administration", 4),
 ]
 LEAVE_TYPES = [
     ("AL", "سنوية", "Annual", 1, 1),

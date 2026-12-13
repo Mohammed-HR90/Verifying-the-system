@@ -1,0 +1,76 @@
+
+=== [1/15] build: bui
+=== [1/15] build: build the workbook and/workspace/chats/5e10d/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:140: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:151: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignmentTraceback (most recent{
+  "version": "2026.1.16",
+  "built_utc": "2026-12-11T23:47:26Z",
+  "sheets": 43,
+  "tables": 73,
+  "validations": 34,
+  "conditional_formats": 69,
+  "defined_names": 555,
+  "formulas": 16727,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 699301,
+  "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
+  "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
+  "protected_copy_cells": {
+    "formulas_locked": 16727,
+    "editable_cells": 46952
+  }
+}
+--- build: PASS in 8.4s
+
+=== [2/15] seal: verify the tamper-evidence chain and seal this build
+seal: appended record 26 (new build) — 1820b5a7411b752d… (699,861 bytes), chain of 26 links verified
+--- seal: PASS in 0.0s
+
+=== [3/15] timestamp: RFC 3161 trusted timestamp, verified against the TSA certificate
+timestamp: VERIFIED — Dec 11 23:47:29 2026 GMT (Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert); record in out/timestamp.json
+--- timestamp: PASS in 0.4s
+
+=== [4/15] audit: independent atomic audit of the produced file
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 73   defined names: 555
+formulas : 16727   validations: 34   cond-formats: 69
+params   : 112 codes / 124 dated rows
+legal    : 109 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 16727 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38', '99']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula
+--- audit: PASS in 1.8s
+
+=== [5/15] visual: presentation audit: empty structures, palette, row heights, bi-lingual parity
+sheets=43 tables=73 fills=7 fonts=['Calibri']
+ERROR=0 WARN=0
+report -> out/visual_report.json
+--- visual: PASS in 2.9s
+
+=== [6/15] meta: cross-sheet keys, payroll identity, label parity, duplication, literal surface
+meta-audit out/EG_HRIS_v2026.1.xlsx: ERROR=0 WARN=0 INFO=20
+report -> out/meta_audit_report.json
+--- meta: PASS in 3.3s
+
+=== [7/15] mutation: prove the audit can fail on 14 injected defects
+[baseline] exit=0 errors=0 warnings=0
+  CAUGHT  F-params   <- param window gap
+  CAUGHT  F-params   <- param version numbering
+  CAUGHT  F-params   <- param loses its legal basis
+  CAUGHT  G-legal    <- duplicate legal id
+  CAUGHT  B-refs     <- formula points at a missing sheet
+  CAUGHT  B-refs     <- structured ref to a missing column
+  CAUGHT  A-names    <- defined name points at a missing sheet
+  CAUGHT  H-toggles  <- toggle dependency cycle
+  CAUGHT  H-toggles  <- toggle without a consumer
+  CAUGHT  K-qa       <- typed PASS in the QA audit
+  CAUGHT  L-citation <- cited article missing from the library
+  CAUGHT  L-citation <- article bound to the wrong law
+  CAUGHT  L-citation <- law number hidden inside a longer number
+  CAUGHT  A-tables   <- merged cell inside an Excel table
+
+MUTATION TEST PASSED: 14/14 injected defects caught, baseline clean

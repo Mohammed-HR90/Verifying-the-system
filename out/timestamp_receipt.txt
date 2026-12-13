@@ -1,6 +1,6 @@
-EG_HRIS_v2026.1.xlsx  sha256=26e37570e3caa01b6f87a2ef8bc6868aa462164e1f3d22ff97b694937cfa7f78
-freetsa.org (RFC 3161)  Dec  5 18:23:04 2026 GMT
-verified=True  Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/O=Free TSA/OU=TSA/description=This certificate digitally signs documents and time stamp requests made using the freetsa.org online services/CN=www.freetsa.org/emailAddress=busilezas@mailbox.org/L=Wuerzburg/C=DE/ST=Bayern' is not a CA cert
+EG_HRIS_v2026.1.xlsx  sha256=15e4a828dd8407c714025515fd6de72e947ed046e272a8c105443684bb1c980e
+DigiCert (RFC 3161)  Dec 13 12:36:13 2026 GMT
+verified=True  Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert
 
 Status info:
 Status: Granted.
@@ -9,15 +9,15 @@ Failure info: unspecified
 
 TST info:
 Version: 1
-Policy OID: tsa_policy1
+Policy OID: 2.16.840.1.114412.7.1
 Hash Algorithm: sha256
 Message data:
-    0000 - 26 e3 75 70 e3 ca a0 1b-6f 87 a2 ef 8b c6 86 8a   &.up....o.......
-    0010 - a4 62 16 4e 1f 3d 22 ff-97 b6 94 93 7c fa 7f 78   .b.N.=".....|..x
-Serial number: 0x0B16CFE0
-Time stamp: Dec  5 18:23:04 2026 GMT
+    0000 - 15 e4 a8 28 dd 84 07 c7-14 02 55 15 fd 6d e7 2e   ...(......U..m..
+    0010 - 94 7e d0 46 e2 72 a8 c1-05 44 36 84 bb 1c 98 0e   .~.F.r...D6.....
+Serial number: 0x4137CE9E2ABF8255489C61834CA836E8
+Time stamp: Dec 13 12:36:13 2026 GMT
 Accuracy: unspecified
-Ordering: yes
-Nonce: 0x6A2EBD049B6CE541
-TSA: DirName:/O=Free TSA/OU=TSA/description=This certificate digitally signs documents and time stamp requests made using the freetsa.org online services/CN=www.freetsa.org/emailAddress=busilezas@mailbox.org/L=Wuerzburg/C=DE/ST=Bayern
+Ordering: no
+Nonce: 0x213AD5635E5EB9FA
+TSA: unspecified
 Extensions:

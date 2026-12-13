@@ -5,10 +5,248 @@
   "checks": [
     {
       "case": "S0 intact",
+      "check": "C-01 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 31.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-01 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-02 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 31.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-02 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-03 meets requirement",
+      "pass": true,
+      "expected": ">= 2.0",
+      "actual": 2.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-03 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-04 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 31.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-04 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-05 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 31.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-05 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-06 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 14.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-06 status",
+      "pass": true,
+      "expected": "N/A",
+      "actual": "N/A"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-07 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 31.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-07 status",
+      "pass": true,
+      "expected": "N/A",
+      "actual": "N/A"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-08 population",
+      "pass": true,
+      "expected": "> 0",
+      "actual": 2.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-08 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-09 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-09 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-10 meets requirement",
+      "pass": true,
+      "expected": ">= 26.0",
+      "actual": 26.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-10 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-11 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-11 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-12 meets requirement",
+      "pass": true,
+      "expected": ">= 6.0",
+      "actual": 6.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-12 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-13 clean (weakest file)",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-13 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-14 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-15 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-16 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-16 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-17 status",
+      "pass": true,
+      "expected": "SCHEDULED",
+      "actual": "SCHEDULED"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-18 status",
+      "pass": true,
+      "expected": "SCHEDULED",
+      "actual": "SCHEDULED"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-19 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-19 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
       "check": "C-20 clean",
       "pass": true,
-      "expected": "0",
-      "actual": 0
+      "expected": 0,
+      "actual": 0.0
     },
     {
       "case": "S0 intact",
@@ -21,26 +259,12 @@
       "case": "S0 intact",
       "check": "C-21 clean",
       "pass": true,
-      "expected": "0",
-      "actual": 0
+      "expected": 0,
+      "actual": 0.0
     },
     {
       "case": "S0 intact",
       "check": "C-21 status",
-      "pass": true,
-      "expected": "COMPLIANT",
-      "actual": "COMPLIANT"
-    },
-    {
-      "case": "S0 intact",
-      "check": "C-11 clean",
-      "pass": true,
-      "expected": "0",
-      "actual": 0
-    },
-    {
-      "case": "S0 intact",
-      "check": "C-11 status",
       "pass": true,
       "expected": "COMPLIANT",
       "actual": "COMPLIANT"
@@ -171,9 +395,618 @@
       "pass": true,
       "expected": "MOD_OFFBOARDING -> N",
       "actual": "MOD_OFFBOARDING -> N"
+    },
+    {
+      "case": "S5 work-regulations policy lapsed",
+      "check": "C-02 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S5 work-regulations policy lapsed",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S5 work-regulations policy lapsed",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S5 work-regulations policy lapsed",
+      "check": "injected",
+      "pass": true,
+      "expected": "POL-012 policy end -> 2020-01-01",
+      "actual": "POL-012 policy end -> 2020-01-01"
+    },
+    {
+      "case": "S6 disability quota shortfall",
+      "check": "C-03 counts it",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S6 disability quota shortfall",
+      "check": "C-03 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S6 disability quota shortfall",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S6 disability quota shortfall",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S6 disability quota shortfall",
+      "check": "injected",
+      "pass": true,
+      "expected": "PWD EMP-006 Y -> N",
+      "actual": "PWD EMP-006 Y -> N"
+    },
+    {
+      "case": "S7 expat quota exceeded",
+      "check": "C-08 counts it",
+      "pass": true,
+      "expected": 4,
+      "actual": 4.0
+    },
+    {
+      "case": "S7 expat quota exceeded",
+      "check": "C-08 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S7 expat quota exceeded",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S7 expat quota exceeded",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S7 expat quota exceeded",
+      "check": "injected",
+      "pass": true,
+      "expected": "nationality EG -> SD: ['EMP-001', 'EMP-002']",
+      "actual": "nationality EG -> SD: ['EMP-001', 'EMP-002']"
+    },
+    {
+      "case": "S8 below minimum wage",
+      "check": "C-09 counts it",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S8 below minimum wage",
+      "check": "C-09 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S8 below minimum wage",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S8 below minimum wage",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S8 below minimum wage",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-005 active pay row 13: gross -> 1000",
+      "actual": "EMP-005 active pay row 13: gross -> 1000"
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "C-13 counts it",
+      "pass": true,
+      "expected": "< 0.95",
+      "actual": 0.875
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "C-13 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "EMP-001 dossier status",
+      "pass": true,
+      "expected": "PARTIAL / جزئي",
+      "actual": "PARTIAL / جزئي"
+    },
+    {
+      "case": "S9 weakened dossier",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-001 document D01 -> N (7 of 8)",
+      "actual": "EMP-001 document D01 -> N (7 of 8)"
+    },
+    {
+      "case": "S10 retention policy lapsed",
+      "check": "C-14 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S10 retention policy lapsed",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S10 retention policy lapsed",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S10 retention policy lapsed",
+      "check": "injected",
+      "pass": true,
+      "expected": "POL-007 policy end -> 2020-01-01",
+      "actual": "POL-007 policy end -> 2020-01-01"
+    },
+    {
+      "case": "S11 harassment policy lapsed",
+      "check": "C-15 counts it",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S11 harassment policy lapsed",
+      "check": "C-15 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S11 harassment policy lapsed",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S11 harassment policy lapsed",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S11 harassment policy lapsed",
+      "check": "injected",
+      "pass": true,
+      "expected": "POL-011 policy end -> 2020-01-01",
+      "actual": "POL-011 policy end -> 2020-01-01"
+    },
+    {
+      "case": "S12 sick entitlement exceeded",
+      "check": "C-16 counts it",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S12 sick entitlement exceeded",
+      "check": "C-16 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S12 sick entitlement exceeded",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S12 sick entitlement exceeded",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S12 sick entitlement exceeded",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-001 sick days taken -> 400 (entitlement 360)",
+      "actual": "EMP-001 sick days taken -> 400 (entitlement 360)"
+    },
+    {
+      "case": "S13 part-time hourly floor",
+      "check": "C-19 counts it",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S13 part-time hourly floor",
+      "check": "C-19 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S13 part-time hourly floor",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S13 part-time hourly floor",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S13 part-time hourly floor",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-031 part-time basic 8000 -> 1000",
+      "actual": "EMP-031 part-time basic 8000 -> 1000"
+    },
+    {
+      "case": "S14 no staff",
+      "check": "C-01 counts it",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S14 no staff",
+      "check": "C-01 status",
+      "pass": true,
+      "expected": "N/A",
+      "actual": "N/A"
+    },
+    {
+      "case": "S14 no staff",
+      "check": "injected",
+      "pass": true,
+      "expected": "31 employees Active -> Inactive",
+      "actual": "31 employees Active -> Inactive"
+    },
+    {
+      "case": "S15 training fund switched off",
+      "check": "C-04 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S15 training fund switched off",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S15 training fund switched off",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S15 training fund switched off",
+      "check": "injected",
+      "pass": true,
+      "expected": "MOD_TRAINING_FUND -> N",
+      "actual": "MOD_TRAINING_FUND -> N"
+    },
+    {
+      "case": "S16 emergency fund switched off",
+      "check": "C-05 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S16 emergency fund switched off",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S16 emergency fund switched off",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S16 emergency fund switched off",
+      "check": "injected",
+      "pass": true,
+      "expected": "MOD_EMERGENCY_FUND -> N",
+      "actual": "MOD_EMERGENCY_FUND -> N"
+    },
+    {
+      "case": "S17 fund thresholds above headcount",
+      "check": "C-04 status",
+      "pass": true,
+      "expected": "N/A",
+      "actual": "N/A"
+    },
+    {
+      "case": "S17 fund thresholds above headcount",
+      "check": "C-05 status",
+      "pass": true,
+      "expected": "N/A",
+      "actual": "N/A"
+    },
+    {
+      "case": "S17 fund thresholds above headcount",
+      "check": "injected",
+      "pass": true,
+      "expected": "TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40",
+      "actual": "TRAINING_FUND_THRESHOLD 30 -> 40; EMERGENCY_FUND_THRESHOLD 30 -> 40"
+    },
+    {
+      "case": "S18 nursery threshold reached",
+      "check": "C-06 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S18 nursery threshold reached",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S18 nursery threshold reached",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S18 nursery threshold reached",
+      "check": "injected",
+      "pass": true,
+      "expected": "NURSERY_THRESHOLD_FEMALES 100 -> 10",
+      "actual": "NURSERY_THRESHOLD_FEMALES 100 -> 10"
+    },
+    {
+      "case": "S19 nursery recorded",
+      "check": "C-06 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S19 nursery recorded",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S19 nursery recorded",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S19 nursery recorded",
+      "check": "injected",
+      "pass": true,
+      "expected": "NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01",
+      "actual": "NURSERY_THRESHOLD_FEMALES 100 -> 10; دار الحضانة لا ينطبق (أقل من 100 عاملة) -> عقد ساري مع دار حضانة — 2026-01-01"
+    },
+    {
+      "case": "S20 union threshold reached",
+      "check": "C-07 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S20 union threshold reached",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S20 union threshold reached",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S20 union threshold reached",
+      "check": "injected",
+      "pass": true,
+      "expected": "UNION_THRESHOLD 50 -> 20",
+      "actual": "UNION_THRESHOLD 50 -> 20"
+    },
+    {
+      "case": "S21 committee recorded",
+      "check": "C-07 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S21 committee recorded",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S21 committee recorded",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S21 committee recorded",
+      "check": "injected",
+      "pass": true,
+      "expected": "UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01",
+      "actual": "UNION_THRESHOLD 50 -> 20; اللجنة النقابية غير قائمة -> قائمة — محضر تشكيل 2026-02-01"
+    },
+    {
+      "case": "S22 increment pay version closed",
+      "check": "C-10 requirement",
+      "pass": true,
+      "expected": 25,
+      "actual": 25.0
+    },
+    {
+      "case": "S22 increment pay version closed",
+      "check": "C-10 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S22 increment pay version closed",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S22 increment pay version closed",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S22 increment pay version closed",
+      "check": "injected",
+      "pass": true,
+      "expected": "pay row 6 (EMP-001 v2) closed at 2020-01-01",
+      "actual": "pay row 6 (EMP-001 v2) closed at 2020-01-01"
+    },
+    {
+      "case": "S23 injury reported late",
+      "check": "C-12 counts it",
+      "pass": true,
+      "expected": 5,
+      "actual": 5.0
+    },
+    {
+      "case": "S23 injury reported late",
+      "check": "C-12 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S23 injury reported late",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S23 injury reported late",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S23 injury reported late",
+      "check": "injected",
+      "pass": true,
+      "expected": "INC-001 reported within 48h Y -> N",
+      "actual": "INC-001 reported within 48h Y -> N"
+    },
+    {
+      "case": "S24 date past both deadlines",
+      "check": "C-17 status",
+      "pass": true,
+      "expected": "DUE — verify payment",
+      "actual": "DUE — verify payment"
+    },
+    {
+      "case": "S24 date past both deadlines",
+      "check": "C-18 status",
+      "pass": true,
+      "expected": "DUE — verify payment",
+      "actual": "DUE — verify payment"
+    },
+    {
+      "case": "S24 date past both deadlines",
+      "check": "injected",
+      "pass": true,
+      "expected": "AS_OF 2026-11-29 00:00:00 -> 2027-01-31",
+      "actual": "AS_OF 2026-11-29 00:00:00 -> 2027-01-31"
     }
   ],
-  "passed": 23,
-  "total": 23,
+  "passed": 142,
+  "total": 142,
   "result": "PASS"
 }

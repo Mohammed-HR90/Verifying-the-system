@@ -1,8 +1,8 @@
 {
   "engine": "formulas 1.3.4",
-  "calculation_seconds": 122.3,
-  "nodes": 49907,
-  "cells_captured": 48861,
+  "calculation_seconds": 196.9,
+  "nodes": 52729,
+  "cells_captured": 51664,
   "error_cells": 0,
   "errors_sample": [],
   "checks": [
@@ -144,7 +144,7 @@
     },
     {
       "id": "V24",
-      "desc": "G-07: retro Δ tax and Δ NOSI = independent recomputation per version",
+      "desc": "G-07: retro Delta tax and Delta NOSI = independent recomputation per version",
       "pass": true,
       "expected": "4 rows, tax and NOSI differ by 0",
       "actual": "tax problems=0, NOSI problems=0",
@@ -179,7 +179,7 @@
       "desc": "Compliance register resolves",
       "pass": true,
       "expected": ">=16 valid",
-      "actual": "18 rows",
+      "actual": "21 rows",
       "method": "17_COMPLIANCE"
     },
     {
@@ -368,7 +368,7 @@
     },
     {
       "id": "V39",
-      "desc": "LAMBDA name(s) TAX, NOSI, EOS_LOOKUP are defined and never called from a worksheet formula (the engine-safe copy stays value-identical)",
+      "desc": "LAMBDA name(s) (none) are defined and never called from a worksheet formula (the engine-safe copy stays value-identical)",
       "pass": true,
       "expected": 0,
       "actual": 0,
@@ -394,23 +394,23 @@
       "id": "V42",
       "desc": "G-06: both language views cover every label and every table column",
       "pass": true,
-      "expected": "64 labels, 795 table columns",
-      "actual": "AR 795 / EN 795 columns, 64 labels, problems=0",
+      "expected": "64 labels, 797 table columns",
+      "actual": "AR 797 / EN 797 columns, 64 labels, problems=0",
       "method": "02A_VIEW_AR + 02B_VIEW_EN vs every table"
     },
     {
       "id": "V43",
       "desc": "SCD2: every parameter code has non-overlapping, gapless windows and one live row at AS_OF",
       "pass": true,
-      "expected": "122 rows / 110 codes, 0 overlap, 0 gap, 1 live each",
-      "actual": "110 codes, problems=0",
+      "expected": "127 rows / 115 codes, 0 overlap, 0 gap, 1 live each",
+      "actual": "115 codes, problems=0",
       "method": "04_PARAMS H/I/J vs AS_OF"
     },
     {
       "id": "V44",
       "desc": "Every parameter code is consumed by a formula, or on the frozen G-29 allowlist",
       "pass": true,
-      "expected": "110 codes, 0 orphan outside the 0-code allowlist",
+      "expected": "115 codes, 0 orphan outside the 0-code allowlist",
       "actual": "0 known orphan, new=0",
       "method": "04_PARAMS vs all formulas + defined names"
     },
@@ -426,7 +426,7 @@
       "id": "V46",
       "desc": "every editable cell is covered by the reset map: a named table column or a free-input range",
       "pass": true,
-      "expected": "2633 input cells: 2586 in tables, 47 listed outside tables, 0 uncovered",
+      "expected": "2638 input cells: 2585 in tables, 53 listed outside tables, 0 uncovered",
       "actual": "uncovered=0 declared-but-not-input=0 count_bad=0",
       "method": "40_COMPANY_RESET tblResetFreeInputs vs every input-filled cell"
     },
@@ -445,10 +445,18 @@
       "expected": "6 grades, average and headcount match the live pay rows",
       "actual": "6 grades, problems=0",
       "method": "08_ORG grade matrix vs 12_PAY_HISTORY Pay_Total/Pay_Active + 09_EMPLOYEES"
+    },
+    {
+      "id": "V49",
+      "desc": "Art. 54: the reduced daily hour reaches the daily ledger inside the dated window only",
+      "pass": true,
+      "expected": "3 dated pregnancies, 23 reduced ledger rows, 0 mismatch",
+      "actual": "windows=3, reduced=23, problems=0",
+      "method": "14_LEAVE pregnancy/delivery inputs + 04_PARAMS snapshot vs 13_TIMESHEET S:T"
     }
   ],
-  "checks_passed": 55,
-  "checks_total": 55,
+  "checks_passed": 56,
+  "checks_total": 56,
   "payroll_rows": 31,
   "payroll_sample": [
     {

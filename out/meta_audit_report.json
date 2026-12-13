@@ -1,0 +1,86 @@
+{
+  "ERROR": [],
+  "WARN": [],
+  "INFO": [
+    {
+      "area": "keys",
+      "msg": "employees: 31 unique codes"
+    },
+    {
+      "area": "refs",
+      "msg": "10_CONTRACTS: 31 keys, 0 orphan"
+    },
+    {
+      "area": "refs",
+      "msg": "11_ASSIGNMENTS: 31 keys, 0 orphan"
+    },
+    {
+      "area": "refs",
+      "msg": "12_PAY_HISTORY: 31 keys, 0 orphan"
+    },
+    {
+      "area": "refs",
+      "msg": "13_TIMESHEET: 31 keys, 0 orphan"
+    },
+    {
+      "area": "refs",
+      "msg": "14_LEAVE: 31 keys, 0 orphan"
+    },
+    {
+      "area": "refs",
+      "msg": "15_PAYROLL: 31 keys, 0 orphan"
+    },
+    {
+      "area": "math",
+      "msg": "15_PAYROLL: net identity holds on 31 rows"
+    },
+    {
+      "area": "literals",
+      "msg": "formula literals other than 0/1: 4103 in 43 sheets"
+    },
+    {
+      "area": "literals",
+      "msg": "13_TIMESHEET: 1372 e.g. [('A1', '10'), ('A1', '10'), ('R5', '5'), ('R5', '3')]"
+    },
+    {
+      "area": "literals",
+      "msg": "09_EMPLOYEES: 841 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "38_ATTENDANCE: 685 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "14_LEAVE: 204 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "15_PAYROLL: 161 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "33_PAY_RUNS: 101 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "32_RETRO_PAY: 88 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
+      "msg": "29_TEST_CERT: 83 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "index",
+      "msg": "99_INDEX lists all 43 sheets with a purpose"
+    },
+    {
+      "area": "stale",
+      "msg": "no claim contradicts the available engines"
+    },
+    {
+      "area": "charset",
+      "msg": "Arabic and Latin letters only; no other script"
+    }
+  ]
+}

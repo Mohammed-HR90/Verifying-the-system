@@ -348,6 +348,7 @@ def main():
     wl = wb["18_LEGAL"]
     h = {wl.cell(4, c).value: c for c in range(1, wl.max_column + 1)}
     ids, seen = [], {}
+    seen_pair = {}
     l_lo, l_hi = bounds("18_LEGAL", "tblLegal")
     for r in range(l_lo, l_hi + 1):
         lid = wl.cell(r, h["الكود / ID"]).value
@@ -368,6 +369,13 @@ def main():
         ver = wl.cell(r, h["حالة التحقق / Verification"]).value
         if not ver:
             add("ERROR", "G-legal", f"{lid}: no verification status")
+        pair = (str(wl.cell(r, h["التشريع عربي / Instrument AR"]).value or "").strip(),
+                str(wl.cell(r, h["المادة / Article"]).value or "").strip())
+        if pair in seen_pair:
+            add("ERROR", "G-legal",
+                f"{lid}: duplicate instrument/article {pair} (rows {seen_pair[pair]} and {r})")
+        else:
+            seen_pair[pair] = r
 
     # ---------- L. every citation is bound to its instrument and article ----------
     # The old check pooled every article number in the library, so "م121" was
@@ -472,6 +480,17 @@ def main():
             continue
         toggle_rows.append((r, code, wt.cell(r, dep).value, wt.cell(r, gate).value))
     tcodes = {c for _, c, _, _ in toggle_rows}
+    # one code, one row: the effective gate is INDEX/MATCH, so a duplicate code
+    # silently resolves to its first row and its dependency is never read.
+    # MOD_LOANS shipped twice, the first copy without MOD_PAYROLL.
+    seen_code = {}
+    for r, code, _, _ in toggle_rows:
+        if code in seen_code:
+            add("ERROR", "H-toggles",
+                f"{code}: duplicate toggle row (rows {seen_code[code]} and {r}); "
+                "the gate would read the first copy only")
+        else:
+            seen_code[code] = r
     for r, code, depv, g in toggle_rows:
         if depv and depv not in tcodes:
             add("ERROR", "H-toggles", f"{code}: depends on unknown flag {depv!r}")

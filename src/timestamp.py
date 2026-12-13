@@ -38,9 +38,26 @@ TSACERT = os.path.join(OUT, "tsa.crt")
 RECORD = os.path.join(OUT, "timestamp.json")
 RECEIPT = os.path.join(OUT, "timestamp_receipt.txt")
 
-TSA_URL = "https://freetsa.org/tsr"
-TSA_CACERT_URL = "https://freetsa.org/files/cacert.pem"
-TSA_CERT_URL = "https://freetsa.org/files/tsa.crt"
+TOKEN = os.path.join(OUT, "tsa_token.der")
+
+# Public RFC 3161 authorities, each with the root that signs its tokens. More
+# than one because a single authority is a single point of failure: freetsa.org
+# answered every query with an HTTP 500 on 2026-12-10 while DigiCert granted the
+# same query, so a timestamp must not depend on one server being up. The reply is
+# verified against the pinned root before it is accepted, so a fallback cannot
+# weaken the proof.
+TSA_CANDIDATES = [
+    {"name": "DigiCert (RFC 3161)",
+     # Port 443 to this host was unreachable while 80 answered; the proof is the
+     # signed token verified against the pinned root, not the transport.
+     "url": "http://timestamp.digicert.com",
+     "ca_url": "https://cacerts.digicert.com/DigiCertTrustedRootG4.crt",
+     "ca_der": True},
+    {"name": "freetsa.org (RFC 3161)",
+     "url": "https://freetsa.org/tsr",
+     "ca_url": "https://freetsa.org/files/cacert.pem",
+     "ca_der": False},
+]
 
 
 def digest(path):
@@ -66,23 +83,62 @@ def verify_local():
     return ok, detail
 
 
+def _fetch_ca(curl, tsa):
+    """Download the authority's root and store it as PEM; False on failure."""
+    raw = CACERT + ".download"
+    res = subprocess.run([curl, "-sS", "--max-time", "60", tsa["ca_url"], "-o", raw],
+                         capture_output=True)
+    if res.returncode != 0 or not os.path.exists(raw) or os.path.getsize(raw) < 100:
+        return False
+    if tsa["ca_der"]:
+        conv = _run(["openssl", "x509", "-inform", "DER", "-in", raw, "-out", CACERT])
+        os.remove(raw)
+        return conv.returncode == 0
+    shutil.move(raw, CACERT)
+    return True
+
+
 def request_timestamp():
-    """Ask the TSA to sign the workbook's imprint; returns (ok, detail)."""
+    """Ask a TSA to sign the workbook's imprint; returns (authority, detail).
+
+    The first authority that returns a granted token which verifies against its
+    own pinned root wins. A reply that is an error page, a token that does not
+    verify, or a root that cannot be fetched is a reason to try the next one,
+    never a reason to accept a weaker proof.
+    """
     res = _run(["openssl", "ts", "-query", "-data", WORKBOOK, "-sha256", "-cert", "-out", TSQ])
     if res.returncode != 0:
-        return False, f"query failed: {res.stderr.strip()[:200]}"
+        return None, f"query failed: {res.stderr.strip()[:200]}"
     curl = shutil.which("curl")
     if not curl:
-        return False, "curl is not installed"
-    with open(TSR, "wb") as out:
-        res = subprocess.run([curl, "-sS", "--max-time", "60", "-H", "Content-Type: application/timestamp-query",
-                              "--data-binary", f"@{TSQ}", TSA_URL], stdout=out, stderr=subprocess.PIPE)
-    if res.returncode != 0 or os.path.getsize(TSR) < 100:
-        return False, f"TSA request failed: {res.stderr.decode('utf-8', 'ignore').strip()[:200]}"
-    for path, url in ((CACERT, TSA_CACERT_URL), (TSACERT, TSA_CERT_URL)):
-        if not os.path.exists(path):
-            subprocess.run([curl, "-sS", "--max-time", "60", url, "-o", path], capture_output=True)
-    return True, os.path.basename(TSR)
+        return None, "curl is not installed"
+    problems = []
+    for tsa in TSA_CANDIDATES:
+        for stale in (TSR, CACERT, TSACERT, TOKEN):
+            if os.path.exists(stale):
+                os.remove(stale)
+        with open(TSR, "wb") as out:
+            res = subprocess.run([curl, "-sS", "--max-time", "60", "-H", "Content-Type: application/timestamp-query",
+                                  "--data-binary", f"@{TSQ}", tsa["url"]], stdout=out, stderr=subprocess.PIPE)
+        if res.returncode != 0 or os.path.getsize(TSR) < 100:
+            problems.append(f"{tsa['name']}: request failed")
+            continue
+        # An HTTP error page is not a token; extract the one the reply carries.
+        if _run(["openssl", "ts", "-reply", "-in", TSR, "-token_out", "-out", TOKEN]).returncode != 0:
+            problems.append(f"{tsa['name']}: reply carries no token")
+            continue
+        if _run(["openssl", "pkcs7", "-inform", "DER", "-in", TOKEN,
+                 "-print_certs", "-out", TSACERT]).returncode != 0:
+            problems.append(f"{tsa['name']}: token certificates unreadable")
+            continue
+        if not _fetch_ca(curl, tsa):
+            problems.append(f"{tsa['name']}: root certificate not fetched")
+            continue
+        ok, detail = verify_local()
+        if ok:
+            return tsa["name"], detail
+        problems.append(f"{tsa['name']}:" + detail)
+    return None, "; ".join(problems)
 
 
 def info():
@@ -108,17 +164,20 @@ def main():
 
     fresh = record.get("file_sha256") != current
     obtained = False
+    tsa_name = record.get("tsa", "")
     if fresh:
-        ok, detail = request_timestamp()
-        obtained = ok
-        if not ok:
+        authority, detail = request_timestamp()
+        obtained = authority is not None
+        if authority:
+            tsa_name = authority
+        else:
             print(f"timestamp: could not obtain a timestamp for this build ({detail})")
     ok, detail = verify_local()
     status = "VERIFIED" if ok else "FAILED"
     record = {
         "file": os.path.basename(WORKBOOK),
         "file_sha256": current,
-        "tsa": "freetsa.org (RFC 3161)",
+        "tsa": tsa_name or "none",
         "timestamp_utc": info() if ok else "",
         "obtained_this_run": obtained,
         "verified": ok,

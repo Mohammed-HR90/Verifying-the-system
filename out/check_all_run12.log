@@ -1,0 +1,193 @@
+
+=== [1/17] build: build the workbook and its structural audit
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:164: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:175: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+{
+  "version": "2026.1.16",
+  "built_utc": "2026-12-12T10:30:31Z",
+  "sheets": 43,
+  "tables": 73,
+  "validations": 34,
+  "conditional_formats": 69,
+  "defined_names": 555,
+  "formulas": 17226,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 709217,
+  "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
+  "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
+  "protected_copy_cells": {
+    "formulas_locked": 17226,
+    "editable_cells": 48134
+  }
+}
+--- build: PASS in 8.9s
+
+=== [2/17] seal: verify the tamper-evidence chain and seal this build
+seal: appended record 31 (new build) — ce9c1016b704a9a0… (709,767 bytes), chain of 31 links verified
+--- seal: PASS in 0.0s
+
+=== [3/17] timestamp: RFC 3161 trusted timestamp, verified against the TSA certificate
+timestamp: VERIFIED — Dec 12 10:30:35 2026 GMT (Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert); record in out/timestamp.json
+--- timestamp: PASS in 0.4s
+
+=== [4/17] audit: independent atomic audit of the produced file
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 73   defined names: 555
+formulas : 17226   validations: 34   cond-formats: 69
+params   : 112 codes / 124 dated rows
+legal    : 109 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 17226 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38', '99']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula
+--- audit: PASS in 2.1s
+
+=== [5/17] visual: presentation audit: empty structures, palette, row heights, bi-lingual parity
+sheets=43 tables=73 fills=7 fonts=['Calibri']
+ERROR=0 WARN=0
+report -> out/visual_report.json
+--- visual: PASS in 3.1s
+
+=== [6/17] meta: cross-sheet keys, payroll identity, label parity, duplication, literal surface
+meta-audit out/EG_HRIS_v2026.1.xlsx: ERROR=0 WARN=0 INFO=20
+report -> out/meta_audit_report.json
+--- meta: PASS in 3.7s
+
+=== [7/17] empty: empty tables, header-only columns, dead names, blank dropdowns, placeholders
+empty_tables=0
+header_without_data=0
+dead_names=0
+empty_list_sources=0
+placeholder_text=0
+result=PASS
+--- empty: PASS in 1.3s
+
+=== [8/17] empty_meta: prove the empty-structure audit catches 5 planted defects and never cries wolf
+negative control (clean copy): PASS
+empty_tables: caught
+header_without_data: caught
+dead_names: caught
+empty_list_sources: caught
+placeholder_text: caught
+workspace file untouched: True
+empty-audit meta: PASS
+--- empty_meta: PASS in 13.7s
+
+=== [9/17] mutation: prove the audit can fail on 14 injected defects
+[baseline] exit=0 errors=0 warnings=0
+  CAUGHT  F-params   <- param window gap
+  CAUGHT  F-params   <- param version numbering
+  CAUGHT  F-params   <- param loses its legal basis
+  CAUGHT  G-legal    <- duplicate legal id
+  CAUGHT  B-refs     <- formula points at a missing sheet
+  CAUGHT  B-refs     <- structured ref to a missing column
+  CAUGHT  A-names    <- defined name points at a missing sheet
+  CAUGHT  H-toggles  <- toggle dependency cycle
+  CAUGHT  H-toggles  <- toggle without a consumer
+  CAUGHT  K-qa       <- typed PASS in the QA audit
+  CAUGHT  L-citation <- cited article missing from the library
+  CAUGHT  L-citation <- article bound to the wrong law
+  CAUGHT  L-citation <- law number hidden inside a longer number
+  CAUGHT  A-tables   <- merged cell inside an Excel table
+
+MUTATION TEST PASSED: 14/14 injected defects caught, baseline clean
+--- mutation: PASS in 60.1s
+
+=== [10/17] verify: full recalculation with an independent engine
+  0%|          | 0/1231 [00:00<?, ?it/s] 34%|███▍      | 417/1231 [00:00<00:00, 4167.94it/s] 68%|██████▊   | 834/1231 [00:00<00:00, 4046.84it/s]100%|██████████| 1231/1231 [00:00<00:00, 3962.11it/s]
+engine calculated 51165 nodes in 118.8s; captured 50115 cells
+{
+  "engine": "formulas 1.3.4",
+  "calculation_seconds": 118.8,
+  "nodes": 51165,
+  "cells_captured": 50115,
+  "error_cells": 0,
+  "errors_sample": [],
+  "checks_passed": 55,
+  "checks_total": 55,
+  "payroll_rows": 31
+}
+PASS  V01 Minimum wage as of 2026-11-29 | expected: 7000 | actual: 7000.0
+PASS  V02-NOSI_MIN_WAGE Parameter NOSI_MIN_WAGE resolved | expected: 2700 | actual: 2700.0
+PASS  V02-NOSI_MAX_WAGE Parameter NOSI_MAX_WAGE resolved | expected: 16700 | actual: 16700.0
+PASS  V02-NOSI_EE_RATE Parameter NOSI_EE_RATE resolved | expected: 0.11 | actual: 0.11
+PASS  V02-NOSI_ER_RATE Parameter NOSI_ER_RATE resolved | expected: 0.1875 | actual: 0.1875
+PASS  V02-TAX_PERSONAL_EXEMPTION Parameter TAX_PERSONAL_EXEMPTION resolved | expected: 20000 | actual: 20000.0
+PASS  V02-INJURY_NOTICE_HOURS Parameter INJURY_NOTICE_HOURS resolved | expected: 24 | actual: 24.0
+PASS  V03-240000 Tax for net annual 240000 | expected: 38750.0 | actual: 38750.0
+PASS  V03-650000 Tax for net annual 650000 | expected: 141250.0 | actual: 141250.0
+PASS  V03-1500000 Tax for net annual 1500000 | expected: 382500.0 | actual: 382500.0
+PASS  V04 Employee social insurance on every payroll row | expected: 31 | actual: 31
+PASS  V05 Income tax on every payroll row | expected: 31 | actual: 31
+PASS  V06 Net = gross − deductions on every row | expected: 31 | actual: 31
+PASS  V07 Workbook self-tests | expected: 20 | actual: 20/20
+PASS  V08 QA audit checks | expected: 37 | actual: 37/37 fail=[]
+PASS  V20 QA pass rate = 100% and quality score = 100, named cells below tblQA | expected: 1.0 / 100 below the table | actual: 1.0 / 100.0 @ ('28_QA_AUDIT', 'D43') / ('28_QA_AUDIT', 'D44')
+PASS  V21 Every in-sheet QA result is a live formula (nothing stamped over it) | expected: 0 | actual: 0
+PASS  V24 G-07: retro Delta tax and Delta NOSI = independent recomputation per version | expected: 4 rows, tax and NOSI differ by 0 | actual: tax problems=0, NOSI problems=0
+PASS  V35 G-08: shift hours derived, roster covers every employee once, ledger bound to it | expected: 4 shifts, 31 employees covered once, 685 rows bound, 0 mismatch | actual: shift=0, uncovered=0, overlaps=0, unbound=0, sched mismatch=0
+PASS  V23 G-07: retro settlements = independent recomputation from the pay versions | expected: 26,141.13 (python, calendar arithmetic) | actual: 26,141.13 in 32_RETRO_PAY
+PASS  V22 G-13: PII extract + protected copy hold the controls, working file stays open | expected: working open, PII 31 rows / 0 formulas, copy fully protected | actual: working protected=0, PII 31 rows / 0 formulas, copy unprotected=0, loose formulas=0
+PASS  V09 Compliance register resolves | expected: >=16 valid | actual: 21 rows
+PASS  V10 No Excel error values anywhere | expected: 0 | actual: 0
+PASS  V11 ISO 30414 metrics computed | expected: >=25 | actual: 30
+PASS  V12 Leave entitlement for PWD = 45 | expected: 45 | actual: 45.0
+PASS  V13 Leave entitlement 10+ years = 30 | expected: 30 | actual: 30.0
+PASS  V14 EOSB 6 years × 40,000 = 240,000 | expected: 240000 | actual: 240000.0
+PASS  V15 Expat quota engine (2 expats, 10% cap -> max 3) | expected: 2 / 3 / COMPLIANT | actual: 2.0 / 3.0 / COMPLIANT — مطابق
+PASS  V25 Permit-fee ladder published in the sheet equals Decree 279/2025 art. 18 | expected: 6,000/9,000/20,000/23,000 → cap 100,000 | actual: 60 years, max 100000.0
+PASS  V26 Every expat fee equals the ladder value for that permit year | expected: ladder value | actual: match
+PASS  V27 Permit year is derived, never typed | expected: >=1 | actual: derived
+PASS  V28 Independent tax recomputation agrees on every worked example | expected: all OK | actual: 8/8 OK
+PASS  V29 Permit renewal lead time resolves to 60 days (art. 24) | expected: 60 | actual: 60.0
+PASS  V30 G-23: five-party reconciliation ties every period inside the dated tolerance | expected: 15 legs, 0 outside tolerance | actual: 15 legs, tol=0.05, problems=0
+PASS  V31 G-24: breach (72h / 3 working days) and request (6 working days) deadlines met | expected: 3+ breaches, 4+ requests, COMPLIANT | actual: 3 breaches, 4 requests, COMPLIANT / ممتثل, 0
+PASS  V32 Named decisions are indexed and every bound citation resolves inside the library | expected: 5 decisions indexed, 0 citations outside the library | actual: 5 indexed, problems=0, orphan citations=0
+PASS  V36 G-01: all 298 annexed-law articles carry their text, path, domain and source stamp | expected: 298 rows with text, 57 cited, 143 corroborated 2+/3, 234 with a statutory figure | actual: 298 rows, 57 cited of 57 in library, text=298.0, corroborated=143.0, figures=234.0, problems=0
+PASS  V37 G-17: custody status derives from dates and loans tie to the payroll deduction | expected: 11 assets (10 held), 3 active loans, instalments 20,500 = payroll, variance 0 | actual: 11 assets (10 held), 3 active loans, instalments 20,500, payroll 20,500, outstanding 185,000, problems=0
+PASS  V38 G-18/G-19: two calibrated cycles per employee and a derived succession coverage | expected: 62 cycle rows over 2 cycles, 8 critical roles, coverage 50% | actual: 62 rows, cycles=['2026-H1', '2026-H2'], roles=8, ready=4, coverage=0.500, problems=0
+PASS  V33 Leave-liability ledger rolls forward and closes at the statutory balance | expected: 31 employees, daily tolerance 0.05 | actual: 31 rows, value 347894.92, GL 347894.92, state RECONCILED / مطابق, problems=0
+PASS  V34 G-25: document lines match by reference across voucher, bank and ledger | expected: 12 lines, all matched, state ALL PARTIES RECONCILED | actual: 12 lines, state ALL PARTIES RECONCILED / مطابقة تامة, problems=0
+PASS  V16 Every feature flag is consumed by a formula | expected: 0 | actual: 0.0
+PASS  V17 Every sheet title follows the display mode | expected: 0 | actual: 0.0
+PASS  V18 Every module calculation honours its flag | expected: 0 | actual: 0.0
+PASS  V19 Every name used in a formula is defined | expected: 0 | actual: 0
+PASS  V39 LAMBDA name(s) (none) are defined and never called from a worksheet formula (the engine-safe copy stays value-identical) | expected: 0 | actual: 0
+PASS  V40 G-11: emergency fund = 1% of basic wages, not of gross pay | expected: 6,688.00 (1% x basic 668,800.00) | actual: 6688.0 in 17_COMPLIANCE!E9, rate=0.01, threshold=30.0
+PASS  V41 G-08: imported punches resolve to a roster shift and tie to the time ledger | expected: 30+ punches, 0 unmatched, 0 variance | actual: 56 punches, variance 0.0, problems=0
+PASS  V42 G-06: both language views cover every label and every table column | expected: 64 labels, 795 table columns | actual: AR 795 / EN 795 columns, 64 labels, problems=0
+PASS  V43 SCD2: every parameter code has non-overlapping, gapless windows and one live row at AS_OF | expected: 124 rows / 112 codes, 0 overlap, 0 gap, 1 live each | actual: 112 codes, problems=0
+PASS  V44 Every parameter code is consumed by a formula, or on the frozen G-29 allowlist | expected: 112 codes, 0 orphan outside the 0-code allowlist | actual: 0 known orphan, new=0
+PASS  V45 40_COMPANY_RESET covers every table once with the same clear/formula split; no mixed column | expected: 70 tables, clear/formula split matches, 0 mixed column | actual: missing=0 extra=0 dup=0 mismatch=0 mixed=0
+PASS  V46 every editable cell is covered by the reset map: a named table column or a free-input range | expected: 2632 input cells: 2585 in tables, 47 listed outside tables, 0 uncovered | actual: uncovered=0 declared-but-not-input=0 count_bad=0
+PASS  V47 Offboarding lifecycle: no expired fixed-term contract on active staff, no effective separation on an active employee, no leaver without a record; C-20/C-21 match the count | expected: 31 live contracts, 0 expired, 0 conflicting separation, 0 unrecorded leaver | actual: 31 live, expired=0, conflicting=0, unrecorded=0, problems=0
+PASS  V48 Grade matrix: average pay and headcount per grade are recomputed from the live pay rows | expected: 6 grades, average and headcount match the live pay rows | actual: 6 grades, problems=0
+--- verify: PASS in 138.7s
+
+=== [11/17] scenarios: effective-dated evaluation and newest version
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+{"engines": ["libreoffice", "libreoffice", "libreoffice", "libreoffice", "libreoffice"], "as_of": "2024-06-30", "seconds": [6.3, 5.6, 4.0, 5.3, 4.5], "passed": 17, "total": 17}
+PASS  S01 Time travel 2024-06-30: minimum wage = 6,000 | expected: 6000 | actual: 6000
+PASS  S02 Time travel 2024-06-30: insurable cap = 12,600 | expected: 12600 | actual: 12600
+PASS  S03 Time travel 2024-06-30: employee NOSI = 11% x 12,600 = 1,386 | expected: 1386 | actual: 1386
+PASS  S04 Fallback OFF: minimum wage = newest defined version 8,500 | expected: 8500 | actual: 8500
+PASS  S05 Fallback OFF: insurable cap = newest defined version 19,300 | expected: 19300 | actual: 19300
+PASS  S06 Fallback OFF: employee NOSI = 11.5% x 19,300 = 2,219.50 | expected: 2219.5 | actual: 2219.5
+PASS  S07 Rise due on the 1st, paid two months later: 2025-11-01 to 2026-01-01 settles 2 months + 0/31 days | expected: 16,300.00 = delta x (2 + 0/31) | actual: 16300.0 months=2.0 rest=0.0/31.0
+PASS  S08 Rise due on the 1st, paid one month later: 2025-12-01 to 2026-01-01 settles 1 months + 0/31 days | expected: 8,150.00 = delta x (1 + 0/31) | actual: 8150.0 months=1.0 rest=0.0/31.0
+PASS  S09 Due date equal to paid date: 2026-01-01 to 2026-01-01 settles 0 months + 0/31 days | expected: 0.00 = delta x (0 + 0/31) | actual: 0.0 months=0.0 rest=0.0/31.0
+PASS  S10 Rise due mid-month: 2025-10-15 to 2026-01-01 settles 2 months + 17/31 days | expected: 20,769.35 = delta x (2 + 17/31) | actual: 20769.35 months=2.0 rest=17.0/31.0
+PASS  S11 Rise due on the 31st of a 31-day month: 2025-10-31 to 2026-01-01 settles 2 months + 1/31 days | expected: 16,562.90 = delta x (2 + 1/31) | actual: 16562.9 months=2.0 rest=1.0/31.0
+PASS  S12 Rise due on a leap day: 2024-02-29 to 2026-01-01 settles 22 months + 3/31 days | expected: 180,088.71 = delta x (22 + 3/31) | actual: 180088.71 months=22.0 rest=3.0/31.0
+PASS  S13 Rise due on the last day, paid the next day: 2025-12-31 to 2026-01-01 settles 0 months + 1/31 days | expected: 262.90 = delta x (0 + 1/31) | actual: 262.9 months=0.0 rest=1.0/31.0
+PASS  S14 Every settlement row satisfies amount = monthly delta x (months + rest/days) | expected: 0 rows breaking the contract | actual: 0
+PASS  S15 Retro gate MOD_RETRO_PAY off: every settlement drops to zero | expected: every settlement 0 | actual: [0.0, 0.0, 0.0, 0.0]
+PASS  S16 Retro gate off: the summary reports DEFINED, OUT | expected: DEFINED, OUT / معرّف خارج الدورة | actual: DEFINED, OUT / معرّف خارج الدورة
+PASS  S17 Retro gate off does not change the payroll gross it is measured against | expected: 912028.708333333 | actual: 912028.708333333
+--- scenarios: PASS in 36.8s
+
+=== [12/17] gates: module switches and display modes

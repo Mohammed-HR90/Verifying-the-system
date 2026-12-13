@@ -287,12 +287,17 @@ def sheet_compliance(wb, reg):
          "قانون 156/2002", "إيصال السداد", "السداد الشهري/السنوي حسب اللائحة", "Medium"),
         ("C-06", "دار الحضانة / Nursery", "=P_NURSERY_THRESHOLD_FEMALES",
          '=COUNTIFS(Employee_Sex,"F",Employee_Status,"Active")', '=IF(D10>=P_NURSERY_THRESHOLD_FEMALES,P_NURSERY_THRESHOLD_FEMALES,0)',
-         '=IF(D10<P_NURSERY_THRESHOLD_FEMALES,"N/A",IF(ISNUMBER(SEARCH("لا ينطبق",\'07_COMPANY\'!$B$29)),"BREACH","COMPLIANT"))',
-         "قانون العمل 14/2025 م60", "07_COMPANY!B29 عقد دار حضانة", "إنشاء أو التعاقد مع دار حضانة", "Medium"),
+         '=IF(D10<P_NURSERY_THRESHOLD_FEMALES,"N/A",IF(ISNUMBER(SEARCH("لا ينطبق",Company_NurseryRecord)),"BREACH","COMPLIANT"))',
+         "قانون العمل 14/2025 م60", "07_COMPANY سجل دار الحضانة", "إنشاء أو التعاقد مع دار حضانة", "Medium"),
+        # The status must read the committee record, not only the headcount: it
+        # used to answer "UNDER REVIEW" to every employer above the threshold,
+        # so it could never be met or breached. The record lives in the company
+        # profile, so the control now reads it and leaves the cycle with its flag.
         ("C-07", "اللجنة النقابية / Trade union committee", "=P_UNION_THRESHOLD",
          '=COUNTIF(Employee_Status,"Active")', "=P_UNION_THRESHOLD",
-         '=IF(D11<P_UNION_THRESHOLD,"N/A",IF(COUNTIFS(Employee_Status,"Active")>0,"UNDER REVIEW","BREACH"))',
-         "قانون 213/2017", "محضر اللجنة", "تشكيل اللجنة عند بلوغ النصاب", "Low"),
+         '=IF(D11<P_UNION_THRESHOLD,"N/A",IF(T_MOD_UNION<>1,"N/A — OUT OF CYCLE / خارج الدورة",IF(ISNUMBER(SEARCH("غير قائمة",Company_UnionRecord)),"BREACH","COMPLIANT")))',
+         "قانون المنظمات النقابية 213/2017", "07_COMPANY سجل اللجنة النقابية",
+         "مكّن تشكيل اللجنة أو وثّق عدم تقدّم العاملين بطلب", "Low"),
         ("C-08", "سقف العمالة الأجنبية / Expat quota", '=IF(\'07_COMPANY\'!B16="نعم",P_EXPAT_QUOTA_FREEZONE,P_EXPAT_QUOTA_STANDARD)',
          '=COUNTIFS(Employee_Nationality,"<>EG",Employee_Status,"Active")',
          '=ROUNDDOWN(COUNTIF(Employee_Status,"Active")*C12,0)',
@@ -318,8 +323,15 @@ def sheet_compliance(wb, reg):
          '=COUNTIF(Injury_ReportedInTime,"Y")', '=COUNTA(Injury_ReportedInTime)',
          '=IF(E16=0,"N/A",IF(D16=E16,"COMPLIANT","BREACH"))',
          "قانون العمل 14/2025 م260", "24_RELATIONS", "إبلاغ الجهة الإدارية والتأمينات فوراً", "High"),
-        ("C-13", "اكتمال ملف الموظف / Dossier completeness", "1",
-         '=IFERROR(AVERAGE(Dossier_Completeness),0)', "=1",
+        # The legal duty is per worker (Art. 92), so the control reads the weakest
+        # dossier, not the average: with 31 employees one complete file used to
+        # hide an incomplete one behind the mean. The sensitivity test proves a
+        # single missing document now raises the breach.
+        # The threshold is the policy parameter itself, not a typed 1: the
+        # comparison runs against C_DOSSIER_COMPLETE (0.95), so a literal 1 in
+        # the threshold column showed a rule the formula does not apply.
+        ("C-13", "اكتمال ملف الموظف / Dossier completeness (weakest file)", "=C_DOSSIER_COMPLETE",
+         '=IFERROR(MIN(Dossier_Completeness),0)', "=C_DOSSIER_COMPLETE",
          '=IF(D17>=C_DOSSIER_COMPLETE,"COMPLIANT","BREACH")',
          "قانون العمل 14/2025 م92", "27_DOCS", "استكمال المستندات الناقصة", "Medium"),
         ("C-14", "حفظ ملف العامل بعد الترك / File retention", "=P_FILE_RETENTION_YEARS",
@@ -546,6 +558,14 @@ def sheet_legal(wb, reg):
         _n, path, domain, figure, text, primary, copies = corpus[art]
         ws.cell(row=r, column=9, value=path)
         ws.cell(row=r, column=10, value=domain)
+        # Column 8 was a declared input column with no value in any of the 298
+        # rows — an empty structure in a sheet that claims to be complete. It is
+        # now derived per row from the row's own state, so it carries a real
+        # instruction instead of a blank cell.
+        ws.cell(row=r, column=8, value=(
+            f'=IF($C{r}=0,"مراجعة النص الرسمي مع المستشار / counsel review of the official text",'
+            f'IF($K{r}="Yes","محوّلة — تحقق من الرقم التشريعي في 04_PARAMS / verify the statutory figure",'
+            f'"محوّلة — لا إجراء / converted, no action"))'))
         ws.cell(row=r, column=11, value=figure)
         ws.cell(row=r, column=12, value=text)
         ws.cell(row=r, column=13, value=f"{primary} ({copies}/3)")
@@ -680,7 +700,7 @@ def sheet_iso30414(wb, reg):
     ws = wb.create_sheet("20_ISO30414")
     title(ws, "مؤشرات رأس المال البشري — ISO 30414:2025 | Human capital metrics: 11 reporting areas, 69 indicators, 14 baseline requirements", 9)
     subtitle(ws, 2, "المؤشرات المحسوبة آلياً من البيانات؛ المؤشرات التي تحتاج مدخلات خارجية معلّمة بوضوح «DATA REQUIRED» ولا تُقدَّم كأرقام نهائية. | Computed metrics are live; externally-sourced ones are flagged DATA REQUIRED.", 9)
-    header_row(ws, 4, ["المجال / Area", "الكود / Code", "المؤشر عربي", "Indicator EN", "الوحدة / Unit", "القيمة / Value", "التعريف / Definition", "الحالة / Status", "إلزامي 2025 / Baseline"],
+    header_row(ws, 4, ["المجال / Area", "الكود / Code", "المؤشر عربي / Indicator AR", "Indicator EN", "الوحدة / Unit", "القيمة / Value", "التعريف / Definition", "الحالة / Status", "إلزامي 2025 / Baseline"],
                [26, 8, 34, 38, 12, 14, 62, 16, 10], 34)
 
     def lookup_metric(code):

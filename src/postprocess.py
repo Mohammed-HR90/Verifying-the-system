@@ -15,6 +15,7 @@ import re
 
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.worksheet.cell_range import MultiCellRange
 
 from xlsxkit import (BOX, CALC_FILL, FONT, AMBER, note, section,
                      header_row, make_table)
@@ -335,6 +336,17 @@ def add_qa_checks(wb, reg, info):
         for c in row:
             if isinstance(c.value, str) and f"F5:F{last}" in c.value:
                 c.value = c.value.replace(f"F5:F{last}", f"F5:F{new_last}")
+    # The conditional formatting was created before the extra checks were
+    # appended, so it stopped at the old last row and the eight appended rows
+    # never turned green or red. Repaint the whole table.
+    cf = ws.conditional_formatting
+    moved = []
+    for block in list(cf):
+        if str(block.sqref) in (f"F5:F{last}", f"F5:F{new_last}"):
+            moved.extend(block.rules)
+            cf._cf_rules.pop(block, None)  # the key is the range string
+    for rule in moved:
+        cf.add(f"F5:F{new_last}", rule)
 
     # The summary block has exactly one author: this function, which knows the
     # final extent of tblQA. It must sit clear of the table, so it starts two
@@ -360,13 +372,146 @@ def add_qa_checks(wb, reg, info):
     return new_last
 
 
+def shrink_long_urls(wb):
+    """Show every URL in full instead of clipping it at the cell edge.
+
+    A URL has no space, so wrap does nothing; the print export sliced the
+    source column mid-path in 04_PARAMS. Shrink-to-fit scales the text down
+    to the column width and leaves the hyperlink target untouched.
+    """
+    fixed = 0
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if not (isinstance(c.value, str) and c.value.startswith("http")):
+                    continue
+                width = ws.column_dimensions[c.column_letter].width or 8.43
+                if len(c.value) <= width * 1.05:
+                    continue
+                al = c.alignment.copy() if c.alignment else Alignment()
+                al.shrink_to_fit = True
+                al.wrap_text = False
+                c.alignment = al
+                fixed += 1
+    return fixed
+
+
+IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
+
+
+def dead_names(wb):
+    """Names that no formula, validation, rule or other name reads.
+
+    48 reference-layer names (Country_AR, Grade_PFrom, Holiday_Date ...) were
+    created for blocks whose dropdowns read the *code* column by direct range,
+    so nothing ever consumed the label columns: names in the Name Manager that
+    look like a working API and are not. They are not deleted — they are made
+    live by the directory that renders them (see name_directory).
+    """
+    names = set(wb.defined_names)
+    used = set()
+
+    def take(text, exclude=None):
+        if not isinstance(text, str):
+            return
+        for tok in IDENT.findall(text):
+            if tok in names and tok != exclude:
+                used.add(tok)
+
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    take(c.value)
+        for dv in ws.data_validations.dataValidation:
+            take(dv.formula1)
+        for block in ws.conditional_formatting:
+            for rule in block.rules:
+                for f in (rule.formula or []):
+                    take(f)
+    for name in names:
+        if name.startswith("_xlnm"):
+            continue
+        for _sheet, ref in wb.defined_names[name].destinations:
+            take(ref, exclude=name)
+
+    return sorted(n for n in names if not n.startswith("_xlnm") and n not in used)
+
+
+def name_directory(wb, names):
+    """Render every otherwise-unused name so it can be proved to resolve.
+
+    A defined name that nothing reads cannot be told apart from a broken one.
+    The directory prints each name with its row count and its non-empty cell
+    count, so a name pointing at a deleted sheet or an empty range shows 0 or
+    an error instead of hiding in the Name Manager.
+    """
+    if not names:
+        return 0
+    ws = wb["00_READ_ME"]
+    r = ws.max_row + 3
+    section(ws, r, "دليل الأسماء المعرّفة — كل اسم يقرأ نطاقاً حقيقياً | "
+                   "Defined-name directory — every name reads a real range", 9)
+    r += 1
+    header_row(ws, r, ["الاسم / Name", "الصفوف / Rows", "الخلايا الممتلئة / Non-empty",
+                       "الحالة / Status"], [34, 12, 16, 30], 26)
+    r += 1
+    for name in names:
+        ws.cell(row=r, column=1, value=name).font = Font(name=FONT, size=8)
+        c = ws.cell(row=r, column=2, value=f"=ROWS({name})")
+        c.number_format = "#,##0"
+        c.fill = CALC_FILL
+        c = ws.cell(row=r, column=3, value=f"=COUNTA({name})")
+        c.number_format = "#,##0"
+        c.fill = CALC_FILL
+        ws.cell(row=r, column=4,
+                value=f'=IF(AND(B{r}>0,C{r}>0),"LIVE / حي","EMPTY / فارغ — راجع الاسم")')
+        for cc in range(1, 5):
+            ws.cell(row=r, column=cc).border = BOX
+        r += 1
+    return len(names)
+
+
+def print_and_freeze(wb):
+    """Give every sheet a frozen header, a print area and a header row to repeat."""
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.properties import PageSetupProperties
+
+    frozen = printed = 0
+    for ws in wb.worksheets:
+        header_row_no = None
+        for t in ws.tables.values():
+            m = re.match(r"[A-Z]+(\d+)", t.ref.replace("$", ""))
+            if m and int(m.group(1)) == 4:
+                header_row_no = 4
+                break
+        if ws.freeze_panes is None:
+            ws.freeze_panes = "A5" if header_row_no == 4 else "A2"
+            frozen += 1
+        had_area = bool(ws.print_area)
+        last_col = get_column_letter(max(ws.max_column, 1))
+        ws.print_area = f"A1:{last_col}{max(ws.max_row, 1)}"
+        if not had_area:
+            if header_row_no == 4:
+                ws.print_title_rows = "4:4"
+            ws.page_setup.orientation = "landscape" if ws.max_column > 10 else "portrait"
+            ws.page_setup.fitToWidth = 1
+            ws.page_setup.fitToHeight = 0
+            ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+            printed += 1
+    return frozen, printed
+
+
 def run(wb, reg):
     """Gate every module and add the output blocks; returns QA evidence."""
     gate_miss = apply_gates(wb, reg)
     add_blocks(wb, reg)
+    frozen, printed = print_and_freeze(wb)
     title_miss = 0
     for ws in wb.worksheets:
         v = ws["A1"].value
         if not (isinstance(v, str) and v.startswith("=") and "VIEW_MODE" in v):
             title_miss += 1
-    return {"gate_miss": gate_miss, "title_miss": title_miss}
+    return {"gate_miss": gate_miss, "title_miss": title_miss,
+            "urls_shrunk": shrink_long_urls(wb),
+            "frozen": frozen, "printed": printed}

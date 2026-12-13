@@ -1,0 +1,20 @@
+{
+  "workbook": "EG_HRIS_v2026.1.xlsx",
+  "sheets": 43,
+  "tables": 73,
+  "counts": {
+    "empty_tables": 0,
+    "header_without_data": 0,
+    "dead_names": 0,
+    "empty_list_sources": 0,
+    "placeholder_text": 0
+  },
+  "findings": {
+    "empty_tables": [],
+    "header_without_data": [],
+    "dead_names": [],
+    "empty_list_sources": [],
+    "placeholder_text": []
+  },
+  "result": "PASS"
+}

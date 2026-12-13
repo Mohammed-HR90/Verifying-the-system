@@ -6,7 +6,7 @@ import re
 import sys
 import time
 import warnings
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(__file__))
@@ -59,6 +59,14 @@ def table_last_row(ws, table):
 
 
 _TABLE_BOOK = None
+
+
+def saved_book():
+    """The saved workbook, loaded once and shared (formulas, not values)."""
+    global _TABLE_BOOK
+    if _TABLE_BOOK is None:
+        _TABLE_BOOK = openpyxl.load_workbook(OUT)
+    return _TABLE_BOOK
 
 
 def table_rows(sheet, table):
@@ -353,7 +361,7 @@ def main():
         if got_nosi is None or abs(got_nosi - exp_nosi) > 0.02:
             nosi_bad.append(f"{_rid}:{got_nosi}!={exp_nosi}")
         checked += 1
-    check("V24", "G-07: retro Δ tax and Δ NOSI = independent recomputation per version",
+    check("V24", "G-07: retro Delta tax and Delta NOSI = independent recomputation per version",
           checked == len(sheets_ops.RETRO_ROWS) and not tax_bad and not nosi_bad
           and any((num(get("32_RETRO_PAY", f"N{6 + i}")) or 0) > 0 for i in range(len(sheets_ops.RETRO_ROWS))),
           f"{len(sheets_ops.RETRO_ROWS)} rows, tax and NOSI differ by 0",
@@ -477,7 +485,9 @@ def main():
           f"copy unprotected={len(prot_open)}, loose formulas={prot_loose}", "G-13 files")
 
     # 6. compliance statuses exist and are valid
-    statuses = [get("17_COMPLIANCE", f"F{r}") for r in range(5, 23)]
+    # Read the register's own extent: a control appended below row 23 was
+    # silently outside the old typed window.
+    statuses = [get("17_COMPLIANCE", f"F{r}") for r in table_rows("17_COMPLIANCE", "tblCompliance")]
     statuses = [s for s in statuses if s]
     valid_status = {"COMPLIANT", "BREACH", "N/A", "NOT APPLICABLE", "UNDER REVIEW",
                     "SCHEDULED", "DUE — verify payment"}
@@ -488,7 +498,7 @@ def main():
     check("V10", "No Excel error values anywhere", len(errors) == 0, 0, len(errors), "full recalc")
 
     # 8. ISO metrics computed count
-    iso_status = [get("20_ISO30414", f"H{r}") for r in range(5, 60)]
+    iso_status = [get("20_ISO30414", f"H{r}") for r in table_rows("20_ISO30414", "tblISO")]
     iso_computed = sum(1 for s in iso_status if s == "COMPUTED")
     check("V11", "ISO 30414 metrics computed", iso_computed >= 25, ">=25", iso_computed, "20_ISO30414")
 
@@ -570,11 +580,15 @@ def main():
           "all OK", f"{tax_proof.count('OK')}/{len(tax_proof)} OK", "05_TAX proof block")
 
     # 11d. the renewal lead time is a dated parameter, not text
+    # Resolve the snapshot cell through the workbook's own defined name. The
+    # old scan of rows 15..95 stopped finding the parameter the moment two
+    # parameters were appended above it, and reported the correct value as None.
     lead = None
-    for r in range(15, 95):
-        if get("01_CONTROL", f"A{r}") == "EXPAT_RENEWAL_LEAD_DAYS":
-            lead = num(get("01_CONTROL", f"C{r}"))
-            break
+    _dn29 = saved_book().defined_names.get("P_EXPAT_RENEWAL_LEAD_DAYS")
+    if _dn29 is not None:
+        _m29 = re.search(r"!\$?([A-Z]+)\$?(\d+)$", _dn29.attr_text or "")
+        if _m29:
+            lead = num(get("01_CONTROL", f"{_m29.group(1)}{_m29.group(2)}"))
     check("V29", "Permit renewal lead time resolves to 60 days (art. 24)", lead == 60, 60, lead,
           "01_CONTROL snapshot")
 
@@ -1402,6 +1416,72 @@ def main():
           f"{_grow48} grades, average and headcount match the live pay rows",
           f"{_grow48} grades, problems={_gbad48[:3] or 0}",
           "08_ORG grade matrix vs 12_PAY_HISTORY Pay_Total/Pay_Active + 09_EMPLOYEES")
+
+    # V49: Art. 54's reduced daily hour must reach the daily ledger. The leave
+    # sheet holds the dated window; this guard rebuilds every window in Python
+    # from the input dates and the snapshot parameters (not from the derived
+    # EDATE columns), then compares the cut and the payable hours on every
+    # ledger row, and counts a woman with no pregnancy row as a negative control.
+    import calendar as _cal49
+    _lr49 = book["14_LEAVE"]
+    _head49 = None
+    for _r in range(1, _lr49.max_row + 1):
+        if str(_lr49[f"C{_r}"].value or "").startswith("بدء الحمل"):
+            _head49 = _r
+            break
+    _cutp49 = num(get("01_CONTROL", f"C{row_of.get('MATERNITY_REDUCE_HOURS', 0)}"))
+    _postp49 = num(get("01_CONTROL", f"C{row_of.get('MATERNITY_REDUCE_POST_MONTHS', 0)}"))
+    _on49 = flag("T_MOD_MATERNITY")
+
+    def _month_add(d, n):
+        m = d.month - 1 + n
+        y = d.year + m // 12
+        m = m % 12 + 1
+        return date(y, m, min(d.day, _cal49.monthrange(y, m)[1]))
+
+    def _day49(v):
+        if v is None:
+            return None
+        if isinstance(v, (int, float)):
+            return date(1899, 12, 30) + timedelta(days=int(v))
+        d = as_day(v)
+        return d if hasattr(d, "toordinal") else None
+
+    _win49 = {}
+    if _head49:
+        _r = _head49 + 1
+        while _r <= _lr49.max_row and str(_lr49[f"A{_r}"].value or "").startswith("EMP-"):
+            _preg = _day49(_lr49[f"C{_r}"].value)
+            _del = _day49(_lr49[f"D{_r}"].value)
+            if _preg:
+                _win49[str(_lr49[f"A{_r}"].value)] = (
+                    _month_add(_preg, 5),
+                    _month_add(_del, int(_postp49 or 0)) if _del else None)
+            _r += 1
+    _bad49, _cutrows49 = [], 0
+    for _r in table_rows("13_TIMESHEET", "tblTimesheet"):
+        _emp = get("13_TIMESHEET", f"A{_r}")
+        _d = _day49(get("13_TIMESHEET", f"B{_r}"))
+        if not _emp or _d is None:
+            continue
+        _cut = num(get("13_TIMESHEET", f"S{_r}"))
+        _pay = num(get("13_TIMESHEET", f"T{_r}"))
+        _sched = num(get("13_TIMESHEET", f"D{_r}"))
+        _exp = 0.0
+        if _on49 and _emp in _win49:
+            _from, _to = _win49[_emp]
+            if _from <= _d and (_to is None or _d <= _to):
+                _exp = _cutp49 or 0.0
+        if _exp > 0:
+            _cutrows49 += 1
+        _want = 0.0 if str(get("13_TIMESHEET", f"C{_r}") or "") == "Rest" else max(0.0, (_sched or 0) - _exp)
+        if _cut is None or abs(_cut - _exp) > 0.001 or _pay is None or abs(_pay - _want) > 0.001:
+            _bad49.append(f"{_emp}@{_d}: cut {_cut} vs {_exp}, payable {_pay} vs {_want:.2f}")
+    check("V49", "Art. 54: the reduced daily hour reaches the daily ledger inside the dated window only",
+          _head49 is not None and _cutrows49 > 0 and not _bad49,
+          f"{len(_win49)} dated pregnancies, {_cutrows49} reduced ledger rows, 0 mismatch",
+          f"windows={len(_win49)}, reduced={_cutrows49}, problems={_bad49[:3] or 0}",
+          "14_LEAVE pregnancy/delivery inputs + 04_PARAMS snapshot vs 13_TIMESHEET S:T")
 
     summary = {
         "engine": f"formulas {formulas.__version__}",

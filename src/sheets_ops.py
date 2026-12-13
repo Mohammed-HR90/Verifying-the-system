@@ -139,21 +139,28 @@ def sheet_performance(wb, reg):
         # employee must never crash the build or shift every other score.
         g = vals_goals[i % len(vals_goals)]
         c = vals_goals[(i + 1) % len(vals_goals)]
-        ws.cell(row=r, column=5, value=g)
-        ws.cell(row=r, column=6, value=c)
-        ws.cell(row=r, column=7, value=f'=ROUND(E{r}*C_PERF_GOALS_WEIGHT+F{r}*C_PERF_COMP_WEIGHT,1)')
+        # The header says "%": show the percent sign, not a bare 88.0.
+        ws.cell(row=r, column=5, value=g).number_format = '0.0"%"'
+        ws.cell(row=r, column=6, value=c).number_format = '0.0"%"'
+        ws.cell(row=r, column=7,
+                value=f'=ROUND(E{r}*C_PERF_GOALS_WEIGHT+F{r}*C_PERF_COMP_WEIGHT,1)').number_format = '0.0"%"'
         ws.cell(row=r, column=8, value=f'=IF(G{r}>=C_PERF_RATING_A,"A — Outstanding",IF(G{r}>=C_PERF_RATING_B,"B — Exceeds",IF(G{r}>=C_PERF_RATING_C,"C — Meets","D — Below")))')
         ws.cell(row=r, column=9, value=vals_pot[i % len(vals_pot)])
         ws.cell(row=r, column=10, value=f'=IF(AND(LEFT(H{r},1)="A",I{r}="High"),"9 — Star",IF(AND(LEFT(H{r},1)="A",I{r}="Medium"),"8 — High potential",IF(AND(LEFT(H{r},1)="A",I{r}="Low"),"7 — Expert",IF(AND(LEFT(H{r},1)="B",I{r}="High"),"6 — Growth",IF(AND(LEFT(H{r},1)="B",I{r}="Medium"),"5 — Core",IF(AND(LEFT(H{r},1)="B",I{r}="Low"),"4 — Solid",IF(AND(LEFT(H{r},1)="C",I{r}="High"),"3 — Enigma",IF(AND(LEFT(H{r},1)="C",I{r}="Medium"),"2 — Average","1 — Risk"))))))))')
         ws.cell(row=r, column=11, value=f'=IF(LEFT(J{r},1)="9","نجم — احتفظ ورقّي",IF(LEFT(J{r},1)="8","إمكانات عالية — طوّر",IF(LEFT(J{r},1)="6","نمو — وسّع المسئولية",IF(LEFT(J{r},1)="5","أساسي — حافظ",IF(LEFT(J{r},1)="1","خطر — خطة تحسين","مراجعة")))))')
         ws.cell(row=r, column=12, value=ready[i % len(ready)])
-        ws.cell(row=r, column=13, value="")
+        # A declared note column left blank in every row is an empty structure;
+        # the note now follows the row's own 9-box result and successor answer.
+        ws.cell(row=r, column=13, value=(
+            f'=IF(LEFT($J{r},1)="1","خطة تحسين أداء خلال 30 يوماً / PIP within 30 days",'
+            f'IF(AND(LEFT($H{r},1)="A",$L{r}="Y"),"مرشح للترقية / promotion candidate",'
+            f'IF($L{r}="Y","خليفة جاهز — يراجع مع الإدارة / successor ready","لا إجراء / no action")))'))
         for cc in range(1, 14):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
             if cc in (5, 6):
-                cell.number_format = "0.0"
+                cell.number_format = '0.0"%"'
                 cell.fill = INPUT_FILL
             if cc in (7, 8, 10, 11):
                 cell.fill = CALC_FILL
@@ -241,11 +248,12 @@ def sheet_performance(wb, reg):
             adj = 3 if (i + ci) % 7 == 0 else (-2 if (i + ci) % 11 == 0 else 0)
             ws.cell(row=r, column=1, value=e[0])
             ws.cell(row=r, column=2, value=cid)
-            ws.cell(row=r, column=3, value=goals)
-            ws.cell(row=r, column=4, value=comp)
-            ws.cell(row=r, column=5, value=f'=ROUND(C{r}*C_PERF_GOALS_WEIGHT+D{r}*C_PERF_COMP_WEIGHT,1)')
+            ws.cell(row=r, column=3, value=goals).number_format = '0.0"%"'
+            ws.cell(row=r, column=4, value=comp).number_format = '0.0"%"'
+            ws.cell(row=r, column=5,
+                    value=f'=ROUND(C{r}*C_PERF_GOALS_WEIGHT+D{r}*C_PERF_COMP_WEIGHT,1)').number_format = '0.0"%"'
             ws.cell(row=r, column=6, value=adj)
-            ws.cell(row=r, column=7, value=f'=ROUND(E{r}+F{r},1)')
+            ws.cell(row=r, column=7, value=f'=ROUND(E{r}+F{r},1)').number_format = '0.0"%"'
             ws.cell(row=r, column=8, value=f'=IF(G{r}>=C_PERF_RATING_A,"A",IF(G{r}>=C_PERF_RATING_B,"B",IF(G{r}>=C_PERF_RATING_C,"C","D")))')
             ws.cell(row=r, column=9, value="" if adj == 0 else "معايرة عبر المديرين — توحيد التوزيع / cross-manager calibration")
             for cc in range(1, 10):
@@ -368,7 +376,7 @@ def sheet_training(wb, reg):
     subtitle(ws, 2, "العائد = (المنفعة المقدرة − التكلفة) / التكلفة. المنفعة تقدير مُوثّق وليست رقماً مخترعاً؛ مصدرها مذكور. | ROI = (documented benefit − cost) / cost; the benefit source is stated.", 13)
 
     section(ws, 3, "أولاً: خطة التدريب | Training plan", 13)
-    headers = ["كود الدورة / Course", "العنوان عربي", "Title EN", "المزود / Provider", "الساعات / Hours",
+    headers = ["كود الدورة / Course", "العنوان عربي / Title AR", "Title EN", "المزود / Provider", "الساعات / Hours",
                "التكلفة / Cost EGP", "عدد المشاركين / Attendees", "الحالة / Status", "المنفعة المقدرة / Benefit EGP",
                "العائد / ROI %", "المستوى / Kirkpatrick", "الجهة المستفيدة / Beneficiary", "ملاحظة / Note"]
     header_row(ws, 4, headers, [11, 28, 30, 14, 9, 12, 11, 12, 14, 10, 10, 12, 26], 40)
@@ -426,7 +434,10 @@ def sheet_training(wb, reg):
             ws.cell(row=r, column=3, value=attended)
             ws.cell(row=r, column=4, value=course_hours.get(course, 8))
             ws.cell(row=r, column=5, value=4 if (i + j) % 3 else 5)
-            ws.cell(row=r, column=6, value="")
+            ws.cell(row=r, column=6, value=(
+                f'=IF($C{r}="N","لم يحضر — إعادة جدولة / not attended, reschedule",'
+                f'IF($E{r}>=5,"ممتاز — يرشح لدورة تالية / excellent, nominate for next course",'
+                f'"مقبول — متابعة أثر التدريب / accepted, follow up on impact"))'))
             for cc in range(1, 7):
                 ws.cell(row=r, column=cc).font = Font(name=FONT_NAME, size=8)
                 ws.cell(row=r, column=cc).border = BOX
@@ -951,9 +962,9 @@ def sheet_retro_pay(wb, reg):
     section(ws, 3, "سجل التسويات | Retro register", 18)
     headers = ["كود / Retro ID", "الموظف / Emp", "الاسم / Name", "مستحق من / Due from",
                "صُرف من / Paid from", "إصدار جديد / New ver", "إصدار سابق / Prior ver",
-               "فرق الأساسي / Δ basic", "فرق السكن / Δ housing", "فرق الانتقال / Δ transport",
-               "فرق البدلات / Δ other", "فرق المتغير / Δ variable", "فرق شهري / Δ monthly",
-               "فرق الضريبة / Δ tax", "فرق التأمينات / Δ NOSI", "فرق صافي الشهر / Δ net monthly",
+               "فرق الأساسي / Delta basic", "فرق السكن / Delta housing", "فرق الانتقال / Delta transport",
+               "فرق البدلات / Delta other", "فرق المتغير / Delta variable", "فرق شهري / Delta monthly",
+               "فرق الضريبة / Delta tax", "فرق التأمينات / Delta NOSI", "فرق صافي الشهر / Delta net monthly",
                "أشهر / Months", "أيام كسر / Rem. days", "أيام الشهر / Month days",
                "تسوية إجمالي / Retro gross", "تسوية صافي / Retro net", "الحالة / Status",
                "السبب / Reason"]
@@ -1001,11 +1012,11 @@ def sheet_retro_pay(wb, reg):
             11: f'=IF(T_MOD_FRINGE_BENEFIT=1,{monthly("Pay_Other")},0)',
             12: "=" + monthly("Pay_Var"),
             13: f"=H{r}+I{r}+J{r}+K{r}+L{r}",
-            # Δ tax: the monthly tax of the new version less the monthly tax of
+            # Delta tax: the monthly tax of the new version less the monthly tax of
             # the version it replaced — the same ladder, no new constants.
             14: (f'=IF(T_MOD_PAYROLL=1,ROUND({tax_annual(gross_new)}/12,2)'
                  f'-ROUND({tax_annual(gross_prior)}/12,2),0)'),
-            # Δ NOSI: the employee share on the insurable base of each version.
+            # Delta NOSI: the employee share on the insurable base of each version.
             15: f'=IF(T_MOD_PAYROLL=1,({ins_new}-{ins_prior})*P_NOSI_EE_RATE,0)',
             16: f'=M{r}-N{r}-O{r}',
             # whole months that have actually elapsed: a due date on the 15th is
@@ -1048,8 +1059,8 @@ def sheet_retro_pay(wb, reg):
     r += 1
     summary = [
         ("إجمالي التسويات المستحقة / Total retro due", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Gross),0)', "EGP"),
-        ("إجمالي فروق الضريبة / Total Δ tax", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Tax),0)', "EGP"),
-        ("إجمالي فروق التأمينات / Total Δ NOSI", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_NOSI),0)', "EGP"),
+        ("إجمالي فروق الضريبة / Total Delta tax", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Tax),0)', "EGP"),
+        ("إجمالي فروق التأمينات / Total Delta NOSI", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_NOSI),0)', "EGP"),
         ("إجمالي صافي التسوية / Total retro net", '=IF(T_MOD_RETRO_PAY=1,SUM(Retro_Net),0)', "EGP"),
         ("عدد التسويات المستحقة / Adjustments owing", '=COUNTIF(T6:T' + str(last) + ',">0")', "count"),
         ("تسويات بلا إصدار أجر / Rows without a pay version", '=COUNTIF(F6:F' + str(last) + ',0)', "count"),
@@ -1336,7 +1347,11 @@ def sheet_shifts(wb, reg):
         ws.cell(row=r, column=7, value=(
             f'=MAX(0,SUMPRODUCT((Roster_Emp=$A{r})*(Roster_From<=$D{r})*(Roster_To>=$C{r}))-1)'))
         ws.cell(row=r, column=8, value=f"=ROW()-ROW($H${rhead})")
-        ws.cell(row=r, column=9, value="")
+        # A declared note column that is blank in every row is an empty
+        # structure; the note now follows the row's own overlap result.
+        ws.cell(row=r, column=9, value=(
+            f'=IF($G{r}>0,"تعارض تناوب — راجع التواريخ / roster overlap, fix the dates",'
+            f'IF($B{r}="","لا وردية / no shift","لا تعارض / no overlap"))'))
         for cc in range(1, 10):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
@@ -1452,7 +1467,10 @@ def sheet_custody_loans(wb, reg):
             f'IF($I{r}<>"","RETURNED / مُرجع",'
             f'IF($H{r}<AS_OF,"OVERDUE / متأخر","IN CUSTODY / في العهدة")))'))
         ws.cell(row=r, column=12, value=cond)
-        ws.cell(row=r, column=13, value="")
+        ws.cell(row=r, column=13, value=(
+            f'=IF($K{r}="OVERDUE / متأخر","متابعة استرداد العهدة / chase the return",'
+            f'IF($L{r}="Damaged","تقييم تلف / assess the damage",'
+            f'IF($K{r}="RETURNED / مُرجع","لا إجراء / no action","عهدة قائمة / in custody")))'))
         for cc in range(1, 14):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
@@ -1515,7 +1533,11 @@ def sheet_custody_loans(wb, reg):
             f'=IF(T_MOD_LOANS<>1,"OUT OF CYCLE / خارج الدورة",'
             f'IF($J{r}<=0,"CLOSED / مُغلق",'
             f'IF($I{r}>=$G{r},"CLOSED / مُغلق","ACTIVE / نشط")))'))
-        ws.cell(row=r, column=14, value="")
+        ws.cell(row=r, column=14, value=(
+            f'=IF($M{r}="CLOSED / مُغلق","لا إجراء / no action",'
+            f'IF($J{r}<=0,"قرض مسدد — يُغلق / settled, close it",'
+            f'IF($I{r}>=$G{r},"انتهى جدول الأقساط — يُغلق / schedule finished, close it",'
+            f'"قسط شهري مستمر / monthly instalment running")))'))
         for cc in range(1, 15):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
@@ -1672,7 +1694,10 @@ def sheet_attendance(wb, reg):
         ws.cell(row=r, column=16, value=(
             f'=IFERROR(SUMIFS(TS_Worked,TS_Emp,$B{r},TS_Date,$C{r}),"")'))
         ws.cell(row=r, column=17, value=f'=IF(OR($J{r}="",$P{r}=""),"",ROUND($J{r}-$P{r},2))')
-        ws.cell(row=r, column=18, value="")
+        ws.cell(row=r, column=18, value=(
+            f'=IF($O{r}="","لا بصمة / no punch",'
+            f'IF($O{r}="MATCH / مطابق","لا إجراء / no action",'
+            f'"راجع الفرق مع المشرف / review the variance with the supervisor"))'))
         for cc in range(1, 19):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)

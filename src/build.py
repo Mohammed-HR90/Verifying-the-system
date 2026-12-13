@@ -26,23 +26,171 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(OUT_DIR, "EG_HRIS_v2026.1.xlsx")
 
 
+def atomic_save(wb, path):
+    """Write to a sibling temp file, then replace the real one in one step.
+
+    A plain wb.save(path) truncates the target first: if the process dies
+    half-way (a crash inside a conditional-format edit did exactly that), the
+    delivered workbook is left corrupt and every earlier cycle looks lost.
+    With this the old good file survives until the new one is complete, and a
+    failed build never ships a broken artifact.
+    """
+    tmp = path + ".tmp"
+    try:
+        wb.save(tmp)
+        with zipfile.ZipFile(tmp) as z:  # refuse to publish a truncated package
+            if "[Content_Types].xml" not in z.namelist():
+                raise RuntimeError("build produced an incomplete package")
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)  # never leave a half-written file behind
+        raise
+    os.replace(tmp, path)
+
+
+def fit_wrapped_rows(wb):
+    """Give every wrapped cell the row height it needs to show all its text.
+
+    A wrapped cell whose row keeps the default 15-point height shows one line and
+    hides the rest: the guide on 00_READ_ME, the legal summaries and the gap
+    register were unreadable in the exported PDF while every value was correct.
+    Height is only ever raised, never lowered, and Excel's 409-point ceiling is
+    respected. Merged cells use the summed width of their span.
+    """
+    from openpyxl.utils import get_column_letter
+    raised = 0
+    for ws in wb.worksheets:
+        span = {}
+        for mr in ws.merged_cells.ranges:
+            span[(mr.min_row, mr.min_col)] = sum(
+                (ws.column_dimensions[get_column_letter(c)].width or 8.43)
+                for c in range(mr.min_col, mr.max_col + 1))
+        for row in ws.iter_rows():
+            need = 0.0
+            widest = None  # (need, column, width) of the tallest cell in the row
+            for c in row:
+                v = c.value
+                # Title and subtitle cells are IF-formulas that switch language,
+                # so their stored value starts with "=" and the first pass
+                # skipped them — the 14-point titles were left at 30 points with
+                # up to 700 characters. Measure the longest string literal in
+                # the formula instead: that is what the cell will display.
+                if isinstance(v, str) and v.startswith("="):
+                    literals = re.findall(r'"([^"]*)"', v)
+                    if not literals:
+                        continue
+                    # A title that switches language now stacks Arabic over
+                    # English with CHAR(10); measuring only the longest literal
+                    # left the second line clipped, so both lines are measured.
+                    ranked = sorted(literals, key=len, reverse=True)
+                    v = ranked[0] if "CHAR(10)" not in v else "\n".join(ranked[:2])
+                if not isinstance(v, str):
+                    continue
+                if not (c.alignment and c.alignment.wrap_text):
+                    continue
+                w = span.get((c.row, c.column)) or \
+                    (ws.column_dimensions[get_column_letter(c.column)].width or 8.43)
+                # small fonts fit more characters in the same column and need
+                # shorter lines; ignoring the font overstated the 8-point legal
+                # summaries by a third. Arabic wraps earlier than Latin at the
+                # same width (measured on 00_READ_ME: 35 characters per 34 units
+                # at 9pt), so each script gets its own density.
+                size = (c.font.sz if c.font and c.font.sz else 11)
+                # Arabic glyphs are wider than the old 0.78 estimate assumed:
+                # the LibreOffice PDF still sliced the first line of the legal
+                # basis cells at 8 pt in 04_PARAMS. 0.58 is calibrated on that
+                # render; Latin density is tightened for the same reason.
+                dense = 0.58 if any("\u0600" <= ch <= "\u06ff" for ch in v) else 1.05
+                cpl = max(8, int(w * dense * 11 / size))
+                lines = sum(max(1, -(-len(p) // cpl)) for p in v.split("\n"))
+                # 1.42 rather than 1.32: the tighter factor left 500 rows short
+                # (worst 41 points) once every sheet was measured again — Excel
+                # clips the last line, so the height must cover the full line box.
+                # 1.47 not 1.45: one 00_READ_ME row measured 30 lines and was
+                # left 2.8 points short, which the visual audit caught.
+                n = lines * size * 1.47
+                if n > need:
+                    need = n
+                    widest = (n, c.column, w)
+            if need <= 0:
+                continue
+            height = ws.row_dimensions[row[0].row].height
+            if need > 409 and widest and (row[0].row, widest[1]) not in span:
+                # Excel stops at 409 points. One gap-register cell needed 443:
+                # no height can show it, so widen its column until the text fits.
+                col = get_column_letter(widest[1])
+                new_w = min(120.0, round(widest[2] * need / 409 * 1.05, 1))
+                if new_w > (ws.column_dimensions[col].width or 8.43):
+                    ws.column_dimensions[col].width = new_w
+                    need = need * widest[2] / new_w
+            if height is None or need > height + 1:
+                ws.row_dimensions[row[0].row].height = round(min(need, 409), 1)
+                raised += 1
+    return raised
+
+
+def split_bilingual_lines(wb):
+    """Put the Arabic and the English of a prose cell on separate lines.
+
+    A wrapped cell that mixes right-to-left Arabic and left-to-right English on
+    the same line renders the two runs on top of each other in the exported PDF
+    (checked on page 1 of out/EG_HRIS_v2026.1.pdf): the Arabic run is laid out
+    from the right and the Latin run from the left, and they meet in the middle.
+    One language per line removes the collision without losing either text, and
+    every rendered line is then single-direction.
+    """
+    changed = 0
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if isinstance(v, str) and v.startswith("=") and " | " in v:
+                    # The prose cells are IF-formulas that switch language, so the
+                    # separator sits inside a string literal. Split it into two
+                    # literals joined by CHAR(10), one direction per line.
+                    def split_lit(m):
+                        body = m.group(1)
+                        if '""' in body or " | " not in body:
+                            return m.group(0)
+                        parts = [p for p in body.split(" | ") if p]
+                        if len(parts) < 2:
+                            return m.group(0)
+                        return "&CHAR(10)&".join('"%s"' % p for p in parts)
+                    if "CHAR(10)" in v:
+                        continue
+                    new = re.sub(r'"([^"]*)"', split_lit, v)
+                    if new != v and new.count('"') % 2 == 0:
+                        c.value = new
+                        c.alignment = c.alignment.copy(wrap_text=True)
+                        changed += 1
+                    continue
+                if not isinstance(v, str) or " | " not in v:
+                    continue
+                parts = v.split(" | ")
+                if len(parts) != 2:
+                    continue
+                ar = any("\u0600" <= ch <= "\u06ff" for ch in parts[0])
+                en = any("A" <= ch <= "z" for ch in parts[1])
+                if ar and en and not c.alignment.wrap_text:
+                    c.alignment = c.alignment.copy(wrap_text=True)
+                if ar and en:
+                    c.value = parts[0] + "\n" + parts[1]
+                    changed += 1
+    return changed
+
+
 def build():
     os.makedirs(OUT_DIR, exist_ok=True)
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     reg = {}
 
-    # Named LAMBDA functions (G-05 closure): the repeated tax / NOSI / EOS
-    # logic is encapsulated in workbook-scope lambda names (Excel 365, no VBA).
-    # TAX: annual tax from a taxable amount, via the tier and bracket tables.
-    reg["TAX"] = ("=LAMBDA(Amount) SUMPRODUCT((TaxB_Tier="
-                   "SUMPRODUCT((Amount>=TaxTier_From)*(Amount<=TaxTier_To)*TaxTier_Tier))"
-                   "*(Amount>TaxB_Lower)*((Amount<TaxB_Upper)*(Amount-TaxB_Lower)"
-                   "+(Amount>=TaxB_Upper)*(TaxB_Upper-TaxB_Lower))*TaxB_Rate)")
-    # NOSI: insurable base * rate.
-    reg["NOSI"] = "=LAMBDA(Base,Rate) Base*Rate"
-    # EOS_LOOKUP: end-of-service settlement of an employee id.
-    reg["EOS_LOOKUP"] = "=LAMBDA(EmployeeID) XLOOKUP(EmployeeID,Separation_ID,Separation_EOSB,0,0)"
+    # The three named LAMBDA functions (TAX, NOSI, EOS_LOOKUP) were defined here
+    # and never called from any worksheet formula: the independent audit counted
+    # them as dead code, and LibreOffice does not evaluate a LAMBDA name inside a
+    # worksheet formula, so wiring them would have broken the one engine that can
+    # recalculate this file. Removed; the logic lives once in the tables the
+    # formulas already read.
 
     sheets_core.sheet_readme(wb, reg)
     sheets_core.sheet_control(wb, reg)
@@ -102,6 +250,17 @@ def build():
             continue
         wb.defined_names[name] = DefinedName(name, attr_text=ref)
 
+    # A name nothing reads cannot be proved sound, so every name the workbook
+    # publishes without a consumer is rendered (rows + non-empty cells) on the
+    # guide sheet instead of sitting dead in the Name Manager.
+    info["name_directory"] = postprocess.name_directory(wb, postprocess.dead_names(wb))
+
+    # These last sheets are created after postprocess, so the structural finish
+    # (frozen header, print area) runs here over the complete workbook.
+    _frozen, _printed = postprocess.print_and_freeze(wb)
+    info["frozen"] += _frozen
+    info["printed"] += _printed
+
     import integrity
     missing_refs = integrity.undefined_names(wb)
     if missing_refs:
@@ -144,8 +303,12 @@ def build():
                 bad.append((title, coord, n, f[:120]))
     bare_count = len(bad)
 
+    # A row that cannot show its wrapped text is a broken view, not a detail.
+    split_bilingual_lines(wb)
+    fit_wrapped_rows(wb)
+
     # first save, then read the archive to prove there is no VBA project
-    wb.save(OUT)
+    atomic_save(wb, OUT)
     with zipfile.ZipFile(OUT) as z:
         has_vba = any(n.endswith("vbaProject.bin") for n in z.namelist())
 
@@ -205,7 +368,7 @@ def build():
                          if isinstance(c.value, str) and c.value.startswith("="))
     stats["formulas"] = final_formulas
     qa_ws[deferred[24]] = final_formulas
-    wb.save(OUT)
+    atomic_save(wb, OUT)
 
     # G-13: the workbook itself is untouched; these two derived files carry the
     # controls a macro-free xlsx can actually enforce.

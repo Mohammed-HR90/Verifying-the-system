@@ -1,0 +1,24 @@
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:164: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:175: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+{
+  "version": "2026.1.16",
+  "built_utc": "2026-12-13T01:40:49Z",
+  "sheets": 43,
+  "tables": 73,
+  "validations": 35,
+  "conditional_formats": 70,
+  "defined_names": 557,
+  "formulas": 17259,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 712216,
+  "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
+  "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
+  "protected_copy_cells": {
+    "formulas_locked": 17259,
+    "editable_cells": 48430
+  }
+}

@@ -1,0 +1,4 @@
+[1/3] runtime ready: LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b
+  0%|          | 0/1234 [00:00<?, ?it/s] 36%|███▌      | 447/1234 [00:00<00:00, 4466.31it/s] 99%|█████████▊| 1217/1234 [00:00<00:00, 6367.01it/s]100%|██████████| 1234/1234 [00:00<00:00, 5670.64it/s]
+{"workbook": "EG_HRIS_v2026.1.xlsx", "checked_utc": "2026-12-10T11:48:55Z", "workbook_sha256": "58aab607bd70afe130fac760d3ed4eb09326d458c366167cac0ee9f37929f036", "libreoffice_seconds": 5.0, "libreoffice_cells": 63633, "formulas_cells": 48875, "compared_cells": 48875, "cells_only_one_engine": {"libreoffice": 14758, "formulas": 0}, "cells_both_empty": 750, "mismatches": 0, "mismatch_by_sheet": {}, "result": "PASS"}
+engines=0

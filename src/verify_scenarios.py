@@ -121,8 +121,11 @@ def main():
         seconds.append(round(taken, 1))
         return vals
 
+    # Per-process scratch names: two concurrent check_all runs must not share them.
+    tag = os.getpid()
+
     # ---- effective dating -------------------------------------------------------
-    a = run(make(os.path.join(ROOT, "out", "_scn_time_travel.xlsx"), True))
+    a = run(make(os.path.join(ROOT, "out", f"_scn_time_travel_{tag}.xlsx"), True))
     check("S01", "Time travel 2024-06-30: minimum wage = 6,000",
           num(a.get(("01_CONTROL", "C17"))) == 6000, 6000, a.get(("01_CONTROL", "C17")))
     check("S02", "Time travel 2024-06-30: insurable cap = 12,600",
@@ -139,7 +142,7 @@ def main():
     newest_rate = latest("NOSI_EE_RATE")
     newest_nosi = round(newest_cap * newest_rate, 2)
 
-    b = run(make(os.path.join(ROOT, "out", "_scn_latest.xlsx"), False))
+    b = run(make(os.path.join(ROOT, "out", f"_scn_latest_{tag}.xlsx"), False))
     check("S04", f"Fallback OFF: minimum wage = newest defined version {newest_wage:,.0f}",
           num(b.get(("01_CONTROL", "C17"))) == newest_wage, newest_wage,
           b.get(("01_CONTROL", "C17")))
@@ -179,12 +182,12 @@ def main():
               and months_cell == months and rest_cell == rest and days_cell == days,
               f"{amount:,.2f} = delta x ({months} + {rest}/{days})", actual)
 
-    c = run(make_retro(os.path.join(ROOT, "out", "_scn_retro_first.xlsx"), FIRST_OF_MONTH))
+    c = run(make_retro(os.path.join(ROOT, "out", f"_scn_retro_first_{tag}.xlsx"), FIRST_OF_MONTH))
     check_row("S07", "Rise due on the 1st, paid two months later", c, 0, FIRST_OF_MONTH[0])
     check_row("S08", "Rise due on the 1st, paid one month later", c, 1, FIRST_OF_MONTH[1])
     check_row("S09", "Due date equal to paid date", c, 2, FIRST_OF_MONTH[2])
 
-    d = run(make_retro(os.path.join(ROOT, "out", "_scn_retro_mid.xlsx"), MID_MONTH))
+    d = run(make_retro(os.path.join(ROOT, "out", f"_scn_retro_mid_{tag}.xlsx"), MID_MONTH))
     check_row("S10", "Rise due mid-month", d, 0, MID_MONTH[0])
     check_row("S11", "Rise due on the 31st of a 31-day month", d, 1, MID_MONTH[1])
     check_row("S12", "Rise due on a leap day", d, 2, MID_MONTH[2])
@@ -208,7 +211,7 @@ def main():
           not breaks, "0 rows breaking the contract", breaks or 0)
 
     # ---- the retro gate --------------------------------------------------------
-    e = run(make_retro(os.path.join(ROOT, "out", "_scn_retro_off.xlsx"), MID_MONTH,
+    e = run(make_retro(os.path.join(ROOT, "out", f"_scn_retro_off_{tag}.xlsx"), MID_MONTH,
                        gate_on=False))
     off = [num(e.get(("32_RETRO_PAY", f"T{FIRST_DATA_ROW + i}"))) for i in range(len(MID_MONTH))]
     check("S15", "Retro gate MOD_RETRO_PAY off: every settlement drops to zero",

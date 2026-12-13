@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py", line 390, in <module>
+    build()
+  File "/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py", line 267, in build
+    raise RuntimeError(f"Undefined names referenced by formulas: {missing_refs}")
+RuntimeError: Undefined names referenced by formulas: {'P_MATERNITY_REDUCE_POST_MONTHS': '14_LEAVE!F100', 'P_MATERNITY_REDUCE_HOURS': '14_LEAVE!G100'}

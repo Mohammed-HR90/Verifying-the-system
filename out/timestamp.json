@@ -1,11 +1,11 @@
 {
   "file": "EG_HRIS_v2026.1.xlsx",
-  "file_sha256": "26e37570e3caa01b6f87a2ef8bc6868aa462164e1f3d22ff97b694937cfa7f78",
-  "tsa": "freetsa.org (RFC 3161)",
-  "timestamp_utc": "Dec  5 18:23:04 2026 GMT",
+  "file_sha256": "15e4a828dd8407c714025515fd6de72e947ed046e272a8c105443684bb1c980e",
+  "tsa": "DigiCert (RFC 3161)",
+  "timestamp_utc": "Dec 13 12:36:13 2026 GMT",
   "obtained_this_run": true,
   "verified": true,
-  "verification": "Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/O=Free TSA/OU=TSA/description=This certificate digitally signs documents and time stamp requests made using the freetsa.org online services/CN=www.freetsa.org/emailAddress=busilezas@mailbox.org/L=Wuerzburg/C=DE/ST=Bayern' is not a CA cert",
-  "checked_utc": "2026-12-05T18:23:04Z",
+  "verification": "Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert",
+  "checked_utc": "2026-12-13T12:36:13Z",
   "offline_command": "openssl ts -verify -in out/tsr.tsr -data out/EG_HRIS_v2026.1.xlsx -CAfile out/tsa_cacert.pem -untrusted out/tsa.crt"
 }

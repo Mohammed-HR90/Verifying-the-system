@@ -946,13 +946,13 @@ def sheet_company_reset(wb, reg):
 
     section(ws, cr + 1, "خامساً: خطوات إعادة الاستخدام لشركة أخرى | Steps to reuse for another company", 9)
     steps = [
-        ("1", "احفظ نسخة لكل شركة باسمها (Save As) ولا تعدّل النسخة الأم. | Save a per-company copy and never edit the master."),
-        ("2", "اضبط 01_CONTROL: تاريخ التقييم AS_OF ووضع العرض VIEW_MODE وملف الشركة. | Set AS_OF, VIEW_MODE and the company row in 01_CONTROL."),
-        ("3", "املأ 07_COMPANY ثم 08_ORG: الكيان القانوني والفروع والهيكل والدرجات. | Fill 07_COMPANY then 08_ORG: legal entity, branches, structure, grades."),
-        ("4", "لكل جدول في القسم الثاني: حدّد أعمدة «تُمسح» واحذف محتواها (Delete ← Clear Contents) ولا تحذف الصفوف. ثم امسح خلايا القسم الثالث المعلَّمة «يُمسح» (هوية الشركة وأرقامها). | For each table in section two, clear the listed columns; then clear the section-three cells marked Clear (company identity and figures)."),
-        ("5", "أدخل الأفراد والعقود والتكليفات وتاريخ الأجور والحضور والإجازات ثم شغّل 15_PAYROLL. | Enter people, contracts, assignments, pay history, time and leave, then run 15_PAYROLL."),
-        ("6", "لا تمسح 04_PARAMS و05_TAX و06_REF و18_LEGAL: تُعدّل فقط عند تغيّر القانون وبصف مؤرخ جديد. | Never clear 04_PARAMS, 05_TAX, 06_REF or 18_LEGAL; change them only when the law changes, as a new dated row."),
-        ("7", "راجع 28_QA_AUDIT: كل ضابط يجب أن يعود PASS، وV45 يثبت أن الخريطة ما زالت تطابق الملف. | Re-check 28_QA_AUDIT; V45 proves the map still matches the file."),
+        (1, "احفظ نسخة لكل شركة باسمها (Save As) ولا تعدّل النسخة الأم. | Save a per-company copy and never edit the master."),
+        (2, "اضبط 01_CONTROL: تاريخ التقييم AS_OF ووضع العرض VIEW_MODE وملف الشركة. | Set AS_OF, VIEW_MODE and the company row in 01_CONTROL."),
+        (3, "املأ 07_COMPANY ثم 08_ORG: الكيان القانوني والفروع والهيكل والدرجات. | Fill 07_COMPANY then 08_ORG: legal entity, branches, structure, grades."),
+        (4, "لكل جدول في القسم الثاني: حدّد أعمدة «تُمسح» واحذف محتواها (Delete ← Clear Contents) ولا تحذف الصفوف. ثم امسح خلايا القسم الثالث المعلَّمة «يُمسح» (هوية الشركة وأرقامها). | For each table in section two, clear the listed columns; then clear the section-three cells marked Clear (company identity and figures)."),
+        (5, "أدخل الأفراد والعقود والتكليفات وتاريخ الأجور والحضور والإجازات ثم شغّل 15_PAYROLL. | Enter people, contracts, assignments, pay history, time and leave, then run 15_PAYROLL."),
+        (6, "لا تمسح 04_PARAMS و05_TAX و06_REF و18_LEGAL: تُعدّل فقط عند تغيّر القانون وبصف مؤرخ جديد. | Never clear 04_PARAMS, 05_TAX, 06_REF or 18_LEGAL; change them only when the law changes, as a new dated row."),
+        (7, "راجع 28_QA_AUDIT: كل ضابط يجب أن يعود PASS، وV45 يثبت أن الخريطة ما زالت تطابق الملف. | Re-check 28_QA_AUDIT; V45 proves the map still matches the file."),
     ]
     sr = cr + 2
     for num, text in steps:

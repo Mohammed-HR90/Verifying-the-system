@@ -195,19 +195,6 @@ def m_number_inside_number(wb):
     raise RuntimeError("no decree row with a numbered citation — check the mutation")
 
 
-def m_lambda_call(wb):
-    """A worksheet formula calls a LAMBDA defined name.
-
-    `formulas` 1.3.4 cannot parse LAMBDA definitions, so every engine check runs
-    on a copy with those names stripped. That is value-identical only while no
-    formula calls one, which is why lambda_guard exists. Here the guard itself
-    must be what fails, and it must point at the offending cell: if this slips
-    through, the engine-safe copy silently changes values.
-    """
-    wb["06_REF"]["Z62"] = "=TAX(1)"
-    return "K-engine"
-
-
 def m_merged_in_table(wb):
     """A merged cell range inside an Excel table (invalid OOXML for Excel)."""
     ws = wb["33_PAY_RUNS"]
@@ -230,7 +217,6 @@ MUTATIONS = [
     ("article bound to the wrong law", m_wrong_law_citation),
     ("law number hidden inside a longer number", m_number_inside_number),
     ("merged cell inside an Excel table", m_merged_in_table),
-    ("worksheet formula calls a LAMBDA name", m_lambda_call, "06_REF!Z62->TAX"),
 ]
 
 
@@ -256,12 +242,23 @@ def main():
 
     # 2. every injected defect must be caught in its own area; an optional third
     #    element pins the message to the injected detail (not just the area)
-    for name, fn, *must in MUTATIONS:
+    for idx, (name, fn, *must) in enumerate(MUTATIONS):
         must_say = must[0] if must else None
         wb = openpyxl.load_workbook(BASE)
         expected_area = fn(wb)
-        wb.save(MUT)
-        rc, data = run_audit(MUT, REP)
+        # Every case gets its OWN mutant and report. Two processes of this gate
+        # once shared tmp/_audit_mutation.xlsx and cross-read each other's report,
+        # which made four correct detections look blind; unique names remove the
+        # shared state, not the check.
+        mutant = f"tmp/_audit_mutation_{idx}.xlsx"
+        report = f"tmp/_audit_mutation_report_{idx}.json"
+        wb.save(mutant)
+        rc, data = run_audit(mutant, report)
+        for path in (mutant, report):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
         hit = [e for e in data["ERROR"] if e["area"] == expected_area]
         precise = must_say is None or any(must_say in str(e["msg"]) for e in hit)
         caught = bool(hit) and rc != 0 and precise

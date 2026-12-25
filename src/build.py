@@ -24,6 +24,44 @@ from xlsxkit import FONT
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out")
 OUT = os.path.join(OUT_DIR, "EG_HRIS_v2026.1.xlsx")
+RELEASE_BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "data", "release_baseline.json")
+
+
+def release_guard(wb):
+    """Fail when the sheet set and the release version do not agree.
+
+    A new or removed sheet needs a WB_VERSION bump and a top changelog row for
+    that version that names every added sheet. The baseline records the last
+    release that passed, so an un-bumped sheet change cannot ship.
+    """
+    if not os.path.exists(RELEASE_BASELINE):
+        raise RuntimeError(
+            f"Release guard: baseline {RELEASE_BASELINE} is missing; create it with "
+            '{"version": WB_VERSION, "sheets": [...]}')
+    with open(RELEASE_BASELINE, encoding="utf-8") as fh:
+        base = json.load(fh)
+    version = spec.WB_VERSION
+    sheets = list(wb.sheetnames)
+    added = [s for s in sheets if s not in base["sheets"]]
+    removed = [s for s in base["sheets"] if s not in sheets]
+    ws = wb["30_CHANGELOG"]
+    top_version = ws.cell(5, 1).value
+    if top_version != version:
+        raise RuntimeError(
+            f"Release guard: top changelog row is {top_version!r} but "
+            f"WB_VERSION is {version!r}; add a changelog row for {version}")
+    if (added or removed) and version == base["version"]:
+        raise RuntimeError(
+            f"Release guard: sheets changed ({added or removed}) but WB_VERSION "
+            f"is still {version}; bump WB_VERSION and add a changelog row")
+    if added:
+        row_text = " ".join(str(ws.cell(5, c).value or "") for c in (4, 5))
+        unnamed = [s for s in added if s not in row_text]
+        if unnamed:
+            raise RuntimeError(
+                f"Release guard: top changelog row does not name added sheet(s) {unnamed}")
+    return {"version": version, "sheets": sheets} != base
 
 
 def atomic_save(wb, path):
@@ -38,6 +76,10 @@ def atomic_save(wb, path):
     tmp = path + ".tmp"
     try:
         wb.save(tmp)
+        if not os.path.exists(tmp):
+            # A save that writes nothing leaves the old file intact but makes the
+            # truncated-package check report the wrong file; say so plainly.
+            raise RuntimeError("wb.save wrote no file; refusing to publish")
         with zipfile.ZipFile(tmp) as z:  # refuse to publish a truncated package
             if "[Content_Types].xml" not in z.namelist():
                 raise RuntimeError("build produced an incomplete package")
@@ -46,6 +88,92 @@ def atomic_save(wb, path):
             os.remove(tmp)  # never leave a half-written file behind
         raise
     os.replace(tmp, path)
+
+
+MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
+
+
+def excel_normalize(path):
+    """Rewrite the saved package into the shape Excel itself writes.
+
+    openpyxl 3.1 stores every text cell inline (`<c t="inlineStr">`) and leaves
+    empty cells carrying `t="inlineStr"` / `t="n"` with no value. Strict
+    Excel parsers reject the inline form (Mac Excel reports the file as
+    corrupt; an empty inlineStr without `<is>` is invalid OOXML). This moves
+    the text into a shared-strings table and drops the stray type markers,
+    without touching a single value, formula, style or rule.
+    """
+    import xml.etree.ElementTree as ET
+
+    tmp = path + ".tmp"
+    with zipfile.ZipFile(path) as zin:
+        parts = {i.filename: zin.read(i.filename) for i in zin.infolist()}
+    strings, index = [], {}
+    converted = cleared = 0
+    for name in sorted(parts):
+        if not re.match(r"xl/worksheets/sheet\d+\.xml$", name):
+            continue
+        root = ET.fromstring(parts[name])
+        for c in root.iter(f"{{{MAIN_NS}}}c"):
+            is_el = c.find(f"{{{MAIN_NS}}}is")
+            if is_el is not None:
+                t = is_el.find(f"{{{MAIN_NS}}}t")
+                text = (t.text or "") if t is not None else "".join(
+                    x.text or "" for x in is_el.iter(f"{{{MAIN_NS}}}t"))
+                preserve = t is not None and t.get(XML_SPACE) == "preserve"
+                key = (text, preserve)
+                if key not in index:
+                    index[key] = len(strings)
+                    strings.append(key)
+                for child in list(c):
+                    c.remove(child)
+                c.set("t", "s")
+                v = ET.SubElement(c, f"{{{MAIN_NS}}}v")
+                v.text = str(index[key])
+                converted += 1
+            elif c.get("t") in ("inlineStr", "n"):
+                if c.find(f"{{{MAIN_NS}}}v") is None and c.find(f"{{{MAIN_NS}}}f") is None:
+                    del c.attrib["t"]
+                    cleared += 1
+        ET.register_namespace("", MAIN_NS)
+        ET.register_namespace("r", REL_NS)
+        parts[name] = ET.tostring(root, encoding="UTF-8", xml_declaration=True)
+    ET.register_namespace("", MAIN_NS)
+    sst = ET.Element(f"{{{MAIN_NS}}}sst",
+                     {"count": str(converted), "uniqueCount": str(len(strings))})
+    for text, preserve in strings:
+        si = ET.SubElement(sst, f"{{{MAIN_NS}}}si")
+        t = ET.SubElement(si, f"{{{MAIN_NS}}}t", {XML_SPACE: "preserve"} if preserve else {})
+        t.text = text
+    parts["xl/sharedStrings.xml"] = ET.tostring(sst, encoding="UTF-8", xml_declaration=True)
+    ET.register_namespace("", CT_NS)
+    ct = ET.fromstring(parts["[Content_Types].xml"])
+    if not any(e.get("PartName") == "/xl/sharedStrings.xml" for e in ct):
+        ET.SubElement(ct, f"{{{CT_NS}}}Override", {
+            "PartName": "/xl/sharedStrings.xml",
+            "ContentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"})
+    parts["[Content_Types].xml"] = ET.tostring(ct, encoding="UTF-8", xml_declaration=True)
+    ET.register_namespace("", PKG_REL_NS)
+    rels = ET.fromstring(parts["xl/_rels/workbook.xml.rels"])
+    if not any(r.get("Type", "").endswith("/sharedStrings") for r in rels):
+        used = {r.get("Id") for r in rels}
+        n = len(used) + 1
+        while f"rId{n}" in used:
+            n += 1
+        ET.SubElement(rels, f"{{{PKG_REL_NS}}}Relationship", {
+            "Type": REL_NS + "/sharedStrings",
+            "Target": "/xl/sharedStrings.xml", "Id": f"rId{n}"})
+    parts["xl/_rels/workbook.xml.rels"] = ET.tostring(rels, encoding="UTF-8", xml_declaration=True)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for name, data in parts.items():
+            zout.writestr(name, data)
+    os.replace(tmp, path)
+    return {"unique_strings": len(strings), "text_cells": converted,
+            "empty_markers_removed": cleared}
 
 
 def fit_wrapped_rows(wb):
@@ -66,8 +194,8 @@ def fit_wrapped_rows(wb):
                 (ws.column_dimensions[get_column_letter(c)].width or 8.43)
                 for c in range(mr.min_col, mr.max_col + 1))
         for row in ws.iter_rows():
-            need = 0.0
-            widest = None  # (need, column, width) of the tallest cell in the row
+            need = second = 0.0
+            widest = None  # (need, column, width, text, size, density) of tallest cell
             for c in row:
                 v = c.value
                 # Title and subtitle cells are IF-formulas that switch language,
@@ -110,19 +238,24 @@ def fit_wrapped_rows(wb):
                 # left 2.8 points short, which the visual audit caught.
                 n = lines * size * 1.47
                 if n > need:
-                    need = n
-                    widest = (n, c.column, w)
+                    second, need = need, n
+                    widest = (n, c.column, w, v, size, dense)
+                elif n > second:
+                    second = n
             if need <= 0:
                 continue
             height = ws.row_dimensions[row[0].row].height
             if need > 409 and widest and (row[0].row, widest[1]) not in span:
-                # Excel stops at 409 points. One gap-register cell needed 443:
-                # no height can show it, so widen its column until the text fits.
-                col = get_column_letter(widest[1])
-                new_w = min(120.0, round(widest[2] * need / 409 * 1.05, 1))
+                # Excel stops at 409 points. A cell with a long legal article
+                # needs more than that, so widen its column until the text fits.
+                _, col_i, old_w, text, size, dense = widest
+                col = get_column_letter(col_i)
+                new_w = min(200.0, round(old_w * need / 409 * 1.08, 1))
                 if new_w > (ws.column_dimensions[col].width or 8.43):
                     ws.column_dimensions[col].width = new_w
-                    need = need * widest[2] / new_w
+                    cpl = max(8, int(new_w * dense * 11 / size))
+                    lines = sum(max(1, -(-len(p) // cpl)) for p in text.split("\n"))
+                    need = max(second, lines * size * 1.47)
             if height is None or need > height + 1:
                 ws.row_dimensions[row[0].row].height = round(min(need, 409), 1)
                 raised += 1
@@ -211,6 +344,9 @@ def build():
     sheets_engine.sheet_payslip(wb, reg)
     sheets_engine.sheet_compliance(wb, reg)
     sheets_engine.sheet_legal(wb, reg)
+    sheets_engine.sheet_traceability(wb, reg)
+    sheets_engine.sheet_cross_refs(wb, reg)
+    sheets_engine.sheet_param_evidence(wb, reg)
     sheets_engine.sheet_standards(wb, reg)
     sheets_engine.sheet_iso30414(wb, reg)
     sheets_ops.sheet_recruitment(wb, reg)
@@ -233,6 +369,7 @@ def build():
     sheets_ops.sheet_shifts(wb, reg)
     sheets_ops.sheet_custody_loans(wb, reg)
     sheets_ops.sheet_attendance(wb, reg)
+    sheets_extra.sheet_coverage_gaps(wb, reg)
 
     # -------- post-build wiring: gates, consumption map, extra QA -------
     info = postprocess.run(wb, reg)
@@ -242,6 +379,9 @@ def build():
     sheets_qa.sheet_language_views(wb, reg)
     sheets_extra.sheet_company_reset(wb, reg)
     sheets_core.sheet_index(wb, reg)
+
+    # Release guard: the sheet set, WB_VERSION and top changelog row must agree.
+    baseline_changed = release_guard(wb)
 
     # ---------------- defined names -------------------------------------
     for name, ref in reg.items():
@@ -261,6 +401,17 @@ def build():
     info["frozen"] += _frozen
     info["printed"] += _printed
 
+    # Excel must not show raw #N/A when a company is wiped or an employee key
+    # is missing. Guard every still-exposed lookup after all sheets exist.
+    info["lookup_guards"] = postprocess.guard_lookup_errors(wb)
+
+    # Every table column header carries a note that states its role (input or
+    # formula) and the defined names that read it: the atom explains itself.
+    info["atom_notes"] = postprocess.add_atom_notes(wb)
+    # The dependency network: every defined name and table column with the
+    # cells that read it, derived from the finished workbook itself.
+    info["atom_map"] = postprocess.add_atom_map(wb)
+
     import integrity
     missing_refs = integrity.undefined_names(wb)
     if missing_refs:
@@ -273,8 +424,33 @@ def build():
                                  "Formulas verified with an independent Excel formula engine.")
     wb.properties.keywords = "HRIS, HCM, Egypt, Labour Law 14/2025, NOSI 148/2019, ISO 30414, no VBA"
     wb.active = wb.sheetnames.index("00_READ_ME")
+    wb.calculation.calcMode = "auto"
+    wb.calculation.fullCalcOnLoad = True
+    wb.calculation.forceFullCalc = True
+    tab_groups = [
+        ("00_READ_ME", "BF8F00"),
+        ("01_CONTROL", "1F3864"), ("02", "1F3864"), ("03", "1F3864"),
+        ("04", "1F3864"), ("05", "1F3864"), ("06", "1F3864"),
+        ("07", "2E7D32"), ("08", "2E7D32"), ("09", "2E7D32"),
+        ("10", "2E7D32"), ("11", "2E7D32"), ("12", "2E7D32"),
+        ("13", "2E7D32"), ("14", "2E7D32"),
+        ("15", "B45F06"), ("16", "B45F06"), ("17", "B45F06"),
+        ("18", "B45F06"), ("19", "B45F06"), ("20", "B45F06"),
+        ("21", "0B7285"), ("22", "0B7285"), ("23", "0B7285"),
+        ("24", "0B7285"), ("25", "0B7285"), ("26", "0B7285"),
+        ("27", "0B7285"), ("28", "6A1B9A"), ("29", "6A1B9A"),
+        ("30", "6A1B9A"), ("31", "6A1B9A"),
+        ("32", "8E1B1B"), ("33", "8E1B1B"), ("34", "8E1B1B"),
+        ("35", "8E1B1B"), ("36", "8E1B1B"), ("37", "8E1B1B"),
+        ("38", "8E1B1B"), ("39", "8E1B1B"), ("40", "8E1B1B"), ("99", "8E1B1B"),
+    ]
     for ws in wb.worksheets:
-        ws.sheet_properties.tabColor = "1F3864" if ws.title[:2].isdigit() else "2F5597"
+        color = "2F5597"
+        for prefix, code in tab_groups:
+            if ws.title == prefix or (prefix != "00_READ_ME" and ws.title.startswith(prefix)):
+                color = code
+                break
+        ws.sheet_properties.tabColor = color
 
     # ---------------- structural audit ----------------------------------
     formulas = []
@@ -336,10 +512,10 @@ def build():
         25: bare_count, 26: 1 if has_vba else 0, 27: len(wb.worksheets),
     }
     expectations = {20: "> 10", 21: "> 20", 22: "> 30", 23: "> 100", 24: "> 1000",
-                    25: 0, 26: 0, 27: 43}
+                    25: 0, 26: 0, 27: 47}
     results = {20: tables > 10, 21: dvs > 20, 22: cfs > 30, 23: names > 100,
                24: len(formulas) > 1000, 25: bare_count == 0, 26: not has_vba,
-               27: len(wb.worksheets) == 43}
+               27: len(wb.worksheets) == 47}
     if set(deferred) != set(values):
         raise RuntimeError(f"QA evidence rows {sorted(deferred)} do not match {sorted(values)}")
     for idx, cellref in deferred.items():
@@ -369,6 +545,13 @@ def build():
     stats["formulas"] = final_formulas
     qa_ws[deferred[24]] = final_formulas
     atomic_save(wb, OUT)
+    stats["excel_package"] = excel_normalize(OUT)
+
+    # The traceability CSV is generated from the saved workbook, so a legal-row
+    # change cannot leave out/TRACEABILITY_MATRIX.csv stale.
+    import gen_traceability
+    gen_traceability.main()
+    stats["traceability_csv"] = "out/TRACEABILITY_MATRIX.csv"
 
     # G-13: the workbook itself is untouched; these two derived files carry the
     # controls a macro-free xlsx can actually enforce.
@@ -376,12 +559,21 @@ def build():
     secret = os.environ.get("EG_HRIS_PROTECT_PASSWORD") or None
     pii_path = export_pii.write_pii(wb, OUT_DIR, secret)
     protected_path, protected_info = export_pii.write_protected(OUT, OUT_DIR, secret)
+    # Both derived copies are re-serialized by openpyxl, so they need the same
+    # Excel-shaped package as the main workbook (shared strings, no empty type).
+    stats["pii_package"] = excel_normalize(pii_path)
+    stats["protected_package"] = excel_normalize(protected_path)
     stats["pii_extract"] = os.path.basename(pii_path)
     stats["protected_copy"] = os.path.basename(protected_path)
     stats["protected_copy_cells"] = protected_info
 
     with open(os.path.join(OUT_DIR, "build_stats.json"), "w", encoding="utf-8") as fh:
         json.dump(stats, fh, ensure_ascii=False, indent=2)
+    if baseline_changed:
+        with open(RELEASE_BASELINE, "w", encoding="utf-8") as fh:
+            json.dump({"version": spec.WB_VERSION, "sheets": list(wb.sheetnames)},
+                      fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
     print(json.dumps(stats, ensure_ascii=False, indent=2))
     return stats
 

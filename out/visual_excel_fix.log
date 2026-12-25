@@ -1,0 +1,3 @@
+sheets=43 tables=76 fills=7 fonts=['Calibri']
+ERROR=0 WARN=0
+report -> out/visual_report.json

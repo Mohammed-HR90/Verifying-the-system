@@ -224,7 +224,9 @@ def main():
             if dups:
                 add("ERROR", "V-TABLE-DUP-HEADER", f"{name}: duplicate headers {dups[:3]}")
             body = rows[1:]
-            empty_rows = sum(1 for r in body if all(c.value in (None, "") for c in r))
+            empty_rows = sum(1 for r in body if all(
+                c.value in (None, "") and wsf.cell(row=c.row, column=c.column).data_type != "f"
+                for c in r))
             if empty_rows:
                 add("ERROR", "V-TABLE-GAP", f"{name}: {empty_rows} empty data row(s) inside the table")
             # empty column = declared structure with no content anywhere

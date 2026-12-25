@@ -41,6 +41,10 @@ Cases:
   S22 a version-2 pay row closes            C-10 BREACH (25 of 26)
   S23 one injury is reported late           C-12 BREACH (5 of 6)
   S24 evaluation date past both deadlines   C-17 and C-18 DUE
+  S25 presence above 12 hours                C-22 BREACH
+  S26 C-23..C-27 at exact limits             all COMPLIANT (boundary)
+  S27 C-23..C-27 one step above limits       all BREACH (negative)
+  S28 C-23..C-27 module gates off            all N/A (out of cycle)
 
     python3 src/verify_sensitivity.py
 """
@@ -68,7 +72,8 @@ CONTROL_ROW = {
     "C-01": 5, "C-02": 6, "C-03": 7, "C-04": 8, "C-05": 9, "C-06": 10,
     "C-07": 11, "C-08": 12, "C-09": 13, "C-10": 14, "C-11": 15, "C-12": 16,
     "C-13": 17, "C-14": 18, "C-15": 19, "C-16": 20, "C-17": 21, "C-18": 22,
-    "C-19": 23, "C-20": 24, "C-21": 25,
+    "C-19": 23, "C-20": 24, "C-21": 25, "C-22": 26,
+    "C-23": 27, "C-24": 28, "C-25": 29, "C-26": 30, "C-27": 31,
 }
 
 # The status the untouched file must show for each control, read off the sheet
@@ -80,7 +85,9 @@ BASELINE_STATUS = {
     "C-11": "COMPLIANT", "C-12": "COMPLIANT", "C-13": "COMPLIANT",
     "C-14": "COMPLIANT", "C-15": "COMPLIANT", "C-16": "COMPLIANT",
     "C-17": "SCHEDULED", "C-18": "SCHEDULED", "C-19": "COMPLIANT",
-    "C-20": "COMPLIANT", "C-21": "COMPLIANT",
+    "C-20": "COMPLIANT", "C-21": "COMPLIANT", "C-22": "COMPLIANT",
+    "C-23": "COMPLIANT", "C-24": "COMPLIANT", "C-25": "COMPLIANT",
+    "C-26": "COMPLIANT", "C-27": "COMPLIANT",
 }
 
 
@@ -124,9 +131,10 @@ def baseline_expectations(cells):
     deadline reads at least its requirement. Where the actual is a population
     or a threshold (C-02/C-03/C-08/C-14/C-18), the status is the clean signal.
     """
-    zero_based = {"C-09", "C-11", "C-16", "C-19", "C-20", "C-21"}
+    zero_based = {"C-09", "C-11", "C-16", "C-19", "C-20", "C-21", "C-22",
+                  "C-23", "C-24", "C-25", "C-26"}
     population = {"C-01", "C-02", "C-04", "C-05", "C-06", "C-07", "C-08"}
-    met = {"C-03", "C-10", "C-12"}
+    met = {"C-03", "C-10", "C-12", "C-27"}
     checks = []
     for code, row in sorted(CONTROL_ROW.items(), key=lambda item: item[1]):
         actual = num(read(cells, "17_COMPLIANCE", f"D{row}"))
@@ -140,7 +148,8 @@ def baseline_expectations(cells):
                            actual is not None and required is not None and actual >= required,
                            f">= {required}", actual))
         elif code == "C-13":
-            checks.append(("C-13 clean (weakest file)", actual == 1, 1, actual))
+            # C-13 counts missing or unfilled mandatory items; the clean file has 0.
+            checks.append(("C-13 clean (no missing item)", actual == 0, 0, actual))
         checks.append((f"{code} status",
                        read(cells, "17_COMPLIANCE", f"F{row}") == BASELINE_STATUS[code],
                        BASELINE_STATUS[code], read(cells, "17_COMPLIANCE", f"F{row}")))
@@ -199,6 +208,15 @@ def profile_row(wb, label):
         if isinstance(value, str) and label in value:
             return ws, r
     raise SystemExit(f"07_COMPANY: no profile field containing {label}")
+
+
+def pattern_row(wb, code):
+    """The 06_REF work-pattern row whose code is `code` and hours are numeric."""
+    ws = wb["06_REF"]
+    for r in range(5, ws.max_row + 1):
+        if ws[f"A{r}"].value == code and isinstance(ws[f"D{r}"].value, (int, float)):
+            return ws, r
+    raise SystemExit(f"06_REF: no work pattern named {code}")
 
 
 def main():
@@ -376,7 +394,7 @@ def main():
         ws = wb["27_DOCS"]
         r = row_of(ws, 5, "EMP-001")
         ws[f"C{r}"] = "N"
-        return "EMP-001 document D01 -> N (7 of 8)"
+        return "EMP-001 document D01 -> N (one required document missing)"
 
     # S10 and S11 — the retention and anti-harassment policies lapse.
     def mutate_c14(wb):
@@ -449,11 +467,13 @@ def main():
     ]
 
     def expect_c13(cells, book):
-        return expect_control(CONTROL_ROW["C-13"], "C-13", low=0.95)(cells, book) + [
+        # AK is the Status column of the dossier matrix: 29 catalogue documents
+        # in C..AE, then Required/Done/Missing/Blank/Completeness/Status.
+        seen = read(cells, "27_DOCS", "AK5")
+        return expect_control(CONTROL_ROW["C-13"], "C-13", want=1)(cells, book) + [
             ("EMP-001 dossier status",
-             isinstance(read(cells, "27_DOCS", "N5"), str)
-             and read(cells, "27_DOCS", "N5").startswith("PARTIAL"),
-             "PARTIAL / جزئي", read(cells, "27_DOCS", "N5")),
+             isinstance(seen, str) and not seen.startswith("COMPLETE"),
+             "anything but COMPLETE", seen),
         ]
 
     for name, code, mutate, want in extra:
@@ -534,6 +554,101 @@ def main():
         ws["C4"] = datetime.date(2027, 1, 31)
         return f"AS_OF {before} -> 2027-01-31"
 
+    def mutate_presence(wb):
+        ws = wb["13_TIMESHEET"]
+        before = ws["E5"].value
+        ws["E5"] = 13.0
+        return f"13_TIMESHEET E5 worked {before} -> 13.0 (presence above 12 h)"
+
+    def mutate_c23_c27_boundary(wb):
+        as_of = as_day(wb["01_CONTROL"]["C4"].value)
+        ts = wb["13_TIMESHEET"]
+        r = row_of(ts, 5, "EMP-001")
+        ts[f"E{r}"] = 8
+        ts[f"F{r}"] = 2
+        ref, pr = pattern_row(wb, "REM")
+        before = ref[f"D{pr}"].value
+        ref[f"D{pr}"] = 9.6
+        ct = wb["10_CONTRACTS"]
+        rc = row_of(ct, 5, "CT-001")
+        ct[f"J{rc}"] = "N"
+        ct[f"F{rc}"] = as_of + datetime.timedelta(days=16)
+        par, rp = param_row(wb, "OT_DIRECTORATE_NOTICE_DAYS")
+        par[f"I{rp}"] = as_of
+        return (f"EMP-001 worked=8, OT=2; REM hours {before}->9.6 (48/week); "
+                f"CT-001 end AS_OF+16, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF")
+
+    def mutate_c23_c27_breach(wb):
+        as_of = as_day(wb["01_CONTROL"]["C4"].value)
+        ts = wb["13_TIMESHEET"]
+        r = row_of(ts, 5, "EMP-001")
+        ts[f"E{r}"] = 8.1
+        ts[f"F{r}"] = 2.1
+        ref, pr = pattern_row(wb, "REM")
+        before = ref[f"D{pr}"].value
+        ref[f"D{pr}"] = 9.7
+        ct = wb["10_CONTRACTS"]
+        rc = row_of(ct, 5, "CT-001")
+        ct[f"J{rc}"] = "N"
+        ct[f"F{rc}"] = as_of + datetime.timedelta(days=15)
+        par, rp = param_row(wb, "OT_DIRECTORATE_NOTICE_DAYS")
+        par[f"I{rp}"] = as_of - datetime.timedelta(days=1)
+        return (f"EMP-001 worked=8.1, OT=2.1; REM hours {before}->9.7 (48.5/week); "
+                f"CT-001 end AS_OF+15, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF-1")
+
+    def expect_c23_c27_boundary(cells, book):
+        rows = []
+        for code, row, want in (("C-23", 27, 0), ("C-24", 28, 0),
+                                ("C-25", 29, 0), ("C-26", 30, 0)):
+            actual = num(read(cells, "17_COMPLIANCE", f"D{row}"))
+            seen = read(cells, "17_COMPLIANCE", f"F{row}")
+            rows.append((f"{code} boundary count", actual == want, want, actual))
+            rows.append((f"{code} boundary status", seen == "COMPLIANT", "COMPLIANT", seen))
+        actual = num(read(cells, "17_COMPLIANCE", "D31"))
+        seen = read(cells, "17_COMPLIANCE", "F31")
+        rows.append(("C-27 boundary count", actual == 16, 16, actual))
+        rows.append(("C-27 boundary status", seen == "COMPLIANT", "COMPLIANT", seen))
+        return rows
+
+    def expect_c23_c27_breach(cells, book):
+        rows = []
+        for code, row, want in (("C-23", 27, 1), ("C-24", 28, 1),
+                                ("C-25", 29, 2), ("C-26", 30, 1)):
+            actual = num(read(cells, "17_COMPLIANCE", f"D{row}"))
+            seen = read(cells, "17_COMPLIANCE", f"F{row}")
+            rows.append((f"{code} breach count", actual == want, want, actual))
+            rows.append((f"{code} breach status", seen == "BREACH", "BREACH", seen))
+        actual = num(read(cells, "17_COMPLIANCE", "D31"))
+        seen = read(cells, "17_COMPLIANCE", "F31")
+        rows.append(("C-27 breach count", actual == 15, 15, actual))
+        rows.append(("C-27 breach status", seen == "BREACH", "BREACH", seen))
+        rows.extend([
+            ("C-22 stayed clean", num(read(cells, "17_COMPLIANCE", "D26")) == 0,
+             0, read(cells, "17_COMPLIANCE", "D26")),
+            ("C-20 stayed clean", num(read(cells, "17_COMPLIANCE", "D24")) == 0,
+             0, read(cells, "17_COMPLIANCE", "D24")),
+            ("C-21 stayed clean", num(read(cells, "17_COMPLIANCE", "D25")) == 0,
+             0, read(cells, "17_COMPLIANCE", "D25")),
+        ])
+        return rows
+
+    def mutate_c23_c27_gates_off(wb):
+        out = []
+        for code in ("MOD_SHIFTS", "MOD_ONBOARDING", "MOD_COMPLIANCE"):
+            ws, r = toggle_row(wb, code)
+            ws[f"E{r}"] = "N"
+            out.append(f"{code} -> N")
+        return "; ".join(out)
+
+    def expect_c23_c27_gates_off(cells, book):
+        rows = []
+        for i, row in enumerate(range(27, 32), start=23):
+            seen = read(cells, "17_COMPLIANCE", f"F{row}")
+            rows.append((f"C-{i} gated off",
+                         isinstance(seen, str) and seen.startswith("N/A"),
+                         "N/A — OUT OF CYCLE", seen))
+        return rows
+
     later = [
         ("S14 no staff", mutate_no_staff,
          expect_control(CONTROL_ROW["C-01"], "C-01", want=0, status="N/A", guard=False)),
@@ -559,6 +674,14 @@ def main():
          expect_control(CONTROL_ROW["C-12"], "C-12", want=5)),
         ("S24 date past both deadlines", mutate_as_of,
          expect_statuses([("C-17", "DUE — verify payment"), ("C-18", "DUE — verify payment")])),
+        ("S25 presence above 12 hours", mutate_presence,
+         expect_control(CONTROL_ROW["C-22"], "C-22", want=1)),
+        ("S26 C-23..C-27 boundary at exact limits", mutate_c23_c27_boundary,
+         expect_c23_c27_boundary),
+        ("S27 C-23..C-27 one step above limits", mutate_c23_c27_breach,
+         expect_c23_c27_breach),
+        ("S28 C-23..C-27 gates off", mutate_c23_c27_gates_off,
+         expect_c23_c27_gates_off),
     ]
 
     for name, mutate, expect in later:

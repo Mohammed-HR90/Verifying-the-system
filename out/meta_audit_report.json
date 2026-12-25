@@ -36,7 +36,7 @@
     },
     {
       "area": "literals",
-      "msg": "formula literals other than 0/1: 4103 in 43 sheets"
+      "msg": "formula literals other than 0/1: 4285 in 47 sheets"
     },
     {
       "area": "literals",
@@ -60,6 +60,10 @@
     },
     {
       "area": "literals",
+      "msg": "12_PAY_HISTORY: 130 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
+    },
+    {
+      "area": "literals",
       "msg": "33_PAY_RUNS: 101 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
     },
     {
@@ -67,12 +71,8 @@
       "msg": "32_RETRO_PAY: 88 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
     },
     {
-      "area": "literals",
-      "msg": "29_TEST_CERT: 83 e.g. [('A1', '10'), ('A1', '10'), ('A2', '10'), ('A2', '10')]"
-    },
-    {
       "area": "index",
-      "msg": "99_INDEX lists all 43 sheets with a purpose"
+      "msg": "99_INDEX lists all 47 sheets with a purpose"
     },
     {
       "area": "stale",

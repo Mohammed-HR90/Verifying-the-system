@@ -1,0 +1,15 @@
+{
+  "version": "2026.1.72",
+  "workbook": "EG_HRIS_v2026.1.xlsx",
+  "workbook_sha256": "1b377943972498b7c5fdd13a478279f3983c8292bba8ee53cedbf57526fa4b7b",
+  "pdf": "out/release/EG_HRIS_v2026.1_2026.1.72_1b3779439724.pdf",
+  "pdf_sha256": "e784cbe176df01eff37029889bbae6456855d21a4fa1e017463d7a40b216b022",
+  "pdf_bytes": 41057890,
+  "seal": {
+    "seq": 129,
+    "sealed_utc": "2026-12-25T13:50:53Z",
+    "file_sha256": "1b377943972498b7c5fdd13a478279f3983c8292bba8ee53cedbf57526fa4b7b",
+    "record_hash": "92c1953b1a4a4df246cba37d95efe8fad4ece15c13db48bc33c2afee7f0dad77"
+  },
+  "pinned_utc": "2026-12-25T14:27:39Z"
+}

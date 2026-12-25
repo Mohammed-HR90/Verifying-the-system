@@ -1,0 +1,11 @@
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 79   defined names: 660
+formulas : 22086   validations: 40   cond-formats: 75
+params   : 134 codes / 147 dated rows
+legal    : 167 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 22086 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 18_LEGAL: ['18']; 19_STANDARDS: ['18', '19']; 20_ISO30414: ['21']; 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38', '99']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula
+  [INFO] M-charset: 0 foreign-script letters; only Arabic and Latin letters are used
+  [INFO] N-trace: 167 laws + 61 standards = 228 linked evidence rows

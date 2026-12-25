@@ -1,0 +1,4 @@
+sheets=43 tables=74 fills=8 fonts=['Calibri']
+ERROR=0 WARN=5
+  [WARN ] V-PALETTE: 5 — 17_COMPLIANCE!A30 fill 1F4E79
+report -> out/visual_report.json

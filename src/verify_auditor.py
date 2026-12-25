@@ -132,25 +132,36 @@ def m_qa_typed_pass(wb):
 
 
 def m_missing_citation(wb):
-    """A parameter cites an article that the legal library no longer holds."""
+    """A parameter cites an article that the legal library no longer holds.
+
+    The article must live in the instrument the parameter names, not just
+    anywhere in the library: an article number alone would match some other
+    instrument too. The citation names its own instrument, so that row's
+    article is what gets changed. The first citation is skipped when the
+    instrument it names has a second version, so the case always targets the
+    live row and not a superseded one.
+    """
     wp = wb["04_PARAMS"]
     h = hdr(wp)
     lo, hi = table_rows(wp)
     wl = wb["18_LEGAL"]
     hl = hdr(wl)
     llo, lhi = table_rows(wl)
-    lib = {}
-    for r in range(llo, lhi + 1):
-        art = wl.cell(r, hl["المادة / Article"]).value
-        if art is not None and str(art).strip().isdigit():
-            lib[str(art).strip()] = r
     for r in range(lo, hi + 1):
-        basis = wp.cell(r, h["السند القانوني / Legal basis"]).value or ""
-        for m in re.finditer(r"(?<![\u0621-\u064A])م\s?(\d+)", str(basis)):
-            if m.group(1) in lib:
-                wl.cell(lib[m.group(1)], hl["المادة / Article"]).value = "999"
+        cite = str(wp.cell(r, h["الاستشهاد المرتبط / Bound citation"]).value or "")
+        for tok in (t.strip() for t in cite.split(",") if t.strip()):
+            key, _, art = tok.partition(":")
+            if not art or not art.isdigit():
+                continue
+            for r2 in range(llo, lhi + 1):
+                lid = str(wl.cell(r2, hl["الكود / ID"]).value or "")
+                if lid != key and not lid.startswith(key + "-"):
+                    continue
+                if str(wl.cell(r2, hl["المادة / Article"]).value) != art:
+                    continue
+                wl.cell(r2, hl["المادة / Article"]).value = "999"
                 return "L-citation"
-    raise RuntimeError("no parameter cites a library article — check L is untested")
+    raise RuntimeError("no parameter cites an article in its own instrument — check L is untested")
 
 
 def m_wrong_law_citation(wb):

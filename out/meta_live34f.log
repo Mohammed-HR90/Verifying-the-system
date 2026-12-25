@@ -1,0 +1,2 @@
+meta-audit out/EG_HRIS_v2026.1.xlsx: ERROR=0 WARN=0 INFO=20
+report -> out/meta_audit_report.json

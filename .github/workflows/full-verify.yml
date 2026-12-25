@@ -1,0 +1,38 @@
+name: Egypt HRIS full verification
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+
+jobs:
+  full-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system engines
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice gnumeric
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install openpyxl pytest
+
+      - name: Run full pipeline
+        run: python3 src/check_all.py
+
+      - name: Upload full report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-checks-report
+          path: out/all_checks_report.json

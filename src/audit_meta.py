@@ -227,6 +227,10 @@ def main():
         iw = wb["99_INDEX"]
         listed, blank = [], []
         for row in iw.iter_rows(min_row=5, max_row=iw.max_row):
+            # The navigation index is the first block. A non-integer number in
+            # column A marks the end of it (the atom map block follows).
+            if not isinstance(row[0].value, int):
+                break
             name = row[1].value if len(row) > 1 else None
             if not name:
                 continue

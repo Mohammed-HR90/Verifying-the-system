@@ -298,6 +298,71 @@ PROFILE = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+_PIN = {}
+
+
+def pin_release_pdf(pdf):
+    """Keep one PDF per sealed workbook and pin its hash beside the seal.
+
+    A rebuild regenerates out/EG_HRIS_v2026.1.pdf, so that path is not stable
+    release evidence. This copies the PDF once to out/release/ with the version
+    and workbook hash in its name, writes a JSON manifest with the PDF and
+    workbook SHA-256 and the matching seal record, and never overwrites an
+    existing pinned PDF. The current export path is still regenerated.
+    """
+    import spec
+    wsha = hashlib.sha256(SRC.read_bytes()).hexdigest()
+    psha = hashlib.sha256(pdf.read_bytes()).hexdigest()
+    rel = OUT_DIR / "release"
+    rel.mkdir(parents=True, exist_ok=True)
+    stem = f"{pdf.stem}_{spec.WB_VERSION}_{wsha[:12]}"
+    pinned = rel / (stem + ".pdf")
+    mpath = rel / (stem + ".json")
+    pinned_utc = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    if pinned.exists():
+        pinned_sha = hashlib.sha256(pinned.read_bytes()).hexdigest()
+        try:
+            old = json.loads(mpath.read_text(encoding="utf-8"))
+            if old.get("pdf_sha256") == pinned_sha and old.get("pinned_utc"):
+                pinned_utc = old["pinned_utc"]
+        except Exception:
+            pass
+    else:
+        shutil.copy2(pdf, pinned)
+        pinned_sha = psha
+    seal = None
+    chain = OUT_DIR / "seal_chain.jsonl"
+    if chain.exists():
+        for line in chain.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if rec.get("file_sha256") == wsha:
+                seal = {k: rec.get(k) for k in
+                        ("seq", "sealed_utc", "file_sha256", "record_hash")}
+    manifest = {
+        "version": spec.WB_VERSION,
+        "workbook": SRC.name,
+        "workbook_sha256": wsha,
+        "pdf": str(pinned.relative_to(ROOT)),
+        "pdf_sha256": pinned_sha,
+        "pdf_bytes": pinned.stat().st_size,
+        "seal": seal,
+        "pinned_utc": pinned_utc,
+    }
+    text = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    mpath.write_text(text, encoding="utf-8")
+    (rel / "latest.json").write_text(text, encoding="utf-8")
+    say(f"[2b/3] release PDF pinned: {pinned.name} sha256={pinned_sha[:16]}…")
+    return {"release_pdf": str(pinned.relative_to(ROOT)),
+            "release_manifest": str(mpath.relative_to(ROOT)),
+            "release_pdf_sha256": pinned_sha}
+
+
 def recalc(soffice, with_pdf=True):
     """Convert with LibreOffice, forcing a full recalculation on load."""
     env = lo_env(soffice)
@@ -325,6 +390,8 @@ def recalc(soffice, with_pdf=True):
         if pdf.exists():
             out_pdf = OUT_DIR / (SRC.stem + ".pdf")
             shutil.copy2(pdf, out_pdf)
+            _PIN.clear()
+            _PIN.update(pin_release_pdf(out_pdf))
     shutil.copy2(lo_xlsx, LO_XLSX)
     say(f"[2/3] recalculated in {time.time() - t0:.0f}s -> {LO_XLSX.name}")
     return out_pdf
@@ -427,6 +494,10 @@ def audit(soffice, pdf_path, seconds):
         },
         "pdf": str(pdf_path.relative_to(ROOT)) if pdf_path else None,
         "pdf_bytes": pdf_path.stat().st_size if pdf_path else None,
+        "pdf_sha256": hashlib.sha256(pdf_path.read_bytes()).hexdigest() if pdf_path else None,
+        "release_pdf": _PIN.get("release_pdf"),
+        "release_pdf_sha256": _PIN.get("release_pdf_sha256"),
+        "release_manifest": _PIN.get("release_manifest"),
         "lo_workbook": str(LO_XLSX.relative_to(ROOT)),
         "lo_workbook_bytes": LO_XLSX.stat().st_size,
         "recalc_seconds": round(seconds, 1),

@@ -173,10 +173,10 @@
     },
     {
       "case": "S0 intact",
-      "check": "C-13 clean (weakest file)",
+      "check": "C-13 clean (no missing item)",
       "pass": true,
-      "expected": 1,
-      "actual": 1.0
+      "expected": 0,
+      "actual": 0.0
     },
     {
       "case": "S0 intact",
@@ -265,6 +265,90 @@
     {
       "case": "S0 intact",
       "check": "C-21 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-22 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-22 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-23 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-23 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-24 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-24 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-25 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-25 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-26 clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-26 status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-27 meets requirement",
+      "pass": true,
+      "expected": ">= 16.0",
+      "actual": 16.0
+    },
+    {
+      "case": "S0 intact",
+      "check": "C-27 status",
       "pass": true,
       "expected": "COMPLIANT",
       "actual": "COMPLIANT"
@@ -526,15 +610,15 @@
       "case": "S8 below minimum wage",
       "check": "injected",
       "pass": true,
-      "expected": "EMP-005 active pay row 13: gross -> 1000",
-      "actual": "EMP-005 active pay row 13: gross -> 1000"
+      "expected": "EMP-005 active pay row 16: gross -> 1000",
+      "actual": "EMP-005 active pay row 16: gross -> 1000"
     },
     {
       "case": "S9 weakened dossier",
       "check": "C-13 counts it",
       "pass": true,
-      "expected": "< 0.95",
-      "actual": 0.875
+      "expected": 1,
+      "actual": 1.0
     },
     {
       "case": "S9 weakened dossier",
@@ -561,15 +645,15 @@
       "case": "S9 weakened dossier",
       "check": "EMP-001 dossier status",
       "pass": true,
-      "expected": "PARTIAL / جزئي",
-      "actual": "PARTIAL / جزئي"
+      "expected": "anything but COMPLETE",
+      "actual": "ALMOST / شبه مكتمل"
     },
     {
       "case": "S9 weakened dossier",
       "check": "injected",
       "pass": true,
-      "expected": "EMP-001 document D01 -> N (7 of 8)",
-      "actual": "EMP-001 document D01 -> N (7 of 8)"
+      "expected": "EMP-001 document D01 -> N (one required document missing)",
+      "actual": "EMP-001 document D01 -> N (one required document missing)"
     },
     {
       "case": "S10 retention policy lapsed",
@@ -1004,9 +1088,261 @@
       "pass": true,
       "expected": "AS_OF 2026-11-29 00:00:00 -> 2027-01-31",
       "actual": "AS_OF 2026-11-29 00:00:00 -> 2027-01-31"
+    },
+    {
+      "case": "S25 presence above 12 hours",
+      "check": "C-22 counts it",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S25 presence above 12 hours",
+      "check": "C-22 status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S25 presence above 12 hours",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S25 presence above 12 hours",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S25 presence above 12 hours",
+      "check": "injected",
+      "pass": true,
+      "expected": "13_TIMESHEET E5 worked 0 -> 13.0 (presence above 12 h)",
+      "actual": "13_TIMESHEET E5 worked 0 -> 13.0 (presence above 12 h)"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-23 boundary count",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-23 boundary status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-24 boundary count",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-24 boundary status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-25 boundary count",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-25 boundary status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-26 boundary count",
+      "pass": true,
+      "expected": 0,
+      "actual": 0.0
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-26 boundary status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-27 boundary count",
+      "pass": true,
+      "expected": 16,
+      "actual": 16.0
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "C-27 boundary status",
+      "pass": true,
+      "expected": "COMPLIANT",
+      "actual": "COMPLIANT"
+    },
+    {
+      "case": "S26 C-23..C-27 boundary at exact limits",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-001 worked=8, OT=2; REM hours 8->9.6 (48/week); CT-001 end AS_OF+16, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF",
+      "actual": "EMP-001 worked=8, OT=2; REM hours 8->9.6 (48/week); CT-001 end AS_OF+16, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-23 breach count",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-23 breach status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-24 breach count",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-24 breach status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-25 breach count",
+      "pass": true,
+      "expected": 2,
+      "actual": 2.0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-25 breach status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-26 breach count",
+      "pass": true,
+      "expected": 1,
+      "actual": 1.0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-26 breach status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-27 breach count",
+      "pass": true,
+      "expected": 15,
+      "actual": 15.0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-27 breach status",
+      "pass": true,
+      "expected": "BREACH",
+      "actual": "BREACH"
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-22 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-20 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "C-21 stayed clean",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "case": "S27 C-23..C-27 one step above limits",
+      "check": "injected",
+      "pass": true,
+      "expected": "EMP-001 worked=8.1, OT=2.1; REM hours 8->9.7 (48.5/week); CT-001 end AS_OF+15, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF-1",
+      "actual": "EMP-001 worked=8.1, OT=2.1; REM hours 8->9.7 (48.5/week); CT-001 end AS_OF+15, registered N; OT_DIRECTORATE_NOTICE_DAYS To=AS_OF-1"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "C-23 gated off",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "C-24 gated off",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "C-25 gated off",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "C-26 gated off",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "C-27 gated off",
+      "pass": true,
+      "expected": "N/A — OUT OF CYCLE",
+      "actual": "N/A — OUT OF CYCLE / خارج الدورة"
+    },
+    {
+      "case": "S28 C-23..C-27 gates off",
+      "check": "injected",
+      "pass": true,
+      "expected": "MOD_SHIFTS -> N; MOD_ONBOARDING -> N; MOD_COMPLIANCE -> N",
+      "actual": "MOD_SHIFTS -> N; MOD_ONBOARDING -> N; MOD_COMPLIANCE -> N"
     }
   ],
-  "passed": 142,
-  "total": 142,
+  "passed": 190,
+  "total": 190,
   "result": "PASS"
 }

@@ -1,0 +1,6 @@
+Period,Party,Reference,EmployeeID,EmployeeName,AmountEGP,Currency,ValueDate,MatchStatus,Notes
+2026-10,Payment voucher,VCH-2026-10-001,EMP-001,Ahmed Mostafa,687729.88,EGP,2026-10-31,RECONCILED,Net payable
+2026-10,Bank statement,BNK-2026-10-001,EMP-001,Ahmed Mostafa,687729.87,EGP,2026-10-31,OPEN ITEM,Rounding 0.01
+2026-10,General ledger,GL-2026-10-001,EMP-001,Ahmed Mostafa,1000690.60,EGP,2026-10-31,RECONCILED,Employer cost
+2026-10,ETA return,ETA-2026-10-001,EMP-001,Ahmed Mostafa,155266.62,EGP,2026-10-31,RECONCILED,Tax withheld
+2026-10,NOSI form 2,NOSI-2026-10-001,EMP-001,Ahmed Mostafa,130024.25,EGP,2026-10-31,RECONCILED,EE+ER

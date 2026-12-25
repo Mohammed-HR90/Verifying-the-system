@@ -30,7 +30,10 @@ STAGES = [
     ("build", "src/build.py", "build the workbook and its structural audit"),
     ("seal", "src/seal.py", "verify the tamper-evidence chain and seal this build"),
     ("timestamp", "src/timestamp.py", "RFC 3161 trusted timestamp, verified against the TSA certificate"),
+    ("seal_check", ["src/seal.py", "--check"], "seal chain matches the current workbook"),
     ("audit", "src/audit_atomic.py", "independent atomic audit of the produced file"),
+    ("static", "src/verify_xlsx_static.py", "static package check for Excel repair causes"),
+    ("static_test", "src/verify_xlsx_static_test.py", "prove the static checker catches 5 planted repair causes"),
     ("visual", "src/audit_visual.py", "presentation audit: empty structures, palette, row heights, bi-lingual parity"),
     ("meta", "src/audit_meta.py", "cross-sheet keys, payroll identity, label parity, duplication, literal surface"),
     ("empty", "src/audit_empty.py", "empty tables, header-only columns, dead names, blank dropdowns, placeholders"),
@@ -40,9 +43,10 @@ STAGES = [
     ("scenarios", "src/verify_scenarios.py", "effective-dated evaluation and newest version"),
     ("gates", "src/verify_gates.py", "module switches and display modes"),
     ("negative", "src/verify_negative.py", "negative test proving V21 can fail"),
-    ("sensitivity", "src/verify_sensitivity.py", "inject one defect per control and prove all 21 compliance controls and V47 catch them"),
+    ("sensitivity", "src/verify_sensitivity.py", "inject defects and boundary cases and prove all 27 compliance controls and V47 catch them"),
     ("engines", "src/verify_engines.py", "LibreOffice and formulas agree cell by cell"),
     ("libreoffice", "src/verify_libreoffice.py", "open, recalculate and export in LibreOffice"),
+    ("gnumeric", "src/verify_gnumeric.py", "Gnumeric 1.12.56 recalculation agrees with the reference engine cell by cell"),
     ("archive", "src/archive.py", "AES-256 portable archive with a proved round trip"),
 ]
 
@@ -50,7 +54,10 @@ STAGES = [
 def run_stage(name, script):
     """Run one stage, report its verdict, and return its record."""
     started = time.time()
-    code = subprocess.run([sys.executable, os.path.join(ROOT, script)], cwd=ROOT).returncode
+    parts = script if isinstance(script, list) else [script]
+    cmd = [sys.executable] + [os.path.join(ROOT, p) if p.endswith(".py") else p
+                              for p in parts]
+    code = subprocess.run(cmd, cwd=ROOT).returncode
     elapsed = time.time() - started
     verdict = "PASS" if code == 0 else f"FAIL (exit {code})"
     print(f"--- {name}: {verdict} in {elapsed:.1f}s", flush=True)

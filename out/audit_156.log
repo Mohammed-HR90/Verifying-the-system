@@ -1,0 +1,13 @@
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 82   defined names: 686
+formulas : 26513   validations: 39   cond-formats: 77
+params   : 136 codes / 149 dated rows
+legal    : 521 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 26513 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 18_LEGAL: ['18']; 19_STANDARDS: ['18', '19']; 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38', '99']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula
+  [INFO] M-charset: 0 foreign-script letters; only Arabic and Latin letters are used
+  [INFO] N-trace: 521 laws + 61 standards = 582 linked evidence rows
+  [INFO] P-atommap: 686 defined names + 952 table columns mapped with reader counts and sheets
+  [INFO] Q-policy: 16 policy parameter rows over 15 parameter(s); 01_CONTROL wraps exactly these 15: ANNUAL_INCREMENT_RATE, CASUAL_LEAVE_DAYS, DISCIPLINE_MAX_WARNINGS, EXPAT_RENEWAL_LEAD_DAYS, FILE_RETENTION_YEARS, LEAVE_HAZARD_EXTRA, LEAVE_YEAR1, LEAVE_YEAR10, LEAVE_YEAR2, NOTICE_MONTHS, OT_NIGHT_PREMIUM, PDPL_ROPA_REVIEW_MONTHS, PROBATION_MAX_MONTHS, REMOTE_MAX_DAYS_PER_MONTH, TRAINING_FUND_RATE

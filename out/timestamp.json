@@ -1,11 +1,11 @@
 {
   "file": "EG_HRIS_v2026.1.xlsx",
-  "file_sha256": "15e4a828dd8407c714025515fd6de72e947ed046e272a8c105443684bb1c980e",
+  "file_sha256": "272420b8978749bd6161e76dba6e6076bb5a44c44a9a1b086b1f30c8696e8ed1",
   "tsa": "DigiCert (RFC 3161)",
-  "timestamp_utc": "Dec 13 12:36:13 2026 GMT",
+  "timestamp_utc": "Dec 25 16:31:36 2026 GMT",
   "obtained_this_run": true,
   "verified": true,
   "verification": "Warning: certificate from '/workspace/chats/5e10da673eaa4e7baaf1d577/out/tsa.crt' with subject '/C=US/O=DigiCert, Inc./CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1' is not a CA cert",
-  "checked_utc": "2026-12-13T12:36:13Z",
+  "checked_utc": "2026-12-25T16:31:36Z",
   "offline_command": "openssl ts -verify -in out/tsr.tsr -data out/EG_HRIS_v2026.1.xlsx -CAfile out/tsa_cacert.pem -untrusted out/tsa.crt"
 }

@@ -1,0 +1,19 @@
+{
+  "workbook": "EG_HRIS_v2026.1.xlsx",
+  "engine": "Gnumeric 1.12.56 (ssconvert, chroot in unshare -rm)",
+  "reference": "LibreOffice recalculated values (out/EG_HRIS_v2026.1_LibreOffice_verified.xlsx), agreed with formulas 1.3.4 by the engines stage",
+  "checked_utc": "2026-12-25T17:20:40Z",
+  "workbook_sha256": "272420b8978749bd6161e76dba6e6076bb5a44c44a9a1b086b1f30c8696e8ed1",
+  "seconds": 7.8,
+  "sheets_identical": true,
+  "compared_cells": 152434,
+  "formula_cells_total": 51871,
+  "formula_cells_compared": 51855,
+  "mismatches": 0,
+  "sample_mismatches": [],
+  "gnumeric_error_cells": 0,
+  "gnumeric_error_values": {},
+  "gnumeric_error_sample": [],
+  "label": "Gnumeric 1.12.56 evaluated every formula cell and matched the reference engine on 152434 populated cells, 51855 of them formulas. No cell returned an error.",
+  "result": "PASS"
+}

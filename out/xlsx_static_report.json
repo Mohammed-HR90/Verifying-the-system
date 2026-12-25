@@ -1,0 +1,17 @@
+{
+  "checked_utc": "2026-12-25T16:31:48Z",
+  "workbook": "out/EG_HRIS_v2026.1.xlsx",
+  "workbook_sha256": "272420b8978749bd6161e76dba6e6076bb5a44c44a9a1b086b1f30c8696e8ed1",
+  "seconds": 2.7,
+  "parts": 272,
+  "sheets": 47,
+  "formulas": 51871,
+  "data_validations": 48,
+  "tables": 86,
+  "hyperlinks": 2026,
+  "merged_ranges": 392,
+  "errors": 0,
+  "warnings": 0,
+  "findings": [],
+  "result": "PASS"
+}

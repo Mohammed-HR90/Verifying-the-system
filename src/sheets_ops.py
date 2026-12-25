@@ -77,6 +77,7 @@ def sheet_recruitment(wb, reg):
         "Req_Hires": f"'21_RECRUITMENT'!$I$5:$I${last}",
         "Req_Cost": f"'21_RECRUITMENT'!$J$5:$J${last}",
         "Req_TimeToFill": f"'21_RECRUITMENT'!$M$5:$M${last}",
+        "Req_Source": f"'21_RECRUITMENT'!$K$5:$K${last}",
     })
 
     r = last + 3
@@ -237,8 +238,9 @@ def sheet_performance(wb, reg):
     r = cyc_last + 3
     header_row(ws, r, ["الموظف / Emp", "الدورة / Cycle", "أهداف / Goals %", "كفاءات / Competencies %",
                        "النتيجة / Weighted %", "تعديل المعايرة / Calibration ±", "النهائي / Final %",
-                       "التقييم / Band", "سبب التعديل / Calibration reason"],
-               [11, 12, 9, 9, 9, 10, 9, 14, 40], 40)
+                       "التقييم / Band", "سبب التعديل / Calibration reason",
+                       "في السجل الرئيسي؟ / In employee master"],
+               [11, 12, 9, 9, 9, 10, 9, 14, 40, 10], 40)
     r += 1
     cyc_row_first = r
     for ci, (cid, *_rest) in enumerate(cycles):
@@ -256,14 +258,18 @@ def sheet_performance(wb, reg):
             ws.cell(row=r, column=7, value=f'=ROUND(E{r}+F{r},1)').number_format = '0.0"%"'
             ws.cell(row=r, column=8, value=f'=IF(G{r}>=C_PERF_RATING_A,"A",IF(G{r}>=C_PERF_RATING_B,"B",IF(G{r}>=C_PERF_RATING_C,"C","D")))')
             ws.cell(row=r, column=9, value="" if adj == 0 else "معايرة عبر المديرين — توحيد التوزيع / cross-manager calibration")
-            for cc in range(1, 10):
+            # Helper column J: 1 when the scored employee exists in the master.
+            # LC-03 counts it with COUNTIFS instead of an array SUMPRODUCT.
+            ws.cell(row=r, column=10, value=(
+                f'=IF($A{r}="","",IF(COUNTIF(Employee_ID,$A{r})>0,1,0))'))
+            for cc in range(1, 11):
                 cell = ws.cell(row=r, column=cc)
                 cell.font = Font(name=FONT_NAME, size=8); cell.border = BOX
                 if cc in (3, 4, 6): cell.fill = INPUT_FILL
-                if cc in (5, 7, 8): cell.fill = CALC_FILL
+                if cc in (5, 7, 8, 10): cell.fill = CALC_FILL
             r += 1
     cyc_row_last = r - 1
-    make_table(ws, f"A{cyc_row_first-1}:I{cyc_row_last}", "tblPerfScores")
+    make_table(ws, f"A{cyc_row_first-1}:J{cyc_row_last}", "tblPerfScores")
     dv_list(ws, f"F{cyc_row_first}:F{cyc_row_last}", '"-5,-2,0,2,3,5"', "Calibration adjustment")
     cf_equal(ws, f"H{cyc_row_first}:H{cyc_row_last}", "A", GREEN)
     cf_equal(ws, f"H{cyc_row_first}:H{cyc_row_last}", "D", RED)
@@ -271,6 +277,7 @@ def sheet_performance(wb, reg):
     reg["PerfScore_Cycle"] = f"'22_PERFORMANCE'!$B${cyc_row_first}:$B${cyc_row_last}"
     reg["PerfCycle_Final"] = f"'22_PERFORMANCE'!$G${cyc_row_first}:$G${cyc_row_last}"
     reg["PerfCycle_Band"] = f"'22_PERFORMANCE'!$H${cyc_row_first}:$H${cyc_row_last}"
+    reg["PerfCycle_InMaster"] = f"'22_PERFORMANCE'!$J${cyc_row_first}:$J${cyc_row_last}"
 
     r = cyc_row_last + 2
     section(ws, r, "ملخص الدورات — المتوسط والاتجاه | Cycle summary: average and trend", 16)
@@ -512,6 +519,8 @@ def sheet_relations(wb, reg):
                 c.number_format = "yyyy-mm-dd"
         r += 1
     make_table(ws, f"A{first-1}:H{r-1}", "tblGrievances")
+    reg["Grievance_ID"] = f"'24_RELATIONS'!$A${first}:$A${r-1}"
+    reg["Grievance_Subject"] = f"'24_RELATIONS'!$C${first}:$C${r-1}"
 
     r += 2
     section(ws, r, "ثالثاً: إصابات العمل والحوادث | Work injuries and incidents (48-hour duty)", 12)
@@ -556,6 +565,14 @@ def sheet_relations(wb, reg):
     })
     note(ws, r + 1, 12, "السند: المواد 148–153 للجزاءات والتظلمات، والمادة 260 للإبلاغ عن إصابات العمل خلال 48 ساعة، وقانون 10/2018 للتسهيلات المعقولة لذوي الإعاقة. "
                         "الجزاء المالي لا يجوز أن يخصم أكثر من أجر العامل، ولا يُوقّع أكثر من جزاء على الفعل الواحد.")
+    # Policy layer (POL-004/POL-005): discipline and remote-work caps now feed
+    # a live check instead of staying as text.
+    prow = r + 2
+    ws.cell(row=prow, column=1, value="أقصى إنذارات قبل الفصل (سياسة) / Max warnings (policy)").font = Font(name=FONT_NAME, size=8, bold=True)
+    ws.cell(row=prow, column=2, value="=P_DISCIPLINE_MAX_WARNINGS").fill = CALC_FILL
+    ws.cell(row=prow, column=3, value="أقصى أيام العمل عن بُعد شهرياً (سياسة) / Remote cap (policy)").font = Font(name=FONT_NAME, size=8, bold=True)
+    ws.cell(row=prow, column=4, value="=P_REMOTE_MAX_DAYS_PER_MONTH").fill = CALC_FILL
+    ws.cell(row=prow, column=5, value=f'=IF(COUNTIF($H$5:$H${r-1},"نعم")>B{prow},"EXCEEDS POLICY","WITHIN POLICY")').fill = CALC_FILL
     print_setup(ws)
     return ws
 
@@ -591,8 +608,21 @@ def sheet_offboarding(wb, reg):
                 c.number_format = "yyyy-mm-dd"
             if ci in (5,):
                 c.number_format = "0.0"
-            if ci in (6, 9, 11, 12, 13, 14):
-                c.number_format = "#,##0.00"
+        # Column G (EOSB eligible) is now FORMULA-driven, not typed: it reads the
+        # employee's contract type from 09_EMPLOYEES and looks up the EOSB flag
+        # in 06_REF (Contract_EOSB). This closes G-39: no manual Y/N that can
+        # disagree with the contract type. m165 (unlawful dismissal) and m241
+        # (economic termination) keep their own multipliers in the alternative
+        # liability calculator and do not read this column.
+        # G-09: resignation yields zero EOSB (m154 requires employer termination).
+        # Only employer-initiated endings (EOC, EOW, TRM) may inherit the
+        # contract-type EOSB flag; worker resignation, mutual agreement,
+        # retirement, death, deemed resignation and court dismissal do not.
+        ws.cell(row=r, column=7, value=(
+            f'=IF(OR($C{r}="RES",$C{r}="MUT",$C{r}="RET",$C{r}="DEA",$C{r}="ABS",$C{r}="DIS"),"N",'
+            f'IFERROR(IF(INDEX(Contract_EOSB,MATCH(INDEX(Employee_ContractType,'
+            f'MATCH($B{r},Employee_ID,0)),Contract_Code,0))=1,"Y","N"),"N"))'))
+        ws.cell(row=r, column=7).fill = CALC_FILL
         ws.cell(row=r, column=8, value="=P_EOSB_MONTHS_PER_YEAR")
         ws.cell(row=r, column=9, value=f'=IF(G{r}="Y",H{r}*E{r}*F{r},0)')
         ws.cell(row=r, column=11, value=f'=J{r}*(F{r}/P_WORK_DAYS_MONTH)')
@@ -615,7 +645,7 @@ def sheet_offboarding(wb, reg):
     last = r - 1
     make_table(ws, f"A4:U{last}", "tblSeparations")
     dv_list(ws, f"C5:C{last}", "=Sep_Code", "Separation reason")
-    dv_list(ws, f"G5:G{last}", '"Y,N"', "EOSB eligible")
+    # Column G is now formula-driven (G-39 closed): no manual Y/N data validation.
     cf_equal(ws, f"G5:G{last}", "Y", GREEN)
     reg.update({
         "Separation_ID": f"'25_OFFBOARDING'!$A$5:$A${last}",
@@ -682,9 +712,11 @@ def sheet_offboarding(wb, reg):
     for e in spec2.EMPLOYEES:
         ws.cell(row=rr, column=1, value=e[0]).font = Font(name=FONT_NAME, size=8)
         ws.cell(row=rr, column=2, value=f'=COUNTIFS(TS_Emp,$A{rr},TS_Flag,"ABSENT")')
-        # SUMPRODUCT(MAX(...)) instead of MAXIFS: MAXIFS needs the _xlfn prefix in
-        # OOXML and renders #NAME? in a plain writer, while this form is portable.
-        ws.cell(row=rr, column=3, value=f'=SUMPRODUCT(MAX((TS_Emp=$A{rr})*TS_AbsRun))')
+        # The longest run comes from the last-row helper in 13_TIMESHEET, summed
+        # with SUMIFS. No array MAX and no MAXIFS (_xlfn) call is used, so Excel,
+        # LibreOffice and Gnumeric return the same number.
+        ws.cell(row=rr, column=3, value=(
+            f'=IFERROR(SUMIFS(TS_AbsMax,TS_Emp,$A{rr},TS_LastRow,1),0)'))
         ws.cell(row=rr, column=4, value="=P_DEEMED_RESIGN_CONSEC_DAYS")
         ws.cell(row=rr, column=5, value="=P_DEEMED_RESIGN_TOTAL_DAYS")
         ws.cell(row=rr, column=6, value=(f'=IF(OR($C{rr}>=$D{rr},$B{rr}>=$E{rr}),'
@@ -848,53 +880,90 @@ def sheet_expats(wb, reg):
 
 
 def sheet_docs(wb, reg):
+    """The worker file required by Art. 92/2025: the documents, the DATA items the
+    article names, the retention clock and the release log. The document list is
+    read from the catalogue in 06_REF, so adding a document type there puts it in
+    every employee's matrix and in the required-count formula automatically."""
     ws = wb.create_sheet("27_DOCS")
-    title(ws, "اكتمال ملف الموظف (الـ18 مستنداً) وانتهاء صلاحية المستندات | Employee dossier completeness (18 documents) and expiry alerts", 18)
-    subtitle(ws, 2, "قانون العمل 14/2025 م92: يحفظ الملف خمس سنوات بعد انتهاء العلاقة. الاكتمال يُحسب لكل موظف ويغذي مؤشر الامتثال C-13. | Art. 92 retention; completeness feeds compliance C-13.", 18)
-    key_docs = [
-        ("D01", "بطاقة الرقم القومي"), ("D03", "المؤهل"), ("D05", "الحالة الجنائية"), ("D06", "التجنيد"),
-        ("D09", "الفحص الطبي"), ("D10", "عقد العمل"), ("D12", "مكافحة التحرش"), ("D18", "لائحة العمل"),
-    ]
-    headers = ["الموظف / Emp", "الاسم / Name"] + [f"{c} — {n}" for c, n in key_docs] + ["المكتمل / Done", "الناقص / Missing", "نسبة الاكتمال / Completeness", "الحالة / Status"]
-    header_row(ws, 4, headers, [12, 24] + [12] * 8 + [9, 9, 12, 22], 60)
+    docs = spec2.DOC_TYPES
+    n = len(docs)
+    doc_end = get_column_letter(2 + n)
+    req_c = 3 + n
+    done_c, miss_c, blank_c, pct_c, stat_c = req_c + 1, req_c + 2, req_c + 3, req_c + 4, req_c + 5
+    req_l, done_l, miss_l, blank_l, pct_l = (get_column_letter(c) for c in (req_c, done_c, miss_c, blank_c, pct_c))
+    title(ws, ("ملف العامل وفق المادة 92 — المستندات وحقول البيانات والاحتفاظ والإتاحة | "
+               "Worker file under Art. 92: documents, data items, retention and release"), stat_c)
+    subtitle(ws, 2, ("م92/2025: الملف أوراق وحقول بيانات معاً؛ الأعمدة من كتالوج 06_REF والواجب يُحسب لكل موظف ويُحفظ 5 سنوات بعد الانتهاء. | "
+                     "Art. 92 file: documents plus data items, driven by the 06_REF catalogue."), stat_c)
+    headers = ["الموظف / Emp", "الاسم / Name"] + [f"{d[0]} — {d[1]}" for d in docs] + [
+        "الواجب / Required", "المكتمل / Done", "الناقص / Missing", "لم يُملأ / Blank",
+        "نسبة الاكتمال / Completeness", "الحالة / Status"]
+    widths = [11, 24] + [9] * n + [9, 9, 9, 9, 11, 20]
+    # row 3 = mandatory flag per document column, read live from the 06_REF
+    # catalogue. Done/Missing/Blank count MANDATORY documents only, so an
+    # optional paper on file (Y) never hides a missing required one.
+    ws.cell(row=3, column=1, value="إلزامي؟ (من 06_REF) / Mandatory?").font = Font(name=FONT_NAME, size=8, bold=True)
+    for j, d in enumerate(docs):
+        ws.cell(row=3, column=3 + j,
+                value=f'=IFERROR(INDEX(Doc_Mandatory,MATCH("{d[0]}",Doc_Code,0)),0)').font = Font(name=FONT_NAME, size=8)
+        ws.cell(row=3, column=3 + j).alignment = Alignment(horizontal="center")
+    header_row(ws, 4, headers, widths, 64)
     r = 5
-    for i, e in enumerate(spec2.EMPLOYEES):
-        ws.cell(row=r, column=1, value=e[0])
-        ws.cell(row=r, column=2, value=e[2])
-        # compliant demo dossier; expats carry "N/A" for the military certificate (not applicable)
-        flags = []
-        for j in range(8):
-            if e[5] != "EG" and j == 3:
-                flags.append("N/A")
-            else:
-                flags.append("Y")
-        for j, f in enumerate(flags):
-            c = ws.cell(row=r, column=3 + j, value=f)
+    for e in spec2.EMPLOYEES:
+        eid, nar, nat, pwd = e[0], e[2], e[5], bool(e[9])
+        ws.cell(row=r, column=1, value=eid)
+        ws.cell(row=r, column=2, value=nar)
+        for j, d in enumerate(docs):
+            applies = d[5]
+            na = ((applies == "EG" and nat != "EG")
+                  or (applies == "EXPAT" and nat == "EG")
+                  or (applies == "PWD" and not pwd))
+            c = ws.cell(row=r, column=3 + j, value=("N/A" if na else "Y"))
             c.fill = INPUT_FILL
             c.alignment = Alignment(horizontal="center")
-        ws.cell(row=r, column=11, value=f'=COUNTIF(C{r}:J{r},"Y")')
-        ws.cell(row=r, column=12, value=f'=COUNTIF(C{r}:J{r},"N")')
-        ws.cell(row=r, column=13, value=f'=IFERROR(K{r}/(K{r}+L{r}),1)').number_format = "0%"
-        ws.cell(row=r, column=14, value=f'=IF(M{r}>=C_DOSSIER_COMPLETE,"COMPLETE / مكتمل",IF(M{r}>=C_DOSSIER_PARTIAL,"PARTIAL / جزئي","INCOMPLETE / ناقص"))')
-        for cc in range(1, 15):
+        rng = f"C{r}:{doc_end}{r}"
+        # Required = every mandatory document whose applicability matches THIS
+        # employee: ALL always, EG or EXPAT by nationality, PWD only if disabled.
+        ws.cell(row=r, column=req_c, value=(
+            '=SUMIFS(Doc_Mandatory,Doc_Applies,"ALL")'
+            f'+IF(INDEX(Employee_Nationality,MATCH($A{r},Employee_ID,0))="EG",'
+            'SUMIFS(Doc_Mandatory,Doc_Applies,"EG"),SUMIFS(Doc_Mandatory,Doc_Applies,"EXPAT"))'
+            f'+IF(INDEX(Employee_PWD,MATCH($A{r},Employee_ID,0))="Y",'
+            'SUMIFS(Doc_Mandatory,Doc_Applies,"PWD"),0)'))
+        ws.cell(row=r, column=done_c, value=f'=SUMPRODUCT(($C$3:${doc_end}$3=1)*({rng}="Y"))')
+        ws.cell(row=r, column=miss_c, value=f'=MAX(0,{req_l}{r}-{done_l}{r})')
+        ws.cell(row=r, column=blank_c,
+                value=f'=MAX(0,{req_l}{r}-{done_l}{r}-SUMPRODUCT(($C$3:${doc_end}$3=1)*({rng}="N/A")))')
+        ws.cell(row=r, column=pct_c,
+                value=f'=IF(T_MOD_ONBOARDING=1,IFERROR({done_l}{r}/{req_l}{r},1),0)').number_format = "0%"
+        ws.cell(row=r, column=stat_c, value=(
+            f'=IF({miss_l}{r}+{blank_l}{r}=0,"COMPLETE / مكتمل",'
+            f'IF({pct_l}{r}>=C_DOSSIER_COMPLETE,"ALMOST / شبه مكتمل",'
+            f'IF({pct_l}{r}>=C_DOSSIER_PARTIAL,"PARTIAL / جزئي","INCOMPLETE / ناقص")))'))
+        for cc in range(1, stat_c + 1):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
-            if cc >= 11:
+            if cc >= req_c:
                 cell.fill = CALC_FILL
                 cell.alignment = Alignment(horizontal="center")
         r += 1
     last = r - 1
-    make_table(ws, f"A4:N{last}", "tblDossier")
-    dv_list(ws, f"C5:J{last}", '"Y,N,N/A"', "Document on file")
-    cf_equal(ws, f"N5:N{last}", "COMPLETE / مكتمل", GREEN)
-    cf_equal(ws, f"N5:N{last}", "INCOMPLETE / ناقص", RED)
-    cf_formula(ws, f"M5:M{last}", f"M5<0.75", RED)
-    reg["Dossier_Completeness"] = f"'27_DOCS'!$M$5:$M${last}"
-    reg["Dossier_Status"] = f"'27_DOCS'!$N$5:$N${last}"
+    make_table(ws, f"A4:{get_column_letter(stat_c)}{last}", "tblDossier")
+    dv_list(ws, f"C5:{doc_end}{last}", '"Y,N,N/A"', "Document on file (Y / N / not applicable)")
+    cf_equal(ws, f"{get_column_letter(stat_c)}5:{get_column_letter(stat_c)}{last}", "COMPLETE / مكتمل", GREEN)
+    cf_equal(ws, f"{get_column_letter(stat_c)}5:{get_column_letter(stat_c)}{last}", "INCOMPLETE / ناقص", RED)
+    cf_equal(ws, f"{get_column_letter(stat_c)}5:{get_column_letter(stat_c)}{last}", "PARTIAL / جزئي", AMBER)
+    cf_formula(ws, f"{get_column_letter(blank_c)}5:{get_column_letter(blank_c)}{last}",
+               f"{get_column_letter(blank_c)}5>0", AMBER)
+    reg["Dossier_Completeness"] = f"'27_DOCS'!${pct_l}$5:${pct_l}${last}"
+    reg["Dossier_Status"] = f"'27_DOCS'!${get_column_letter(stat_c)}$5:${get_column_letter(stat_c)}${last}"
+    reg["Dossier_Missing"] = f"'27_DOCS'!${miss_l}$5:${miss_l}${last}"
+    reg["Dossier_Blank"] = f"'27_DOCS'!${blank_l}$5:${blank_l}${last}"
 
+    # ---------------- expiry register ----------------
     r = last + 3
-    section(ws, r, "سجل المستندات ذات تاريخ انتهاء | Documents with expiry dates", 18)
+    section(ws, r, "ثانياً: سجل المستندات ذات تاريخ انتهاء | Documents that expire", stat_c)
     r += 1
     header_row(ws, r, ["الموظف / Emp", "نوع المستند / Document", "رقم / Number", "تاريخ الإصدار / Issued",
                        "تاريخ الانتهاء / Expiry", "أيام متبقية / Days left", "الحالة / Status", "الإجراء / Action"],
@@ -919,8 +988,12 @@ def sheet_docs(wb, reg):
         ws.cell(row=r, column=4, value=issued).number_format = "yyyy-mm-dd"
         ws.cell(row=r, column=5, value=expiry).number_format = "yyyy-mm-dd"
         ws.cell(row=r, column=6, value=f'=E{r}-AS_OF')
-        ws.cell(row=r, column=7, value=f'=IF(F{r}<0,"EXPIRED / منتهي",IF(F{r}<=30,"RENEW / جدد","VALID / ساري"))')
-        ws.cell(row=r, column=8, value=f'=IF(F{r}<0,"إيقاف العمل بالمستند وتصحيحه فوراً",IF(F{r}<=30,"بدء التجديد الآن","لا إجراء"))')
+        ws.cell(row=r, column=7, value=(
+            f'=IF(T_MOD_DOCUMENTS<>1,"OUT OF CYCLE / خارج الدورة",'
+            f'IF(F{r}<0,"EXPIRED / منتهي",IF(F{r}<=30,"RENEW / جدد","VALID / ساري")))'))
+        ws.cell(row=r, column=8, value=(
+            f'=IF(T_MOD_DOCUMENTS<>1,"—",IF(F{r}<0,"إيقاف العمل بالمستند وتصحيحه فوراً",'
+            f'IF(F{r}<=30,"بدء التجديد الآن","لا إجراء")))'))
         for cc in range(1, 9):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
@@ -933,8 +1006,162 @@ def sheet_docs(wb, reg):
     cf_formula(ws, f"G{first}:G{r-1}", f'LEFT(G{first},5)="RENEW"', AMBER)
     cf_equal(ws, f"G{first}:G{r-1}", "VALID / ساري", GREEN)
     reg["Expiry_Status"] = f"'27_DOCS'!$G${first}:$G${r-1}"
-    note(ws, r + 1, 18, "المستندات الإلزامية الثمانية هنا هي الحد الأدنى التشغيلي؛ القائمة الكاملة للـ18 مستنداً مع السند موجودة في 06_REF. "
-                        "للأجانب تُستبدل شهادة التجنيد بجواز السفر وتصريح العمل والإقامة.")
+
+    # ---------------- Art. 92 data items ----------------
+    r += 2
+    section(ws, r, "ثالثاً: حقول البيانات التي توجبها المادة 92 داخل الملف (ليست أوراقاً) | The Art. 92 data items, read live from their own sheets", stat_c)
+    r += 1
+    header_row(ws, r, ["حقل المادة 92 / Art. 92 item", "مصدره الحي / Live source",
+                       "التغطية / Coverage", "الحالة / Status"], [44, 30, 14, 22], 30)
+    r += 1
+    field_first = r
+    fields = [
+        ("الاسم والكود / Name and code", "09_EMPLOYEES — Employee_NameAR", '=COUNTA(Employee_NameAR)', "emp"),
+        ("المهنة / Occupation", "09_EMPLOYEES — Employee_JobAR", '=COUNTA(Employee_JobAR)', "emp"),
+        ("درجة المهارة عند الالتحاق / Skill grade at joining (Art. 92)", "09_EMPLOYEES — Employee_JoinGrade", '=COUNTA(Employee_JoinGrade)', "emp"),
+        ("محل الإقامة / Residence", "09_EMPLOYEES — Employee_Address", '=COUNTA(Employee_Address)', "emp"),
+        ("الحالة الاجتماعية / Marital status", "09_EMPLOYEES — Employee_Marital", '=COUNTA(Employee_Marital)', "emp"),
+        ("تاريخ بدء الخدمة / Service start", "09_EMPLOYEES — Employee_Hire", '=COUNTA(Employee_Hire)', "emp"),
+        ("الأجر / Wage", "09_EMPLOYEES — Employee_BasicInput", '=COUNTA(Employee_BasicInput)', "emp"),
+        ("تطورات الأجر / Wage changes", "12_PAY_HISTORY — rows", "=COUNTA(Pay_ID)", "tbl"),
+        ("الجزاءات / Penalties", "24_RELATIONS — Discipline_Case", "=COUNTA(Discipline_Case)", "tbl"),
+        ("الإجازات / Leave taken", "14_LEAVE — Leave_Emp", "=COUNTA(Leave_Emp)", "tbl"),
+        ("تقارير الرؤساء / Supervisors' reports", "22_PERFORMANCE — Perf_Emp", "=COUNTA(Perf_Emp)", "tbl"),
+    ]
+    for label, src, formula, kind in fields:
+        ws.cell(row=r, column=1, value=label)
+        ws.cell(row=r, column=2, value=src)
+        ws.cell(row=r, column=3, value=formula).fill = CALC_FILL
+        if kind == "emp":
+            ws.cell(row=r, column=4, value=(
+                f'=IF(C{r}>=COUNTA(Employee_ID),"COMPLETE / مكتمل","INCOMPLETE / ناقص")'))
+        else:
+            ws.cell(row=r, column=4, value=f'=IF(C{r}>0,"COMPLETE / مكتمل","INCOMPLETE / ناقص")')
+        ws.cell(row=r, column=4).fill = CALC_FILL
+        for cc in range(1, 5):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+        r += 1
+    cf_equal(ws, f"D{field_first}:D{r-1}", "COMPLETE / مكتمل", GREEN)
+    cf_equal(ws, f"D{field_first}:D{r-1}", "INCOMPLETE / ناقص", RED)
+    reg["Dossier_FieldStatus"] = f"'27_DOCS'!$D${field_first}:$D${r-1}"
+
+    # ---------------- retention and release ----------------
+    r += 2
+    section(ws, r, "رابعاً: الاحتفاظ والإتاحة (م92) | Retention and release", stat_c)
+    r += 1
+    header_row(ws, r, ["البند / Item", "القيمة / Value", "السند / Basis"], [44, 22, 40], 26)
+    r += 1
+    ret_first = r
+    ws.cell(row=r, column=1, value="مدة الاحتفاظ بعد انتهاء العلاقة (سنة) / Retention after the relationship ends (years)")
+    ws.cell(row=r, column=2, value="=P_FILE_RETENTION_YEARS").fill = CALC_FILL
+    ws.cell(row=r, column=3, value="م92 — 5 سنوات على الأقل")
+    last_ret_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="آخر يوم خدمة مسجل / Latest recorded last day")
+    ws.cell(row=r, column=2, value='=IFERROR(MAX(Separation_LastDay),AS_OF)').fill = CALC_FILL
+    ws.cell(row=r, column=2).number_format = "yyyy-mm-dd"
+    ws.cell(row=r, column=3, value="25_OFFBOARDING — Separation_LastDay")
+    lastday_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="تاريخ انتهاء الالتزام بالاحتفاظ / Retention end date")
+    ws.cell(row=r, column=2, value=f'=IF(ISNUMBER(B{lastday_row}),EDATE(B{lastday_row},P_FILE_RETENTION_YEARS*12),"N/A")').fill = CALC_FILL
+    ws.cell(row=r, column=2).number_format = "yyyy-mm-dd"
+    ws.cell(row=r, column=3, value="م92 — حتى حكم بات عند وجود نزاع")
+    end_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="حالة الاحتفاظ اليوم / Retention state today")
+    ws.cell(row=r, column=2, value=f'=IF(ISNUMBER(B{end_row}),IF(AS_OF<=B{end_row},"WITHIN / داخل المدة","EXPIRED / انتهت"),"N/A")').fill = CALC_FILL
+    ws.cell(row=r, column=3, value="مقارنة AS_OF بنهاية الالتزام")
+    state_row = r
+    r += 1
+    ws.cell(row=r, column=1, value="الإتاحة للجهة الإدارية أو المحكمة / Release to the authority or court")
+    ws.cell(row=r, column=2, value='=IF(T_MOD_DOCUMENTS=1,"AVAILABLE ON REQUEST / متاح عند الطلب","OUT OF CYCLE / خارج الدورة")').fill = CALC_FILL
+    ws.cell(row=r, column=3, value="م92 — يقدم الملف عند الطلب")
+    r += 1
+    ws.cell(row=r, column=1, value="الاطلاع مقيد بمن رخص له قانوناً / Access limited to authorised persons")
+    ws.cell(row=r, column=2, value='=IF(T_MOD_DOCUMENTS=1,"RESTRICTED / مقيد","OUT OF CYCLE / خارج الدورة")').fill = CALC_FILL
+    ws.cell(row=r, column=3, value="م92 + قانون 151/2026")
+    for rr in range(ret_first, r + 1):
+        for cc in range(1, 4):
+            cell = ws.cell(row=rr, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+    reg["Dossier_RetentionState"] = f"'27_DOCS'!$B${state_row}"
+
+    # ---------------- release log ----------------
+    r += 2
+    section(ws, r, "خامساً: سجل تسليم الملف للجهة الطالبة | Release log (Art. 92: the file is produced on request)", stat_c)
+    r += 1
+    header_row(ws, r, ["التاريخ / Date", "الموظف / Emp", "الجهة الطالبة / Requester", "المرجع / Reference",
+                       "السند / Basis", "سلّم بواسطة / Released by", "أُعيد في / Returned"],
+               [12, 12, 26, 16, 26, 18, 12], 30)
+    r += 1
+    rel_first = r
+    rel_rows = [
+        (date(2026, 9, 14), "EMP-001", "مكتب العمل — تفتيش دوري / Labour office inspection", "MOL-2026-118",
+         "م92 — تقديم الملف عند الطلب", "HR Officer", date(2026, 9, 14)),
+        (date(2026, 10, 6), "EMP-013", "المحكمة العمالية / Labour court", "CASE-2026-441",
+         "م92 — حتى الفصل بحكم بات", "HR Manager", date(2026, 10, 8)),
+        (date(2026, 11, 2), "EMP-007", "التأمينات الاجتماعية / NOSI", "NOSI-2026-77",
+         "قانون 148/2019 — ملف الاشتراك", "Payroll Officer", date(2026, 11, 2)),
+    ]
+    for d0, emp, who, ref0, basis, by, back in rel_rows:
+        ws.cell(row=r, column=1, value=d0).number_format = "yyyy-mm-dd"
+        ws.cell(row=r, column=2, value=emp)
+        ws.cell(row=r, column=3, value=who)
+        ws.cell(row=r, column=4, value=ref0)
+        ws.cell(row=r, column=5, value=basis)
+        ws.cell(row=r, column=6, value=by)
+        ws.cell(row=r, column=7, value=back).number_format = "yyyy-mm-dd"
+        for cc in range(1, 8):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8)
+            cell.border = BOX
+        r += 1
+    make_table(ws, f"A{rel_first-1}:G{r-1}", "tblDocRelease")
+    reg["Dossier_ReleaseCount"] = f"'27_DOCS'!$C${rel_first}:$C${r-1}"
+
+    # ---------------- archive folder links (G-33): live HYPERLINK formulas ----
+    r += 2
+    section(ws, r, "سادساً: مجلد أرشيف المستندات الممسوحة | Archive folder link per employee (Art. 92, G-33)", stat_c)
+    r += 1
+    header_row(ws, r, ["الموظف / Emp", "رابط مجلد الأرشيف / Archive folder link", "الحالة / Status"],
+               [12, 62, 26], 34)
+    r += 1
+    ar_first = r
+    for e0 in spec2.EMPLOYEES:
+        eid = e0[0]
+        ws.cell(row=r, column=1, value=eid)
+        link = ws.cell(row=r, column=2,
+                       value=f'=IFERROR(HYPERLINK(P_DOC_ARCHIVE_ROOT&$A{r}&"/","افتح مجلد مستندات "&$A{r}&" / Open document folder"),"افتح مجلد مستندات "&$A{r}&" / Open document folder")')
+        link.font = Font(name=FONT_NAME, size=8, color="0563C1", underline="single")
+        link.alignment = Alignment(horizontal="left", vertical="center")
+        ws.cell(row=r, column=3,
+                value=f'=IF(P_DOC_ARCHIVE_ROOT="","ARCHIVE PATH REQUIRED / حدد مسار الأرشيف","LINKED / مرتبط")')
+        for cc in range(1, 4):
+            cell = ws.cell(row=r, column=cc)
+            cell.font = Font(name=FONT_NAME, size=8, color=("0563C1" if cc == 2 else "000000"),
+                             underline=("single" if cc == 2 else None))
+            cell.border = BOX
+            cell.alignment = Alignment(vertical="center", horizontal=("left" if cc == 2 else "center"))
+            if cc == 3:
+                cell.fill = CALC_FILL
+        r += 1
+    make_table(ws, f"A{ar_first-1}:C{r-1}", "tblDocArchive")
+    cf_equal(ws, f"C{ar_first}:C{r-1}", "LINKED / مرتبط", GREEN)
+    reg["DocArchive_Link"] = f"'27_DOCS'!$B${ar_first}:$B${r-1}"
+    note(ws, r + 1, 8, (
+        "روابط الأرشيف في tblDocArchive معادلات HYPERLINK حية تقرأ جذر المجلد من المعامل المؤرخ DOC_ARCHIVE_ROOT في 04_PARAMS؛ لا VBA ولا إرفاق صور داخل الخلايا. "
+        "غيّر المعامل إلى مسار SharePoint أو الأرشيف الشبكي الفعلي فيفتح كل موظف مجلده. | "
+        "Archive links are live HYPERLINK formulas driven by DOC_ARCHIVE_ROOT; no VBA and no embedded images."))
+    note(ws, r + 3, 8, (
+        "قائمة المستندات ليست ثابتة في هذا الشيت: تُقرأ من كتالوج 06_REF (29 نوعاً بأسانيدها ونطاق تطبيقها وسنوات الاحتفاظ). "
+        "إضافة نوع مستند هناك تدخله تلقائياً في مصفوفة كل موظف وفي صيغة «الواجب». "
+        "الاكتمال يقيس الإلزامي فقط، ويستثني غير المنطبق (الأجنبي مقابل التجنيد، وغير المعاق مقابل بطاقة الخدمات المتكاملة). "
+        "تكرار قديم أُزيل: إقرار التجنيد للإناث كان نسخة من شهادة التجنيد/الإعفاء نفسها، فبقي نوع واحد. "
+        "| The document list is data in 06_REF, not eight typed columns: add a type there and it enters every matrix."))
     print_setup(ws)
     return ws
 
@@ -984,10 +1211,33 @@ def sheet_retro_pay(wb, reg):
                      f'(Pay_Basic+Pay_House+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other+Pay_Var))')
         gross_prior = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*'
                        f'(Pay_Basic+Pay_House+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other+Pay_Var))')
-        base_new = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*'
-                    f'(Pay_Basic+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other))')
-        base_prior = (f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*'
-                      f'(Pay_Basic+Pay_Trans+T_MOD_FRINGE_BENEFIT*Pay_Other))')
+        # قيد بيانات موثق: إصدارات 12_PAY_HISTORY (F..J) لا تخزن إضافيًا تاريخيًا،
+        # فالفرق التأميني الرجعي لا يقدر يضيف إضافي الماضي؛ يُحسب على البنود المخزنة
+        # فقط بنفس علم Insurable الحي ونفس سقف 30%، والإضافي المستقبلي يدخل
+        # 15_PAYROLL بنفس العلم. كل مكوّن يُجمع كمقياس عددي مستقل (SUMPRODUCT لكل
+        # بند) ثم تُركّب أسعار الأعلام وسقف الاستبعاد خارجها، حتى لا يعمل MAX على مصفوفة.
+        _insf = 'IFERROR(INDEX(PayEl_Insurable,MATCH("{}",PayEl_Code,0)),1)'
+
+        def _sp(component, which):
+            if which == "new":
+                return f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_From=$E{r})*({component}))'
+            return f'SUMPRODUCT((Pay_Emp=$B{r})*(Pay_To=$E{r}-1)*({component}))'
+
+        def _ins_base(which):
+            core = (f'({_insf.format("BASIC")}*{_sp("Pay_Basic",which)}'
+                    f'+{_insf.format("HOUSE")}*{_sp("Pay_House",which)}'
+                    f'+{_insf.format("TRANS")}*{_sp("Pay_Trans",which)}'
+                    f'+{_insf.format("OTH")}*T_MOD_FRINGE_BENEFIT*{_sp("Pay_Other",which)}'
+                    f'+{_insf.format("VAR")}*{_sp("Pay_Var",which)})')
+            excl = (f'((1-{_insf.format("HOUSE")})*{_sp("Pay_House",which)}'
+                    f'+(1-{_insf.format("TRANS")})*{_sp("Pay_Trans",which)})')
+            total = (f'({_sp("Pay_Basic",which)}+{_sp("Pay_House",which)}'
+                     f'+{_sp("Pay_Trans",which)}+T_MOD_FRINGE_BENEFIT*{_sp("Pay_Other",which)}'
+                     f'+{_sp("Pay_Var",which)})')
+            return f'({core}+MAX(0,{excl}-P_NOSI_ALLOW_EXCL_CAP*{total}))'
+
+        base_new = _ins_base("new")
+        base_prior = _ins_base("prior")
 
         def tax_annual(gross):
             """The same annual-tax ladder 15_PAYROLL builds, applied to a gross."""
@@ -1120,7 +1370,9 @@ def sheet_pay_runs(wb, reg):
     widths = [16, 11, 24, 26, 8, 11, 12, 10, 10, 10, 10, 10, 10, 10, 12, 12, 11, 12, 12, 12, 12, 12, 13, 12, 20, 12]
     header_row(ws, 4, headers, widths, 56)
 
-    months = ["أكتوبر 2026", "نوفمبر 2026", "ديسمبر 2026"]
+    # Period labels follow the company's payroll cycle anchor, not a typed list:
+    # change PAY_CYCLE_ANCHOR and the three periods move with it.
+    months = [f'=TEXT(EDATE(PAY_CYCLE_ANCHOR,{k}),"yyyy-mm")' for k in (-1, 0, 1)]
     r = 5
     for month_label in months:
         for e in spec2.EMPLOYEES:
@@ -1143,10 +1395,24 @@ def sheet_pay_runs(wb, reg):
             ws.cell(row=r, column=14, value=f'=IFERROR(INDEX(Payroll_Absence,MATCH($B{r},Payroll_Emp,0)),0)')
             ws.cell(row=r, column=15, value=(f'=MAX(0,H{r}+I{r}+J{r}+K{r}+L{r}+M{r}-N{r}'
                                              f'-INDEX(Payroll_SickAdj,MATCH($B{r},Payroll_Emp,0)))'))
-            ws.cell(row=r, column=16, value=f'=MIN(MAX(H{r}+K{r}+L{r},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE)')
-            ws.cell(row=r, column=17, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_EE_RATE,0)')
-            ws.cell(row=r, column=18, value=f'=IF(T_MOD_PAYROLL=1,O{r}*P_NOSI_ER_RATE,0)')
-            ws.cell(row=r, column=19, value=f'=MAX(0,O{r}-Q{r})')
+            # الأجر التأميني يُقرأ من 15_PAYROLL (مصدر واحد لسقف الـ30%) لا يُعاد بناؤه هنا.
+            ws.cell(row=r, column=16, value=(f'=IFERROR(INDEX(Payroll_Insurable,'
+                                             f'MATCH($B{r},Payroll_Emp,0)),'
+                                             f'MIN(MAX(H{r}+K{r}+L{r}+M{r},P_NOSI_MIN_WAGE),P_NOSI_MAX_WAGE))'))
+            # حصتا التأمين تُقرآن من 15_PAYROLL (مصدر واحد، على الأجر التأميني) لا من
+            # الإجمالي هنا: كانا يُحسبان O*rate أي على الإجمالي فتتضخم تكلفة صاحب
+            # العمل وتقارير التوريد، بينما 34_PAY_RECON كان يُصدّق الطرف الخارجي
+            # المكتوب بنفس الأساس الخاطئ فمرّت المطابقة على رقم غلط. الاحتياطي عند
+            # غياب السطر يضرب الأجر التأميني (عمود P هنا) لا الإجمالي.
+            ws.cell(row=r, column=17, value=(f'=IF(T_MOD_PAYROLL=1,IFERROR(INDEX(Payroll_NosiEE,'
+                                             f'MATCH($B{r},Payroll_Emp,0)),'
+                                             f'P{r}*P_NOSI_EE_RATE),0)'))
+            ws.cell(row=r, column=18, value=(f'=IF(T_MOD_PAYROLL=1,IFERROR(INDEX(Payroll_NosiER,'
+                                             f'MATCH($B{r},Payroll_Emp,0)),'
+                                             f'P{r}*P_NOSI_ER_RATE),0)'))
+            # الوعاء الضريبي يقرأ من 15_PAYROLL نفسه (مصدر واحد) لا يُعاد حسابه هنا.
+            ws.cell(row=r, column=19, value=(f'=IFERROR(INDEX(Payroll_TaxableMonthly,'
+                                             f'MATCH($B{r},Payroll_Emp,0)),MAX(0,O{r}-Q{r}))'))
             ws.cell(row=r, column=20, value=f'=IFERROR(INDEX(Payroll_Tax,MATCH($B{r},Payroll_Emp,0)),0)')
             ws.cell(row=r, column=21, value=f'=IFERROR(INDEX(Payroll_Deductions,MATCH($B{r},Payroll_Emp,0)),0)')
             ws.cell(row=r, column=22, value=f'=MAX(0,O{r}-U{r})')
@@ -1375,7 +1641,7 @@ def sheet_shifts(wb, reg):
         ("تعارضات في السجل (يجب 0) / Overlapping assignments (must be 0)",
          "=SUMPRODUCT(--(Roster_Overlap>0))", "count"),
         ("موظفون بلا وردية سارية في AS_OF (يجب 0) / Active employees without one live roster row",
-         '=SUMPRODUCT(--(COUNTIFS(Roster_Emp,Employee_ID,Roster_From,"<="&AS_OF,Roster_To,">="&AS_OF)<>1))', "count"),
+         '=COUNTIF(Employee_LiveRoster,"<>1")', "count"),
         ("صفوف حضور بلا وردية (يجب 0) / Timesheet rows without a shift",
          '=SUMPRODUCT(--(TS_ShiftCode=""))', "count"),
         ("تطابق الساعات المقررة بين السجل والحضور (يجب 0 اختلاف) / Scheduled mismatch vs roster",
@@ -1574,7 +1840,7 @@ def sheet_custody_loans(wb, reg):
         ("أصل القروض النشطة / Principal of active loans", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Principal)', "#,##0"),
         ("المتبقي من القروض / Outstanding (EGP)", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Outstanding)', "#,##0"),
         ("الأقساط الشهرية المستحقة / Monthly instalments due", '=SUMIF(Loan_Status,"ACTIVE*",Loan_Installment)', "#,##0"),
-        ("إجمالي استقطاع القرض في 15_PAYROLL", "=SUM('15_PAYROLL'!$Y$5:$Y$34)", "#,##0"),
+        ("إجمالي استقطاع القرض في 15_PAYROLL", "=SUM(Payroll_Loan)", "#,##0"),
     ]
     for label, formula, fmt in totals:
         ws.cell(row=r, column=1, value=label).font = Font(name=FONT_NAME, size=9, bold=True)

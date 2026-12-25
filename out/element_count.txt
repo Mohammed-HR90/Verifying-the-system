@@ -1,0 +1,39 @@
+WORKBOOK out/EG_HRIS_v2026.1.xlsx
+ELEMENT                          COUNT
+autofilter                           0
+bad_names                            0
+cf_ranges                           72
+cf_rules                           139
+charts                               0
+comments                             0
+defined_names                      569
+distinct_functions                  44
+dv                                  35
+dv_list                             33
+empty_rows_in_tables                 0
+error_cells                          0
+formulas                         18722
+freeze                              43
+hidden_cols                          0
+hidden_rows                          0
+hyperlinks                         386
+images                               0
+merged                             351
+non_empty_cells                  51184
+print_area                          43
+protected                            0
+sheets                              43
+sheets_visible                      43
+tab_color                           43
+table_cols                         836
+tables                              73
+tables_without_filter                0
+vba_macros                           0
+
+FUNCTIONS USED (44 distinct):
+IF(21422), INDEX(6328), IFERROR(6125), MATCH(5618), MAX(2218), SUMPRODUCT(1947), AND(1890), COUNTIF(805), ROUND(776), ROW(747), TEXT(614), LEFT(591), MIN(513), VALUE(373), MID(373), CHAR(372), OR(282), COUNTA(246), SUMIFS(231), ABS(222), ROWS(168), DATEDIF(155), COUNTIFS(135), EDATE(119), DATE(118), SUM(114), ROUNDDOWN(112), MOD(91), ISERROR(62), YEAR(61)
+
+BAD DEFINED NAMES: 0
+UNKNOWN FUNCTIONS (would be #NAME?): 0
+ERROR CELLS: 0
+TABLES WITHOUT AUTOFILTER: 0

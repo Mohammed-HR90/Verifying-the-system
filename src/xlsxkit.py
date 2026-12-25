@@ -25,6 +25,16 @@ BOX = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 FONT = "Calibri"
 
 
+import urllib.parse
+
+def safe_url(url):
+    """Return an Excel-safe URI: drop trailing descriptive text and percent-encode non-ASCII."""
+    if url is None:
+        return None
+    url = str(url)
+    url = url.split(" ", 1)[0] if " " in url else url
+    return urllib.parse.quote(url, safe="/:?&=#%+-._~()[]")
+
 def display(text):
     """Turn a bilingual 'AR | EN' string into a live three-view formula.
 
@@ -112,6 +122,11 @@ def make_table(ws, ref, name, style="TableStyleMedium2", show_row_stripes=True):
 
 
 def dv_list(ws, ref, source, title="Select a value", msg=None, allow_blank=True):
+    # OOXML stores validation formulas WITHOUT the leading '='. A leading '='
+    # in <formula1> is a known Excel repair trigger (the rule is dropped on
+    # open), so strip it here once for every caller.
+    if isinstance(source, str) and source.startswith("="):
+        source = source[1:]
     dv = DataValidation(type="list", formula1=source, allow_blank=allow_blank,
                         showDropDown=False, showErrorMessage=True, showInputMessage=True)
     dv.errorTitle = "Invalid value / قيمة غير صحيحة"
@@ -124,6 +139,8 @@ def dv_list(ws, ref, source, title="Select a value", msg=None, allow_blank=True)
 
 
 def dv_custom(ws, ref, formula, error="Value violates the validation rule."):
+    if isinstance(formula, str) and formula.startswith("="):
+        formula = formula[1:]
     dv = DataValidation(type="custom", formula1=formula, allow_blank=True,
                         showErrorMessage=True)
     dv.errorTitle = "Validation failed / فشل التحقق"

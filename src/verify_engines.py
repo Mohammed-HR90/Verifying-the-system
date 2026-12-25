@@ -46,7 +46,7 @@ def number(value):
     if isinstance(value, clock):
         return (value.hour * 3600 + value.minute * 60 + value.second) / 86400.0
     # numbers.Real also covers the numpy scalars the `formulas` engine returns
-    # for NETWORKDAYS.INTL and friends; without this they fell through to a
+    # for NETWORKDAYS and friends; without this they fell through to a
     # string comparison against LibreOffice's number and looked like a
     # disagreement when both engines had computed the same value.
     if isinstance(value, numbers.Real) and not isinstance(value, bool):

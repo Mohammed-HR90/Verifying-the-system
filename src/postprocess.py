@@ -35,6 +35,8 @@ COMPLIANCE_GATES = {
     11: "MOD_UNION", 12: "MOD_EXPAT_QUOTA", 13: "MOD_MIN_WAGE_CHECK",
     14: "MOD_ANNUAL_INCREMENT", 15: "MOD_COMPLIANCE", 16: "MOD_INCIDENT_48H",
     17: "MOD_DOCUMENTS", 18: "MOD_DATA_PRIVACY",
+    27: "MOD_SHIFTS", 28: "MOD_SHIFTS", 29: "MOD_SHIFTS",
+    30: "MOD_ONBOARDING", 31: "MOD_COMPLIANCE",
 }
 
 ISO_GATES = {
@@ -500,6 +502,304 @@ def print_and_freeze(wb):
             ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
             printed += 1
     return frozen, printed
+
+
+LOOKUP_RE = re.compile(r"\b(?:MATCH|VLOOKUP|HLOOKUP|XLOOKUP)\s*\(")
+
+
+def guard_lookup_errors(wb):
+    """Wrap unguarded lookup formulas so an empty/cut roster cannot flood #N/A.
+
+    A cleared roster or a missing employee ID used to leave raw INDEX/MATCH
+    formulas exposed. In Excel that produces hundreds of #N/A cells. The guard
+    keeps the same result when the key exists and returns a blank or zero when
+    it does not. Formulas that already carry IFERROR/IFNA, or that test for
+    errors with ISNUMBER/ISNA/ISERROR, are left unchanged.
+    """
+    changed = 0
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if not (isinstance(v, str) and v.startswith("=")):
+                    continue
+                up = v.upper()
+                if not LOOKUP_RE.search(v):
+                    continue
+                if any(tok in up for tok in ("IFERROR", "IFNA", "ISNUMBER", "ISNA", "ISERROR")):
+                    continue
+                text_result = ("&" in v or "TEXT(" in up or "EMPLOYEE_NAME" in up
+                               or "EMPLOYEE_JOB" in up or "LABEL_" in up)
+                fallback = '""' if text_result else "0"
+                c.value = f"=IFERROR({v[1:]},{fallback})"
+                changed += 1
+    return changed
+
+
+def _table_bounds_map(wb):
+    """Return [(sheet, table_name, min_col, max_col, min_row, max_row)] for every table."""
+    from openpyxl.utils import range_boundaries
+    rows = []
+    for ws in wb.worksheets:
+        for tname, t in ws.tables.items():
+            rng = t.ref if hasattr(t, "ref") else str(t)
+            try:
+                min_col, min_row, max_col, max_row = range_boundaries(rng.replace("$", ""))
+            except Exception:
+                continue
+            rows.append((ws.title, tname, min_col, max_col, min_row, max_row))
+    return rows
+
+
+def _name_consumers(wb, tables):
+    """Map (sheet, table, column_index) -> defined names that read that table column."""
+    from collections import defaultdict
+    from openpyxl.utils import column_index_from_string
+    out = defaultdict(set)
+    for name, dn in wb.defined_names.items():
+        txt = getattr(dn, "attr_text", "") or ""
+        m = re.match(r"^([A-Za-z0-9_]+)\[", txt)
+        if m:
+            tname = m.group(1)
+            for (sheet, tn, c0, c1, _r0, _r1) in tables:
+                if tn == tname:
+                    for ci in range(c0, c1 + 1):
+                        out[(sheet, tn, ci)].add(name)
+            continue
+        m = re.match(r"^(?:'((?:[^']|'')+)'|([A-Za-z0-9_\u0600-\u06FF.]+))!\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$", txt)
+        if not m:
+            continue
+        sheet = (m.group(1) or "").replace("''", "'") or m.group(2)
+        c0 = column_index_from_string(m.group(3))
+        r0 = int(m.group(4))
+        c1 = column_index_from_string(m.group(5)) if m.group(5) else c0
+        r1 = int(m.group(6)) if m.group(6) else r0
+        if c1 < c0:
+            c0, c1 = c1, c0
+        for (s, tn, tc0, tc1, tr0, tr1) in tables:
+            if s != sheet:
+                continue
+            if r0 >= tr0 and r1 <= tr1:
+                for ci in range(max(c0, tc0), min(c1, tc1) + 1):
+                    out[(s, tn, ci)].add(name)
+    return out
+
+
+def add_atom_notes(wb):
+    """Give every table header cell a note that explains the atom it heads.
+
+    The brief asks every column to know itself: its role, whether the user types
+    in it or it is a formula, and which defined names read it. An Excel note
+    (the no-VBA comment that travels with the saved file) is written on every
+    table header from the real table, the real cell fill and the real defined
+    names, so the text cannot drift from the workbook. Existing notes are kept.
+    """
+    from openpyxl.comments import Comment
+    tables = _table_bounds_map(wb)
+    consumers = _name_consumers(wb, tables)
+    added = 0
+    for (sheet, tname, c0, c1, r0, r1) in tables:
+        ws = wb[sheet]
+        for ci in range(c0, c1 + 1):
+            c = ws.cell(r0, ci)
+            if c.comment is not None:
+                continue
+            role_ar, role_en = "مرجع/بيان — يُقرأ ولا يُكتب", "Reference/data — read, not typed"
+            for r in range(r0 + 1, min(r1, r0 + 4) + 1):
+                d = ws.cell(r, ci)
+                if isinstance(d.value, str) and d.value.startswith("="):
+                    role_ar = "محسوب بمعادلة — لا تكتب فيه"
+                    role_en = "Calculated by formula — do not type in it"
+                    break
+                fill = ""
+                try:
+                    fill = str(d.fill.fgColor.rgb or "")
+                except Exception:
+                    pass
+                if fill.upper().endswith("FFF2CC"):
+                    role_ar = "مدخل — اكتب القيمة في الخلايا الصفراء"
+                    role_en = "Input — type the value in the yellow cells"
+                    break
+            hdr = c.value
+            if isinstance(hdr, str) and hdr.startswith("="):
+                lits = re.findall(r'"([^"]*)"', hdr)
+                hdr = next((s for s in lits if " | " in s), lits[0] if lits else tname)
+            who = sorted(consumers.get((sheet, tname, ci), ()))
+            read_by = ", ".join(who[:10]) + (" …" if len(who) > 10 else "") if who else "—"
+            text = (f"{sheet} · {tname}\n"
+                    f"العمود / Column: {hdr}\n"
+                    f"الدور / Role: {role_ar}\n"
+                    f"{role_en}\n"
+                    f"تقرأه الأسماء / Read by names: {read_by}")
+            cm = Comment(text, "EG HRIS")
+            cm.width = 380
+            cm.height = 180
+            c.comment = cm
+            added += 1
+    return added
+
+
+ATOM_HEADERS = [
+    "النوع / Kind", "الذرة / Atom", "الورقة / Sheet", "الجدول / Table",
+    "العمود / Column", "التعريف / Definition", "عدد الخلايا القارئة / Reader cells",
+    "الأوراق القارئة / Read in sheets", "الحالة / Status",
+    "يُقرأ عبر الأسماء / Read through names",
+]
+ATOM_KIND_NAME = "DEFINED NAME / اسم معرف"
+ATOM_KIND_COL = "TABLE COLUMN / عمود جدول"
+DIR_ONLY = "NAME DIRECTORY ONLY / دليل الأسماء فقط"
+
+
+def _clean_header(v):
+    if isinstance(v, str) and v.startswith("="):
+        lits = re.findall(r'"([^"]*)"', v)
+        return next((s for s in lits if " | " in s), lits[0] if lits else "")
+    return str(v or "")
+
+
+def atom_readers(wb):
+    """Re-derive, from the formulas, who reads each defined name and table column.
+
+    Used by the builder and by audit_atomic (independently). A directory row
+    (=ROWS(name) or =COUNTA(name) alone in a cell) displays a name, it does not
+    consume it, so it is skipped.
+    """
+    from collections import defaultdict
+    tables = _table_bounds_map(wb)
+    names = {n for n in wb.defined_names if not n.startswith("_xlnm")}
+    col_headers = {}
+    for (sheet, tn, c0, c1, r0, _r1) in tables:
+        ws = wb[sheet]
+        for ci in range(c0, c1 + 1):
+            col_headers[(tn, ci)] = _clean_header(ws.cell(r0, ci).value)
+    by_name = defaultdict(set)
+    by_col = defaultdict(set)
+    folder = re.compile(r"^=(ROWS|COUNTA)\(([^()]+)\)$")
+    ident = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*")
+    table_cols = defaultdict(list)
+    for (tn, ci), h in col_headers.items():
+        if h:
+            table_cols[tn].append((ci, h))
+    for ws in wb.worksheets:
+        if ws.title == "99_INDEX":
+            continue
+        for row in ws.iter_rows():
+            for c in row:
+                v = c.value
+                if not isinstance(v, str) or not v.startswith("="):
+                    continue
+                fm = folder.match(v.strip())
+                if fm and fm.group(2).strip() in names:
+                    continue
+                cell = (ws.title, c.coordinate)
+                for tok in set(ident.findall(v)):
+                    if tok in names:
+                        by_name[tok].add(cell)
+                for tn, cols in table_cols.items():
+                    if tn + "[" not in v:
+                        continue
+                    for ci, h in cols:
+                        if h in v:
+                            by_col[(tn, ci)].add(cell)
+    return tables, by_name, by_col, col_headers
+
+
+def add_atom_map(wb):
+    """Append the atom dependency network to 99_INDEX (plain block, no table).
+
+    One row per defined name and one row per table column: what it is, where it
+    lives, how many formula cells read it, in which sheets, and whether it is
+    read at all. Computed from the finished workbook so it cannot drift, and
+    checked cell by cell by audit_atomic (P-atommap).
+    """
+    from openpyxl.comments import Comment
+    tables, by_name, by_col, col_headers = atom_readers(wb)
+    consumers = _name_consumers(wb, tables)
+    dead = set(dead_names(wb))
+    ws = wb["99_INDEX"]
+    r = ws.max_row + 3
+    section(ws, r, "شبكة ترابط الذرات — كل اسم معرف وكل عمود جدول: من يقرأه وأين | "
+                   "Atom dependency network — every defined name and table column: who reads it and where", 10)
+    r += 1
+    header_row(ws, r, ATOM_HEADERS, [16, 46, 22, 22, 40, 44, 12, 40, 26, 30], 44)
+    helps = [
+        "نوع الذرة: اسم معرف في Name Manager أو عمود في جدول Excel. | The atom kind: a defined name or a table column.",
+        "الذرة نفسها: اسم المعرف، أو اسم الجدول والعمود بين قوسين. | The atom itself.",
+        "الورقة التي يقع فيها الهدف. | Sheet where the target lives.",
+        "الجدول الذي يقع فيه العمود، أو شرطة. | Table that owns the column, or a dash.",
+        "نص رأس العمود. | The column header text.",
+        "نطاق الاسم كما هو في Name Manager (مختصر). | The name's target as stored (shortened).",
+        "عدد خلايا المعادلات التي تقرأ الذرة فعلاً. | Number of formula cells that really read the atom.",
+        "أسماء الأوراق التي تقرأ الذرة. | Names of the sheets that read the atom.",
+        "READ / يُقرأ؛ NAME DIRECTORY ONLY / دليل الأسماء فقط؛ UNREAD / لا تقرأه معادلة.",
+        "الأسماء المعرفَة التي تشير إلى هذا العمود. | Defined names that point at this column.",
+    ]
+    for i, h in enumerate(helps, start=1):
+        cm = Comment(h, "EG HRIS")
+        cm.width = 320
+        cm.height = 110
+        ws.cell(r, i).comment = cm
+    header_row_no = r
+    r += 1
+    first = r
+    for name in sorted(wb.defined_names):
+        if name.startswith("_xlnm"):
+            continue
+        attr = getattr(wb.defined_names[name], "attr_text", "") or ""
+        sheet = "—"
+        tname = "—"
+        colname = "—"
+        m = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)\[", attr)
+        if m and m.group(1) in {t for _s, t, *_ in tables}:
+            tname = m.group(1)
+            sheet = next(s for (s, tn, *_r) in tables if tn == tname)
+            colname = attr.split("[", 1)[1].rstrip("]") or "—"
+        else:
+            m = re.match(r"^(?:'((?:[^']|'')+)'|([A-Za-z0-9_\u0600-\u06FF.]+))!\$", attr)
+            if m:
+                sheet = (m.group(1) or "").replace("''", "'") or m.group(2)
+        cells = by_name.get(name, set())
+        sheets = ", ".join(sorted({s for s, _ in cells})) or "—"
+        status = "READ / يُقرأ" if cells else (DIR_ONLY if name in dead else "UNREAD / لا يُقرأ")
+        vals = [ATOM_KIND_NAME, name, sheet, tname, colname, attr[:180], len(cells), sheets, status, "—"]
+        for ci, v in enumerate(vals, start=1):
+            c = ws.cell(r, ci, value=v)
+            c.font = Font(name=FONT, size=8)
+            c.border = BOX
+            c.alignment = Alignment(vertical="center", wrap_text=(ci in (5, 6, 8, 9)))
+            if ci == 7:
+                c.fill = CALC_FILL
+                c.number_format = "#,##0"
+        r += 1
+    for (sheet, tn, c0, c1, r0, _r1) in tables:
+        for ci in range(c0, c1 + 1):
+            h = _clean_header(wb[sheet].cell(r0, ci).value)
+            cells = set(by_col.get((tn, ci), set()))
+            pointing = sorted(consumers.get((sheet, tn, ci), set()))
+            for n in pointing:
+                cells |= by_name.get(n, set())
+            sheets = ", ".join(sorted({s for s, _ in cells})) or "—"
+            status = "READ / يُقرأ" if cells else "UNREAD / لا يُقرأ"
+            vals = [ATOM_KIND_COL, f"{tn}[{h}]", sheet, tn, h, "—", len(cells), sheets, status,
+                    ", ".join(pointing) or "—"]
+            for k, v in enumerate(vals, start=1):
+                c = ws.cell(r, k, value=v)
+                c.font = Font(name=FONT, size=8)
+                c.border = BOX
+                c.alignment = Alignment(vertical="center", wrap_text=(k in (2, 5, 8, 9, 10)))
+                if k == 7:
+                    c.fill = CALC_FILL
+                    c.number_format = "#,##0"
+            r += 1
+    last = r - 1
+    r += 1
+    note(ws, r, 10,
+         "هذه الخريطة مشتقة من المصنف بعد اكتماله: تقرأ المعادلات الفعلية وتعدّ الخلايا التي تذكر كل اسم أو كل عمود. "
+         "صفوف دليل الأسماء في 00_READ_ME (=ROWS أو =COUNTA للاسم وحده) لا تُحسب قارئة لأنها تعرض الاسم ولا تستخدمه. "
+         "الحالة UNREAD صريحة: الذرة موجودة ولا تقرأها أي معادلة. الحارس P-atommap في audit_atomic يعيد الحساب من الملف ويفشل البناء عند أي اختلاف. "
+         "| This map is derived from the finished workbook by scanning the real formulas. NAME DIRECTORY ONLY rows display a name without consuming it. "
+         "UNREAD is stated plainly. The P-atommap audit re-derives every cell from the saved file and fails the build on any difference.")
+    return {"rows": last - first + 1, "first": first, "last": last, "header": header_row_no}
 
 
 def run(wb, reg):

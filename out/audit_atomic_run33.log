@@ -1,0 +1,9 @@
+workbook : out/EG_HRIS_v2026.1.xlsx
+sheets   : 43   tables: 74   defined names: 606
+formulas : 19377   validations: 37   cond-formats: 73
+params   : 117 codes / 130 dated rows
+legal    : 118 instruments   toggles: 58
+ERRORS   : 0   WARNINGS: 0
+  [INFO] C-fill: 19377 formula cells, 0 column-consistency outliers
+  [INFO] I-literals: 29_TEST_CERT: ['0.019', '0.02', '120', '2005', '2026', '2027', '25', '35', '49', '50']; 99_INDEX: ['13', '14', '17', '18', '19', '21', '22', '23', '25', '26', '27', '28', '29', '32', '33', '34', '35', '36', '37', '38', '99']
+  [INFO] K-engine: 0 LAMBDA name(s) defined () and never called from a worksheet formula

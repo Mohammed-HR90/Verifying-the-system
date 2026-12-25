@@ -53,26 +53,29 @@ def _kpi(ws, r, label, formula, unit):
 
 # ------------------------------------------------ 34 payment reconciliation ---
 MONTHS = ["أكتوبر 2026", "نوفمبر 2026", "ديسمبر 2026"]
+# Period labels are derived from the payroll cycle anchor (07_COMPANY), the same
+# formula 33_PAY_RUNS uses, so the SUMIFS join cannot drift when the cycle moves.
+MONTH_FORMULAS = [f'=TEXT(EDATE(PAY_CYCLE_ANCHOR,{k}),"yyyy-mm")' for k in (-1, 0, 1)]
 
 # key, party, basis, system formula on the register, demo external amount
 LEGS = [
     ("vouchers", "قسائم الدفع / Payment vouchers", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 688023.09),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 714236.15),
     ("bank", "كشف البنك / Bank statement", "صافي المستحق / Net payable",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 688023.08),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$A{r}),0)", 714236.14),
     ("gl", "دفتر الأستاذ / General ledger", "تكلفة صاحب العمل / Employer cost",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1089747.92),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)", 1038737.08),
     ("eta", "إقرار ETA / ETA return", "الضريبة المستقطعة / Tax withheld",
-     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 155342.60),
+     "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Tax,PayRuns_Month,$A{r}),0)", 163593.28),
     ("nosi", "إقرار NOSI / NOSI form 2", "تأمينات العامل + صاحب العمل / EE + ER",
      "=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Nosi,PayRuns_Month,$A{r})"
-     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 271328.54),
+     "+SUMIFS(PayRuns_NosiER,PayRuns_Month,$A{r}),0)", 132858.45),
 ]
 
 # The December bank statement clips the transfers to the piaster: 0.03 that the
 # tolerance must absorb and the adjustment log must record. Nothing is hidden —
 # the variance stays visible in column F.
-BANK_DEC = 688023.10
+BANK_DEC = 714236.16
 
 ADJUSTMENTS = [
     ("ADJ-001", "ديسمبر 2026", "كشف البنك / Bank statement", 0.02,
@@ -108,11 +111,11 @@ def sheet_pay_recon(wb, reg):
                [18, 26, 28, 16, 16, 13, 14, 13, 24, 36], 40)
 
     r = 6
-    for month in MONTHS:
+    for mi, month in enumerate(MONTHS):
         for key, party, basis, template, demo in LEGS:
-            external = BANK_DEC if (key == "bank" and month == MONTHS[-1]) else demo
+            external = BANK_DEC if (key == "bank" and mi == len(MONTHS) - 1) else demo
             _write(ws, r, {
-                1: month, 2: party, 3: basis, 4: template.format(r=r), 5: external,
+                1: MONTH_FORMULAS[mi], 2: party, 3: basis, 4: template.format(r=r), 5: external,
                 6: f"=IF(H{r}=1,ROUND(E{r}-D{r},4),0)",
                 7: "MOD_PAYROLL",
                 8: "=IF(T_MOD_PAYROLL=1,1,0)",
@@ -169,14 +172,14 @@ def sheet_pay_recon(wb, reg):
     line_first = r
     line_last = line_first + len(MONTHS) * len(LINE_EMPLOYEES) - 1
     ln = 0
-    for month in MONTHS:
+    for mi, month in enumerate(MONTHS):
         for emp in LINE_EMPLOYEES:
             ln += 1
             line_id = f"LN-{ln:03d}"
             doc = LINE_DOC_AMOUNTS.get((month, emp))
             exc = next((a[0] for a in LINE_ADJ if a[1] == line_id), "")
             _write(ws, r, {
-                1: line_id, 2: month, 3: emp,
+                1: line_id, 2: MONTH_FORMULAS[mi], 3: emp,
                 4: f'=B{r}&"|"&C{r}',
                 5: f'=IF(T_MOD_PAYROLL=1,SUMIFS(PayRuns_Net,PayRuns_Month,$B{r},PayRuns_Emp,$C{r}),0)',
                 6: round(doc + LINE_BANK_ADJ.get((month, emp), 0.0), 2), 7: doc,
@@ -238,9 +241,9 @@ def sheet_pay_recon(wb, reg):
                [18, 20, 20, 14, 24, 46], 40)
     r += 1
     glseed_first = r
-    for month in MONTHS:
+    for mi, month in enumerate(MONTHS):
         _write(ws, r, {
-            1: month,
+            1: MONTH_FORMULAS[mi],
             2: 1090241.05,
             3: f'=IF(T_MOD_GL_POSTING=1,SUMIFS(PayRuns_EmployerCost,PayRuns_Month,$A{r}),0)',
             4: f'=IF(T_MOD_GL_POSTING=1,ROUND(B{r}-C{r},4),0)',
@@ -316,7 +319,7 @@ def sheet_pay_recon(wb, reg):
         ("matched", "أطراف مطابقة / Reconciled parties", '=COUNTIF(Recon_Status,"RECONCILED*")', "count"),
         ("open", "فروق مفتوحة / Open variances", '=COUNTIF(Recon_Status,"OPEN ITEM*")', "count"),
         ("variance", "إجمالي الفروق المطلقة / Total absolute variance",
-         "=SUMPRODUCT(ABS(Recon_Variance))", "EGP"),
+         '=SUMIFS(Recon_Variance,Recon_Variance,">0")-SUMIFS(Recon_Variance,Recon_Variance,"<0")', "EGP"),
         ("adjustments", "تسويات تقريب مفتوحة / Open rounding adjustments",
          '=COUNTIF(ReconAdj_Status,"OPEN*")+COUNTIF(ReconAdj_Status,"REVIEW*")', "count"),
         ("lines", "أسطر مطابقة مستندية / Document lines matched",
@@ -427,12 +430,12 @@ LINE_EMPLOYEES = ["EMP-001", "EMP-002", "EMP-003", "EMP-004"]
 # live run these come from the bank file and the GL extract; here they are the demo
 # statement values for the three periods.
 LINE_DOC_AMOUNTS = {
-    ("أكتوبر 2026", "EMP-001"): 51160.30, ("أكتوبر 2026", "EMP-002"): 36364.71,
-    ("أكتوبر 2026", "EMP-003"): 16246.56, ("أكتوبر 2026", "EMP-004"): 10053.61,
-    ("نوفمبر 2026", "EMP-001"): 51160.30, ("نوفمبر 2026", "EMP-002"): 36364.71,
-    ("نوفمبر 2026", "EMP-003"): 16246.56, ("نوفمبر 2026", "EMP-004"): 10053.61,
-    ("ديسمبر 2026", "EMP-001"): 51160.30, ("ديسمبر 2026", "EMP-002"): 36364.71,
-    ("ديسمبر 2026", "EMP-003"): 16246.56, ("ديسمبر 2026", "EMP-004"): 10053.61,
+    ("أكتوبر 2026", "EMP-001"): 51181.32, ("أكتوبر 2026", "EMP-002"): 37713.93,
+    ("أكتوبر 2026", "EMP-003"): 17488.87, ("أكتوبر 2026", "EMP-004"): 10737.05,
+    ("نوفمبر 2026", "EMP-001"): 51181.32, ("نوفمبر 2026", "EMP-002"): 37713.93,
+    ("نوفمبر 2026", "EMP-003"): 17488.87, ("نوفمبر 2026", "EMP-004"): 10737.05,
+    ("ديسمبر 2026", "EMP-001"): 51181.32, ("ديسمبر 2026", "EMP-002"): 37713.93,
+    ("ديسمبر 2026", "EMP-003"): 17488.87, ("ديسمبر 2026", "EMP-004"): 10737.05,
 }
 
 # The bank clipped one transfer to the piaster: the 0.02 is real in the statement
@@ -472,9 +475,13 @@ def sheet_pdpl(wb, reg):
     Closes G-24: a record of processing activities (RoPA), a breach register with
     the 72-hour centre deadline and the 3-working-day subject deadline (art. 7),
     a data-subject request register with the 6-working-day deadline (art. 32) and
-    the DPO appointment (art. 8). Every deadline is a dated parameter, and the
-    working-day arithmetic uses the Egyptian weekend (Friday/Saturday), which is
-    why it is WORKDAY.INTL(...,7) and not WORKDAY.
+    the DPO appointment (art. 8). Every deadline is a dated parameter.
+
+    Deadline arithmetic is Friday/Saturday-excluding day counting, so the cells
+    use WORKDAY/NETWORKDAYS with a Friday/Saturday weekend rather than the
+    INTL family. Gnumeric 1.12.56 has no WORKDAY.INTL/NETWORKDAYS.INTL and
+    returns #NAME? on all 18 of them; this keeps those 18 cells readable and
+    computable by every engine (see src/verify_gnumeric.py).
     """
     ws = wb.create_sheet("35_PDPL")
     title(ws, "سجلات حماية البيانات الشخصية — RoPA والاختراق والطلبات ومسؤول الحماية | "
@@ -541,7 +548,7 @@ def sheet_pdpl(wb, reg):
             8: (f'=IF(T_MOD_DATA_PRIVACY<>1,"OUT OF CYCLE / خارج الدورة",'
                 f'IF(E{r}="","AWAITING / في انتظار",IF(F{r}<=G{r},"WITHIN SLA / داخل المهلة","LATE / متأخر")))'),
             9: subject_notified,
-            10: f'=IF(E{r}="","",WORKDAY.INTL(E{r},P_PDPL_BREACH_SUBJECT_WORKDAYS,7))',
+            10: f'=IF(E{r}="","",WORKDAY(E{r}+1,P_PDPL_BREACH_SUBJECT_WORKDAYS,Holiday_Date)-1)',
             11: (f'=IF(T_MOD_DATA_PRIVACY<>1,"OUT OF CYCLE / خارج الدورة",'
                  f'IF(I{r}="","PENDING / معلق",IF(INT(I{r})<=J{r},"ON TIME / في الموعد","LATE / متأخر")))'),
             12: containment, 13: closed,
@@ -572,9 +579,9 @@ def sheet_pdpl(wb, reg):
     for rid, received, rtype, subject, responded, outcome in DSR_ROWS:
         _write(ws, r, {
             1: rid, 2: received, 3: rtype, 4: subject,
-            5: f'=WORKDAY.INTL(B{r},P_PDPL_DSR_RESPONSE_WORKDAYS,7)',
+            5: f'=WORKDAY(B{r}+1,P_PDPL_DSR_RESPONSE_WORKDAYS,Holiday_Date)-1',
             6: responded,
-            7: f'=IF(F{r}="","",NETWORKDAYS.INTL(B{r},F{r},7))',
+            7: f'=IF(F{r}="","",NETWORKDAYS(B{r}+1,F{r},Holiday_Date)-1)',
             8: (f'=IF(T_MOD_DATA_PRIVACY<>1,"OUT OF CYCLE / خارج الدورة",'
                 f'IF(F{r}="",IF(AS_OF>E{r},"OVERDUE / متأخر","OPEN / مفتوح"),'
                 f'IF(F{r}<=E{r},"ON TIME / في الموعد","LATE / متأخر")))'),
@@ -975,4 +982,77 @@ def sheet_company_reset(wb, reg):
          "release instead of destroying data during a wipe.")
     print_setup(ws)
     ws.freeze_panes = "A6"
+    return ws
+
+
+def sheet_coverage_gaps(wb, reg):
+    ws = wb.create_sheet("39_COVERAGE_GAPS")
+    title(ws, "لوحة فجوات التغطية — المربوط والناقص لكل تشريع ولائحة | Coverage-gap dashboard: mapped vs missing per law and regulation", 9)
+    subtitle(ws, 2, "عمود «المربوط» معادلة حية تقرأ من 18_LEGAL، والإجمالي مرجع ثابت، والحالة مشتقة. | The Mapped column is a live formula reading 18_LEGAL; the total is a fixed reference and the status is derived.", 9)
+    header_row(ws, 4, ["الكود / ID", "التشريع / Instrument", "إجمالي المواد / Total articles",
+                       "المربوط / Mapped", "الناقص / Missing",
+                       "اللائحة التنفيذية / Executive regulation", "حالة اللائحة / Regulation status",
+                       "الفجوة / Gap", "الحالة / Status"],
+               [8, 40, 12, 12, 12, 36, 24, 46, 10], 40)
+    ids, inst, art = "Legal_ID", "Legal_Instrument", "Legal_Article"
+
+    def by_instrument(name):
+        return f'=COUNTIFS({inst},"{name}",{art},"<>-")'
+
+    rows = [
+        ("CG-01", "قانون العمل 14/2025", 298, by_instrument("قانون العمل 14/2025"),
+         "قرارات وزارية منفصلة وفق المادة 11 من الإصدار (لا لائحة موحدة)",
+         "قرارات منفصلة / Separate decrees",
+         "لا توجد لائحة تنفيذية موحدة؛ التنفيذ بقرارات وزارية منفصلة (انظر CG-09)"),
+        ("CG-02", "قانون التأمينات الاجتماعية 148/2019", 170, by_instrument("قانون التأمينات الاجتماعية 148/2019"),
+         "اللائحة التنفيذية للتأمينات 148/2019", "غير مربوطة / Not mapped",
+         "اللائحة التنفيذية للتأمينات 148/2019 غير مربوطة ذرّياً"),
+        ("CG-03", "قانون نظام التأمين الصحي الشامل 2/2018", 67, by_instrument("قانون نظام التأمين الصحي الشامل 2/2018"),
+         "اللائحة التنفيذية للتأمين الصحي 2/2018", "غير مربوطة / Not mapped",
+         "اللائحة التنفيذية للتأمين الصحي 2/2018 غير مربوطة ذرّياً"),
+        ("CG-04", "قانون حقوق الأشخاص ذوي الإعاقة 10/2018", 58, by_instrument("قانون حقوق الأشخاص ذوي الإعاقة 10/2018"),
+         "اللائحة التنفيذية 2733/2018", "غير مربوطة / Not mapped",
+         "اللائحة التنفيذية 2733/2018 غير مربوطة ذرّياً"),
+        ("CG-05", "قانون حماية البيانات الشخصية 151/2020", 56, by_instrument("قانون حماية البيانات الشخصية 151/2020"),
+         "اللائحة التنفيذية 816/2025", "مربوطة / Mapped",
+         "لا فجوة — القانون واللائحة مربوطان ذرّياً"),
+        ("CG-06", "اللائحة التنفيذية لقانون حماية البيانات الشخصية 816/2025", 43, by_instrument("اللائحة التنفيذية لقانون حماية البيانات الشخصية 816/2025"),
+         "—", "—", "لا فجوة — القانون واللائحة مربوطان ذرّياً"),
+        ("CG-07", "قانون الضريبة على الدخل 91/2005", "—", by_instrument("قانون الضريبة على الدخل 91/2005"),
+         "اللائحة التنفيذية للضريبة 91/2005", "غير مربوطة / Not mapped",
+         "تغطية جزئية واللائحة التنفيذية غير مربوطة"),
+        ("CG-08", "اتفاقيات منظمة العمل الدولية المصدقة (65)", 65, f'=COUNTIF({ids},"ILO-*")',
+         "—", "—", "لا فجوة — كل الاتفاقيات مربوطة ذرّياً"),
+        ("CG-09", "قرارات وزير العمل التنفيذية لقانون العمل 14/2025", "—",
+         f'=COUNTIFS({ids},"DEC-*-*-*",{art},"<>-")',
+         "قرارات وزارة العمل المنشورة في الوقائع المصرية", "ربط ذري جزئي / Partial atom mapping",
+         "لا توجد لائحة موحدة؛ الربط الذري جارٍ للقرارات المتاحة نصاً، وبقية القرارات صفوف ملخص"),
+    ]
+    r = 5
+    for code, name, total, mapped, reg_text, reg_status, gap in rows:
+        vals = [code, name, total, mapped, f'=IF(ISNUMBER(C{r}),C{r}-D{r},"—")',
+                reg_text, reg_status, gap,
+                f'=IF(AND(ISNUMBER(C{r}),D{r}>=C{r},OR(G{r}="—",LEFT(G{r},6)="مربوطة")),"Closed","Open")']
+        for ci, v in enumerate(vals, start=1):
+            c = ws.cell(row=r, column=ci, value=v)
+            c.font = Font(name=FONT_NAME, size=8)
+            c.border = BOX
+            c.alignment = Alignment(vertical="top", wrap_text=(ci in (2, 6, 7, 8)))
+            if ci in (4, 5, 9):
+                c.fill = CALC_FILL
+            if ci in (3, 4, 5):
+                c.number_format = "0"
+        r += 1
+    last = r - 1
+    make_table(ws, f"A4:I{last}", "tblCoverageGaps")
+    cf_equal(ws, f"I5:I{last}", "Open", AMBER)
+    cf_equal(ws, f"I5:I{last}", "Closed", GREEN)
+    note(ws, last + 2, 9,
+         "عمود «المربوط» يعدّ صفوف المكتبة (Legal_Instrument) التي تطابق أسماء التشريعات وتستبعد صفوف الملخص (Legal_Article = -)؛ "
+         "وCG-08 يعدّ المعرّفات التي تبدأ بـ ILO-، وCG-09 يعدّ الصفوف الذرية فقط من القرارات الوزارية (المعرّف DEC-<رقم>-<سنة>-<مادة>). "
+         "الإجمالي في العمود C رقم مرجعي ثابت (عدد مواد التشريع)، و«الناقص» و«الحالة» معادلتان مشتقتان منه ومن المربوط؛ ولا تكون الحالة Closed إلا إذا اكتملت مواد التشريع وكانت اللائحة التنفيذية مربوطة أو غير مطلوبة (—). | "
+         "The Mapped column counts library rows (Legal_Instrument) matching the instrument names and excludes summary rows (Legal_Article = -); "
+         "CG-08 counts IDs starting ILO-; CG-09 counts only atom rows (ID DEC-<number>-<year>-<article>). Column C is a fixed reference total, "
+         "Missing is derived from it, and Status is Closed only when the articles are complete and the executive regulation is mapped or not required (—).")
+    print_setup(ws)
     return ws

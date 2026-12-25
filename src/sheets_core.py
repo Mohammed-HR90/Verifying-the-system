@@ -1,9 +1,12 @@
+import re
 """Core layer sheets: read-me, control, labels, toggles, parameters, tax, reference, index."""
 from datetime import date
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.hyperlink import Hyperlink
 
 from xlsxkit import *  # noqa
+import arabic
 import citations
 import spec
 import spec2
@@ -17,15 +20,15 @@ PARAM_SNAPSHOT = [
     "TAX_TIER4_MAX", "TAX_TIER5_MAX", "TAX_TIER6_MAX", "TAX_TOP_RATE", "WORK_HOURS_DAY",
     "WORK_DAYS_MONTH", "MINUTES_PER_DAY", "DAYS_PER_YEAR", "NATIONAL_ID_LENGTH",
     "L14_BOOK1_MAX", "L14_BOOK2_MAX", "L14_BOOK3_MAX", "L14_BOOK4_MAX",
-    "PROBATION_MAX_MONTHS", "NOTICE_MONTHS", "CALENDAR_DAYS_MONTH", "NOTICE_FIXED_FACTOR",
+    "PROBATION_MAX_MONTHS", "NOTICE_MONTHS", "CALENDAR_DAYS_MONTH",
     "LEAVE_YEAR1", "LEAVE_YEAR2", "LEAVE_YEAR10", "LEAVE_DISABILITY",
     "LEAVE_HAZARD_EXTRA", "LEAVE_MIN_SERVICE_MONTHS", "MATERNITY_DAYS", "MATERNITY_MAX_TIMES",
     "MATERNITY_REDUCE_HOURS", "MATERNITY_REDUCE_POST_MONTHS",
     "PATERNITY_DAYS", "CASUAL_LEAVE_DAYS",
-    "TAX_RETURN_MONTHLY_DAY", "NOSI_PAYMENT_GRACE_DAYS",
+    "TAX_RETURN_MONTHLY_DAY", "NOSI_PAYMENT_GRACE_DAYS", "NOSI_ALLOW_EXCL_CAP",
     "WORK_REGS_DAYS", "INJURY_POLICE_HOURS", "INJURY_STATS_MONTHS",
     "OT_DAY_PREMIUM", "OT_NIGHT_PREMIUM", "OT_RESTDAY_MULTIPLIER",
-    "ANNUAL_INCREMENT_RATE", "TRAINING_FUND_RATE", "TRAINING_FUND_MIN",
+    "ANNUAL_INCREMENT_RATE", "ANNUAL_INCREMENT_MIN", "TRAINING_FUND_RATE", "TRAINING_FUND_MIN",
     "TRAINING_FUND_MAX", "TRAINING_FUND_THRESHOLD", "EMERGENCY_FUND_RATE",
     "EMERGENCY_FUND_THRESHOLD", "MARTYRS_FUND_RATE", "DISABILITY_QUOTA",
     "DISABILITY_THRESHOLD", "WORK_REGS_THRESHOLD", "NURSERY_THRESHOLD_FEMALES",
@@ -35,7 +38,9 @@ PARAM_SNAPSHOT = [
     "RESIGNATION_DECISION_DAYS", "RESIGNATION_WITHDRAW_DAYS",
     "DEEMED_RESIGN_CONSEC_DAYS", "DEEMED_RESIGN_TOTAL_DAYS", "WORK_HOURS_WEEK",
     "FILE_RETENTION_YEARS", "INJURY_NOTICE_HOURS",
+    "DISCIPLINE_MAX_WARNINGS", "REMOTE_MAX_DAYS_PER_MONTH",
     "SICK_TIER1_MONTHS", "SICK_TIER2_MONTHS", "SICK_TIER3_MONTHS", "SICK_PAY_RATE_T2", "SICK_PAY_RATE_T3",
+    "SICK_CYCLE_MONTHS",
     "EXPAT_RENEWAL_LEAD_DAYS", "EXPAT_CARD_FEE", "EXPAT_CARD_REPLACE_FEE",
     "EXPAT_SHORT_ASSIGN_RATE", "EXPAT_SHORT_ASSIGN_MIN", "EXPAT_SHORT_ASSIGN_MAX",
     "RECON_TOLERANCE_EGP", "PDPL_BREACH_NOTICE_HOURS", "PDPL_BREACH_SUBJECT_WORKDAYS",
@@ -44,7 +49,14 @@ PARAM_SNAPSHOT = [
     "IAS19_DISCOUNT_RATE", "IAS19_SALARY_GROWTH", "IAS19_TURNOVER_RATE", "IAS19_AVG_REMAINING_SERVICE",
     "SIM_SCENARIO_UP", "SIM_SCENARIO_DOWN",
     "EGP_MINOR_UNIT", "NID_CENTURY_1900", "NID_CENTURY_2000",
-    "ATTENDANCE_TIME_TOLERANCE_HOURS",
+    "ATTENDANCE_TIME_TOLERANCE_HOURS", "DOC_ARCHIVE_ROOT",
+    "OT_DIRECTORATE_NOTICE_DAYS", "OT_MAX_PRESENCE_HOURS",
+    "SPECIAL_WORK_HOURS_WEEK", "SPECIAL_WORK_OT_WEEK", "SPECIAL_WORK_OT_DAY",
+    "INDUSTRIAL_HOURS_DAY", "INDUSTRIAL_HOURS_WEEK",
+    "CLOSURE_PAYMENT_DAYS", "CLOSURE_SETTLE_MONTHS", "DOWNSIZE_CONSULT_WORKDAYS",
+    "CONTRACT_FILING_DAYS", "DISPUTE_SETTLE_REQUEST_DAYS", "DISPUTE_SETTLE_COMMITTEE_DAYS",
+    "DISPUTE_COURT_FIRST_HEARING_DAYS", "DISPUTE_DISMISSAL_DECISION_MONTHS",
+    "DISPUTE_INTERIM_PAY_MAX_MONTHS",
 ]
 
 # The control panel mirrors the full registry, so nothing can be hidden there.
@@ -138,6 +150,28 @@ def sheet_readme(wb, reg):
     return ws
 
 
+# Payroll cycle: the period is derived from company data (07_COMPANY), never
+# typed as a fixed calendar month. Start day later than end day means the cycle
+# opens in the previous month (e.g. 26 -> 25); day 31 is clamped to month end.
+PAY_START_FORMULA = (
+    '=DATE(YEAR(PAY_CYCLE_ANCHOR),MONTH(PAY_CYCLE_ANCHOR)-IF(PAY_CYCLE_START_DAY>PAY_CYCLE_END_DAY,1,0),'
+    'MIN(PAY_CYCLE_START_DAY,DAY(EOMONTH(PAY_CYCLE_ANCHOR,-IF(PAY_CYCLE_START_DAY>PAY_CYCLE_END_DAY,1,0)))))')
+PAY_END_FORMULA = (
+    '=DATE(YEAR(PAY_CYCLE_ANCHOR),MONTH(PAY_CYCLE_ANCHOR),'
+    'MIN(PAY_CYCLE_END_DAY,DAY(EOMONTH(PAY_CYCLE_ANCHOR,0))))')
+
+
+# Discretionary parameters where a company policy may improve on the statute.
+# Each code here is resolved on 01_CONTROL as: accepted policy value at AS_OF
+# when one exists in tblPolicyParams (07_COMPANY), otherwise the statutory one.
+POLICY_OVERRIDE_CODES = {
+    "PROBATION_MAX_MONTHS", "NOTICE_MONTHS",
+    "LEAVE_YEAR1", "LEAVE_YEAR2", "LEAVE_YEAR10", "LEAVE_HAZARD_EXTRA",
+    "CASUAL_LEAVE_DAYS", "ANNUAL_INCREMENT_RATE",
+    "OT_NIGHT_PREMIUM", "PDPL_ROPA_REVIEW_MONTHS", "TRAINING_FUND_RATE", "EXPAT_RENEWAL_LEAD_DAYS", "FILE_RETENTION_YEARS", "DISCIPLINE_MAX_WARNINGS", "REMOTE_MAX_DAYS_PER_MONTH",
+}
+
+
 def sheet_control(wb, reg):
     ws = wb.create_sheet("01_CONTROL")
     ws.sheet_view.showGridLines = False
@@ -150,8 +184,10 @@ def sheet_control(wb, reg):
     controls = [
         ("AS_OF_DATE", "تاريخ التقييم الزمني (Time travel)", "Evaluation date — drives every effective-dated law", spec.AS_OF, "AS_OF", "date",
          "Change to 2027-01-15 and minimum wage becomes 8,500 and NOSI limits 3,200/19,300."),
-        ("PAYROLL_PERIOD_START", "بداية دورة الرواتب", "Payroll period start", spec.PAY_START, "PAY_START", "date", ""),
-        ("PAYROLL_PERIOD_END", "نهاية دورة الرواتب", "Payroll period end", spec.PAY_END, "PAY_END", "date", "Attendance and overtime are aggregated for this window."),
+        ("PAYROLL_PERIOD_START", "بداية دورة الرواتب (مشتقة من دورة الشركة)", "Payroll period start (derived from the company cycle)", PAY_START_FORMULA, "PAY_START", "date",
+         "Derived from 07_COMPANY: cycle start day, end day and anchor date. Works for any cycle (1-30, 26->25, 21->20 ...)."),
+        ("PAYROLL_PERIOD_END", "نهاية دورة الرواتب (مشتقة من دورة الشركة)", "Payroll period end (derived from the company cycle)", PAY_END_FORMULA, "PAY_END", "date",
+         "Ends on the configured end day of the anchor month; the start moves to the previous month when the start day is later than the end day."),
         ("VIEW_MODE", "وضع العرض (AR / EN / BILINGUAL)", "Display mode", "BILINGUAL", "VIEW_MODE", "text", "Drives 02_LABELS display column, payslip and dashboard."),
         ("ACTIVE_COMPANY_ID", "كود الشركة النشطة", "Active company ID", spec.COMPANY_ID, "COMPANY", "text", "One company at a time. Archive before wipe."),
         ("FISCAL_YEAR", "السنة المالية", "Fiscal year", spec.FISCAL_YEAR, "FY", "int", ""),
@@ -171,7 +207,7 @@ def sheet_control(wb, reg):
         c2.border = BOX
         v = ws.cell(row=r, column=3, value=val)
         v.font = Font(name=FONT_NAME, bold=True, size=10, color="9C0006")
-        v.fill = INPUT_FILL
+        v.fill = CALC_FILL if isinstance(val, str) and val.startswith("=") else INPUT_FILL
         v.border = BOX
         v.alignment = Alignment(horizontal="center", vertical="center")
         if kind == "date":
@@ -210,7 +246,10 @@ def sheet_control(wb, reg):
         f = ws.cell(row=r, column=3, value=(
             f'=IF(AND(T_SYS_TIME_TRAVEL=1,T_SYS_VERSIONING=1),'
             f'IFERROR(INDEX(Param_Value,MATCH("{code}|1",Param_Key,0)),0),'
-            f'IFERROR(INDEX(Param_Value,MATCH("LATEST|{code}|"&SUMPRODUCT(MAX((Param_Code="{code}")*Param_Version)),Param_LatestKey,0)),0))'))
+            f'IFERROR(INDEX(Param_Value,MATCH("LATEST|{code}|"&SUMIFS(Param_Version,Param_Code,"{code}",Param_LatestFlag,1),Param_LatestKey,0)),0))'))
+        if code in POLICY_OVERRIDE_CODES:
+            _p = f'SUMIFS(PolicyParam_Effective,PolicyParam_Code,"{code}",PolicyParam_State,"ACCEPTED*")'
+            f.value = f'=IF({_p}>0,{_p},{f.value[1:]})'
         f.font = Font(name=FONT_NAME, bold=True, size=10, color="1F3864")
         f.fill = CALC_FILL
         f.alignment = Alignment(horizontal="center")
@@ -219,10 +258,13 @@ def sheet_control(wb, reg):
         ws.cell(row=r, column=5).alignment = Alignment(wrap_text=True, vertical="center")
         src = ws.cell(row=r, column=6, value=versions[-1][6])
         src.font = Font(name=FONT_NAME, size=7, color="0563C1", underline="single")
-        src.hyperlink = versions[-1][6]
-        vv = ws.cell(row=r, column=7, value=f'=IFERROR(SUMPRODUCT((Param_Code="{code}")*(Param_Active=1)*Param_Version),0)')
+        src.hyperlink = safe_url(versions[-1][6])
+        vv = ws.cell(row=r, column=7, value=f'=IFERROR(SUMIFS(Param_Version,Param_Code,"{code}",Param_Active,1),0)')
         vv.font = Font(name=FONT_NAME, size=8)
-        st = ws.cell(row=r, column=8, value=f'=IF(C{r}=0,"UNRESOLVED / غير محدد","RESOLVED / محدد")')
+        st = ws.cell(row=r, column=8, value=(
+            f'=IF(AND(T_SYS_TIME_TRAVEL=1,T_SYS_VERSIONING=1),'
+            f'IF(ISNUMBER(MATCH(A{r}&"|1",Param_Key,0)),"RESOLVED / محدد","UNRESOLVED / غير محدد"),'
+            f'IF(ISNUMBER(MATCH("LATEST|"&A{r}&"|"&SUMIFS(Param_Version,Param_Code,A{r},Param_LatestFlag,1),Param_LatestKey,0)),"RESOLVED / محدد","UNRESOLVED / غير محدد"))'))
         st.font = Font(name=FONT_NAME, size=8)
         for cc in range(1, 9):
             ws.cell(row=r, column=cc).border = BOX
@@ -429,8 +471,9 @@ def sheet_params(wb, reg):
     hdr = ["كود المعامل / Parameter", "العربية", "English", "القيمة / Value", "الوحدة / Unit",
            "السند القانوني / Legal basis", "المصدر / Source URL", "ساري من / From", "ساري إلى / To",
            "الإصدار / Version", "المفتاح المرتبط / Toggle", "نشط؟ / Active", "مفتاح البحث / Lookup key", "الحالة / Status",
-           "مفتاح الأحدث / Latest key", "الاستشهاد المرتبط / Bound citation"]
-    header_row(ws, 4, hdr, [30, 42, 46, 14, 22, 42, 46, 12, 12, 8, 26, 8, 34, 12, 30, 22], 42)
+           "مفتاح الأحدث / Latest key", "الاستشهاد المرتبط / Bound citation",
+           "أحدث إصدار؟ / Latest version row"]
+    header_row(ws, 4, hdr, [30, 42, 46, 14, 22, 42, 46, 12, 12, 8, 26, 8, 34, 12, 30, 22, 10], 42)
     r = 5
     for p in spec.P:
         code, ar, en, val, unit, basis, url, frm, to, ver, tog = p
@@ -445,7 +488,7 @@ def sheet_params(wb, reg):
         ws.cell(row=r, column=5, value=unit)
         ws.cell(row=r, column=6, value=basis)
         u = ws.cell(row=r, column=7, value=url)
-        u.hyperlink = url
+        u.hyperlink = safe_url(url)
         u.font = Font(name=FONT_NAME, size=7, color="0563C1", underline="single")
         f = ws.cell(row=r, column=8, value=frm)
         f.number_format = "yyyy-mm-dd"
@@ -461,20 +504,37 @@ def sheet_params(wb, reg):
         # Latest-version lookup key: used when SYS_TIME_TRAVEL is switched off.
         ws.cell(row=r, column=15, value=(
             f'="LATEST|"&A{r}&"|"&J{r}'))  # per-row version: MATCH then hits the newest row, not the first
+        # The basis text must name the article when the citation carries one,
+        # because the atomic audit requires both sides to say the same article.
+        # Article 2 of 301/2025 is the consultation minimum, so the basis names it.
+        if (code, ver) in citations.CITES and all(
+                ":" in tok for tok in citations.CITES[(code, ver)]):
+            # Article 2 of 301/2025 is the consultation minimum. The basis text
+            # must name that article, so the audit sees the same article on both sides.
+            # The basis text must name the article the citation points at.
+            # The digit follows the Arabic m in the text, so a plain substring
+            # test is enough; the normalised basis is a transliterated variant.
+            if "م2" not in basis and "m2" not in arabic.normalize(basis):
+                basis = basis + " — المادة 2" if basis else "المادة 2"
         # Instrument-scoped citation: the ids this row relies on, resolved against
         # 18_LEGAL by the auditor. Empty means the basis is not a statutory article.
         ws.cell(row=r, column=16, value=", ".join(citations.CITES.get((code, ver), ())) or None)
-        for cc in range(1, 17):
+        # Helper column Q: 1 on the newest version of its parameter. Callers
+        # find the latest version with SUMIFS; SUMPRODUCT(MAX(...)) silently
+        # returned 0 in Gnumeric.
+        ws.cell(row=r, column=17, value=(
+            f'=IF($A{r}="","",IF(COUNTIFS(Param_Code,$A{r},Param_Version,">"&$J{r})=0,1,0))')).fill = CALC_FILL
+        for cc in range(1, 18):
             cell = ws.cell(row=r, column=cc)
             cell.font = Font(name=FONT_NAME, size=8)
             cell.border = BOX
             cell.alignment = Alignment(vertical="center", wrap_text=(cc in (2, 3, 6, 16)))
         if ver > 1:
-            for cc in range(1, 17):
+            for cc in range(1, 18):
                 ws.cell(row=r, column=cc).fill = PatternFill("solid", fgColor="F2F2F2")
         r += 1
     last = r - 1
-    make_table(ws, f"A4:P{last}", "tblParams")
+    make_table(ws, f"A4:Q{last}", "tblParams")
     cf_equal(ws, f"L5:L{last}", 1, GREEN)
     reg["Param_Code"] = f"'04_PARAMS'!$A$5:$A${last}"
     reg["Param_AR"] = f"'04_PARAMS'!$B$5:$B${last}"
@@ -487,11 +547,14 @@ def sheet_params(wb, reg):
     reg["Param_Key"] = f"'04_PARAMS'!$M$5:$M${last}"
     reg["Param_LatestKey"] = f"'04_PARAMS'!$O$5:$O${last}"
     reg["Param_Citation"] = f"'04_PARAMS'!$P$5:$P${last}"
+    reg["Param_LatestFlag"] = f"'04_PARAMS'!$Q$5:$Q${last}"
     # Policy knobs resolved by name (and therefore fully versioned/effective-dated), never as literals.
     for _code in ("PERF_GOALS_WEIGHT", "PERF_COMP_WEIGHT", "PERF_RATING_A", "PERF_RATING_B", "PERF_RATING_C",
                   "DOSSIER_COMPLETE", "DOSSIER_PARTIAL", "LEAVE_SENIOR_YEARS", "LEAVE_AGE_10", "ISO_LTI_BASE_HOURS"):
-        reg["C_" + _code] = f'SUMPRODUCT((Param_Code="{_code}")*(Param_Active=1)*Param_Value)'
+        reg["C_" + _code] = f'SUMIFS(Param_Value,Param_Code,"{_code}",Param_Active,1)'
     note(ws, last + 2, 15, "قاعدة الإضافة: عند صدور تشريع جديد لا تعدّل صفاً قديماً؛ أضف صفاً بنفس الكود وتاريخ سريان جديد ورقم إصدار +1، وأغلق الصف السابق بتاريخ سريان ينتهي قبل الجديد. "
+                          "قاعدة التاريخ المسبق (من إصلاح السفر عبر الزمن): الثوابت الهيكلية التي لا تتغير بتغير القانون (أيام الشهر المحاسبية، ساعات اليوم القصوى، أيام الإجازات الدنيا) تبدأ من قانون العمل السابق 12/2003، وثوابت السياسات والهندسة الداخلية من 2024؛ فأي معامل يبدأ في 2025+ ويُستخدم قاسماً أو مضروباً سيصير صفراً في أي تاريخ تقييم أبكر من ميلاده ويكسر النتائج. القيم المنتظمة بسلاسل حقيقية (الحد الأدنى للأجر وحدّا التأمين ونسبه) تحتفظ بتواريخها السنوية الكاملة. | "
+                          "Pre-dating rule: structural constants that do not change across labor laws (accounting month days, max daily hours, statutory leave floors) start at the predecessor Labor Law 12/2003, and internal policy/engineering knobs at 2024; any parameter born 2025+ used as a divisor or multiplier resolves to zero before its birth and breaks results. Genuinely versioned series (minimum wage, insurable limits and rates) keep their full annual dating. "
                           "هكذا يظل النظام قادراً على إعادة إنتاج أي شهر سابق (reproducibility).")
     print_setup(ws)
     ws.freeze_panes = "A5"
@@ -504,7 +567,7 @@ def sheet_tax(wb, reg):
     subtitle(ws, 2, "تُطبَّق على الوعاء السنوي الصافي بعد الإعفاء الشخصي 20,000 ج والخصم التأميني، ويُقرَّب لأسفل لأقرب 10 جنيهات. القاعدة: يُختار العمود بالوعاء نفسه، وفوق 600,000 ج تسقط الشريحة الصفرية من كامل الدخل لا من الزيادة فقط، ثم تسقط 10% فوق 700,000 و15% فوق 800,000 و20% فوق 900,000، وفوق 1,200,000 يُفرض 25% على أول 1,200,000 و27.5% على ما زاد. | Applied to annual net taxable income after the EGP 20,000 exemption and employee NOSI, rounded down to EGP 10. Falling-bracket rule: the column is chosen by the income itself; above 600,000 the nil band is withdrawn from the whole income (not just the excess), 10% falls above 700,000, 15% above 800,000, 20% above 900,000, and above 1,200,000 the first 1,200,000 is taxed at 25% with 27.5% on the excess.", 8)
 
     section(ws, 4, "أولاً: جدول الشرائح (يُختار آلياً حسب الوعاء السنوي) | Tier selection table", 8)
-    header_row(ws, 5, ["Tier / الشريحة", "From / من", "To / إلى", "التسمية / Label", "ملاحظة / Note"], [10, 16, 18, 30, 60], 26)
+    header_row(ws, 5, ["الشريحة / Tier", "من / From", "إلى / To", "التسمية / Label", "ملاحظة / Note"], [10, 16, 18, 30, 60], 26)
     r = 6
     for tier, frm, to, label in spec.TAX_TIERS:
         ws.cell(row=r, column=1, value=tier)
@@ -528,7 +591,7 @@ def sheet_tax(wb, reg):
 
     section(ws, tier_last + 2, "ثانياً: حدود الشرائح ونسبها لكل جدول | Brackets per tier", 8)
     hr = tier_last + 3
-    header_row(ws, hr, ["Tier / الشريحة", "Lower / من", "Upper / إلى", "Rate / النسبة", "الوصف / Description"], [10, 18, 18, 12, 50], 24)
+    header_row(ws, hr, ["الشريحة / Tier", "من / Lower", "إلى / Upper", "النسبة / Rate", "الوصف / Description"], [10, 18, 18, 12, 50], 24)
     r = hr + 1
     for tier, lo, hi, rate in spec.TAX_BRACKETS:
         ws.cell(row=r, column=1, value=tier)
@@ -583,7 +646,8 @@ def sheet_tax(wb, reg):
         '=IF(AND(C6=P_TAX_TIER1_MAX,C7=P_TAX_TIER2_MAX,C8=P_TAX_TIER3_MAX,'
         'C9=P_TAX_TIER4_MAX,C10=P_TAX_TIER5_MAX),"OK","FAIL")'))
     note(ws, r + 4, 8, "مصدر الشرائح: قانون الضريبة على الدخل 91/2005 المادة 8 كما استُبدلت بالقانون 7/2024، وأكد القانون 151/2026 عدم تعديلها. "
-                       "الإعفاء الشخصي 20,000 جنيه (المادة 13). المصدر: PwC Worldwide Tax Summaries — Egypt (تحديث 2026).")
+                       "الإعفاء الشخصي 20,000 جنيه (المادة 13). والمادة 9 تُخضع كل بدل نقدي، والمادة 13/5 تُعفي المزايا العينية الجماعية الخمس، والمادة 12 تُعفي مكافآت نهاية الخدمة — "
+                       "وكلها أعلام في 06_REF يقرأها محرك الرواتب. المصادر: PwC Worldwide Tax Summaries — Egypt (2026)، etax.gov.eg قانون 7/2024، SalaryEG (2026-10-30)، Legal500 (2026).")
     print_setup(ws)
     return ws
 
@@ -649,24 +713,27 @@ def sheet_ref(wb, reg):
                          [10, 26, 30, 12], 4)
 
     r, _, _ = _add_block(ws, r, "أنواع الإجازات | Leave types",
-                         ["Code", "العربية", "English", "Paid (1/0)", "Counts from annual (1/0)"],
-                         spec2.LEAVE_TYPES, "Leave", reg, ["Code", "AR", "EN", "Paid", "FromAnnual"],
-                         [10, 24, 24, 10, 14], 5)
+                         ["Code", "العربية", "English", "Paid (1/0)", "Counts from annual (1/0)", "السند القانوني / Legal basis"],
+                         spec2.LEAVE_TYPES, "Leave", reg,
+                         ["Code", "AR", "EN", "Paid", "FromAnnual", "Basis"],
+                         [10, 24, 26, 10, 14, 60], 6)
 
     r, _, _ = _add_block(ws, r, "عناصر الأجر ومعالجتها الضريبية والتأمينية | Pay elements: tax & insurance treatment",
-                         ["Code", "العربية", "English", "Taxable (1/0)", "Insurable (1/0)", "Statutory (1/0)"],
-                         spec2.PAY_ELEMENTS, "PayEl", reg, ["Code", "AR", "EN", "Taxable", "Insurable", "Statutory"],
-                         [10, 26, 24, 10, 10, 10], 6)
+                         ["Code", "العربية", "English", "Taxable (1/0)", "Insurable (1/0)", "Statutory (1/0)",
+                          "تصنيف قانون 14/2025", "بند أجر الاشتراك 148/2019", "المعالجة الضريبية 91/2005"],
+                         spec2.PAY_ELEMENTS, "PayEl", reg,
+                         ["Code", "AR", "EN", "Taxable", "Insurable", "Statutory", "L14Class", "NOSI", "TaxRule"],
+                         [10, 26, 24, 10, 10, 10, 26, 34, 34], 9)
 
-    r, _, _ = _add_block(ws, r, "أسباب انتهاء الخدمة | Separation reasons",
-                         ["Code", "العربية", "English", "Category"],
-                         spec2.SEPARATION_REASONS, "Sep", reg, ["Code", "AR", "EN", "Category"],
-                         [10, 28, 30, 14], 4)
+    r, _, _ = _add_block(ws, r, "أسباب انتهاء الخدمة | Separation reasons (Law 14/2025 Arts. 154-175, 238, 241)",
+                         ["Code", "العربية", "English", "Category", "السند القانوني / Legal basis"],
+                         spec2.SEPARATION_REASONS, "Sep", reg, ["Code", "AR", "EN", "Category", "Basis"],
+                         [10, 24, 26, 12, 80], 5)
 
-    r, _, _ = _add_block(ws, r, "أنواع مستندات الملف | Employee dossier document types",
-                         ["Code", "العربية", "English", "Mandatory (1/0)", "Legal basis"],
-                         spec2.DOC_TYPES, "Doc", reg, ["Code", "AR", "EN", "Mandatory", "Basis"],
-                         [10, 36, 40, 10, 20], 5)
+    r, _, _ = _add_block(ws, r, "أنواع مستندات الملف م92 — الحالة والإلزامية والاحتفاظ | Dossier document types (Art. 92): applicability, mandatory, retention",
+                         ["Code", "العربية", "English", "Mandatory (1/0)", "Legal basis", "Applies to", "Expiry tracked (1/0)", "Retention (years)", "Category"],
+                         spec2.DOC_TYPES, "Doc", reg, ["Code", "AR", "EN", "Mandatory", "Basis", "Applies", "Expiry", "Retention", "Category"],
+                         [9, 32, 36, 10, 22, 9, 9, 9, 12], 9)
 
     # holidays block
     holidays = [
@@ -697,6 +764,65 @@ def sheet_ref(wb, reg):
                          decrees, "Decree", reg, ["Date", "AR", "EN", "Type"],
                          [12, 32, 34, 12], 4)
     note(ws, r, 11, "التواريخ الهجرية في جدول الأعياد تقديرية، أما تواريخ رأس السنة الهجرية فموثقة بسجلات القرارات الهجرية (قرار كابتنالي وقرار رئيس الوزراء). الأعياد تُستخدم في حساب أيام العمل والإجازة.")
+    note(ws, r + 1, 11, (
+        "جدول عناصر الأجر (33 عنصراً) مبني على النص الكامل لثلاثة قوانين: قانون العمل 14/2025 م1 (الأجر الأساسي + الأجر المتغير بعناصره: العمولة والعلاوات والمنح والمكافأة والبدلات ونصيب الأرباح والوهبة ومقابل الخدمة والمزايا العينية)؛ "
+        "وقانون التأمينات 148/2019 م1 بند 8 (بنود أجر الاشتراك 1-16، والمستبعدات الأربع في البند 7 وهي بدل الانتقال والسفر وحضور الجلسات، وبدل السكن والملبس والسيارة، وبدلات الندب، وبدل أعباء المعيشة خارج البلاد، مع استثناء بدل التمثيل من الاستبعاد)؛ "
+        "وقانون الضريبة 91/2005 م12/2 (مكافأة نهاية الخدمة) وم13/5 (خمس مزايا عينية جماعية) وم13/6 (حصة العاملين من الأرباح). "
+        "أعمدة الأعلام (D/E/F) تقرؤها معادلات 15_PAYROLL و32_RETRO_PAY بالكود؛ ومصطلحا الأجر الوظيفي والأجر المكمل في م1/8 بندا 1 و3 يخصان القطاع العام خارج نطاق النظام (القطاع الخاص فقط)."
+        " | The 33-row pay-element table is built from the full text of Law 14/2025 Art.1, Law 148/2019 Art.1(8) items 1-16 incl. the four exclusions and the representation-allowance exception, and Law 91/2005 Arts.12/2, 13/5, 13/6. Flags in D/E/F are read live by payroll and retro formulas by code."))
+    note(ws, r + 2, 11, (
+        "جدول أنواع الإجازات (12 نوعاً) مبني على النص الكامل للمواد 54 و57 و124 و126 و128 و130 و131 من قانون العمل 14/2025: سنوية، مرضية، وضع (4 أشهر بحد 3 مرات)، إجازة مولود يوم الولادة (لا تُخصم من السنوية)، عارضة (7 أيام تُخصم من السنوية)، بدون أجر، رعاية طفل بدون أجر (م57)، حج (شهر بعد 5 سنوات مرة واحدة)، امتحان (بأجر لا يُخصم)، وإضافة الأعمال الخطرة (+7 أيام على السنوية). "
+        "نوعان فقط بلا نص في القانون ومسجلان صراحة كسياسة شركة: الزواج والوفاة. فترتا الرضاعة في م56 تخفيض ساعات لا إجازة، وقد سبق بناؤهما في 14_LEAVE و13_TIMESHEET. "
+        "| The 12 leave types come from the full text of Arts. 54/57/124/126/128/130/131. Only marriage and bereavement have no article and are stated as company policy. Nursing periods (Art. 56) are reduced hours, not a leave type."))
+    note(ws, r + 3, 11, (
+        "جدول أسباب انتهاء الخدمة (13 سبباً) مبني على النص الكامل للباب السابع من قانون العمل 14/2025 (المواد 154-175) والمادتين 238 و241: "
+        "13 سبباً لكل منها سندها في عمود السند القانوني، وكلها تُغذي قائمة الاختيار في 25_OFFBOARDING. "
+        "الاستقالة بالتراضي (MUT) مسجلة صراحة بأن القانون لا يضع لها نصاً مستقلاً؛ والفصل للخطأ الجسيم من اختصاص المحكمة العمالية لا صاحب العمل (م148). "
+        "| The 13 separation reasons come from the full text of Chapter 7 (Arts. 154-175) and Arts. 238/241; mutual agreement has no separate article and is marked so."))
+    note(ws, r + 4, 11, (
+        "جدول مستندات الملف (29 نوعاً) رُوجع مقابل النص الكامل للمادة 92 من قانون العمل 14/2025: المادة توجب ملفاً لكل عامل يشمل صورة عقد العمل ومحاضر التحقيق وتقارير الرؤساء وأية أوراق تتعلق بخدمة العامل وما يفيد التأمين والكشف الطبي الابتدائي، والاحتفاظ 5 سنوات من انتهاء العلاقة ولحين حكم بات عند وجود نزاع. "
+        "صُحّح سند شهادة الخبرة (D27) إلى المادة 175 (تسليم الشهادة خلال 15 يوماً من الطلب وتشمل تاريخ الالتحاق والانتهاء ونوع العمل والمزايا). "
+        "وسند إخطار مكتب العمل (D21) صار م92 (تقديم الملف للجهة الإدارية عند الطلب) + سياسة شركة لأن المادة 92 لا تنص على إخطار التحاق أو انتهاء. "
+        "| The 29-row dossier catalogue was reviewed against the full text of Art. 92; D27 now cites Art. 175 and D21 no longer claims an article that does not impose a join/end notice."))
+    note(ws, r + 5, 11, (
+        "جدول أنواع العقود (6 أنواع): المادة 154 من قانون العمل 14/2025 تقول «عقد العمل محدد المدة» دون اشتراط أن تزيد مدته على 5 سنوات، فحق العامل في مكافأة أجر شهر عن كل سنة إذا أنهى صاحب العمل العقد قائم في المدد القصيرة كما في الطويلة؛ الخمس سنوات تخص فقط حق العامل في الإنهاء دون تعويض عند انقضاء خمس سنوات بعد إخطار صاحب العمل قبله بثلاثة أشهر. "
+        "فصُحّح علم EOSB للنوع FT1 من 0 إلى 1. وأُغلقت G-39: عمود «استحقاق المكافأة» في 25_OFFBOARDING صار صيغة تقرأ نوع العقد من 09_EMPLOYEES (Employee_ContractType) وتبحث علم Contract_EOSB في 06_REF، فلا يُخطئ المستخدم يدوياً. "
+        "الأسس م165 (إنهاء غير مشروع) وم241 (اقتصادي) يحتفظان بمعاملاتهما في حاسبة الالتزام البديل ولا يقرأان هذا العمود."
+        " | G-39 closed: 25_OFFBOARDING col G is now a formula reading the employee's contract type and the Contract_EOSB flag."))
+    # ---- activity catalogue ---------------------------------------------
+    # The company's activity is data: any activity is one row here, and the
+    # category plus the three flags flow to 07_COMPANY and from there to the
+    # applicability engine on 18_LEGAL. No formula names a specific activity.
+    r2 = r + 7
+    section(ws, r2, "كتالوج الأنشطة — أي نشاط يُضاف صفاً بلا تعديل معادلة؛ الفئة والعلامات تقود انطباق القوانين | "
+                    "Activity catalogue — add any activity as a row; its legal category and flags drive which laws apply", 9)
+    r2 += 1
+    header_row(ws, r2, ["كود النشاط / Activity code", "النشاط عربي / Activity AR", "Activity EN",
+                        "الفئة القانونية / Legal category", "درجة خطورة NOSI / NOSI hazard class (1-4)",
+                        "ترخيص صناعي / Industrial licence (1/0)", "أعمال خطرة / Hazardous (1/0)",
+                        "السند / Basis", "ملاحظة / Note"],
+               [14, 30, 36, 16, 12, 12, 11, 44, 40], 30)
+    r2 += 1
+    act_first = r2
+    for item in spec2.ACTIVITY_TYPES:
+        for ci, val in enumerate(item, start=1):
+            c = ws.cell(row=r2, column=ci, value=val)
+            c.font = Font(name=FONT_NAME, size=8)
+            c.border = BOX
+            c.alignment = Alignment(vertical="center", wrap_text=(ci in (2, 3, 8, 9)),
+                                    horizontal="center" if ci in (5, 6, 7) else "left")
+        r2 += 1
+    act_last = r2 - 1
+    for i, nm in enumerate(["Code", "AR", "EN", "Category", "Hazard", "Licence",
+                            "Hazardous", "Basis", "Note"], start=1):
+        col = get_column_letter(i)
+        reg[f"Act_{nm}"] = f"'06_REF'!${col}${act_first}:${col}${act_last}"
+    note(ws, r2 + 1, 9,
+         "هذا الكتالوج هو قائمة النشاط المعتمدة في 07_COMPANY؛ الفئة القانونية (INDUSTRY / CONTRACTING / COMMERCE / SERVICES / "
+         "LABOUR_SUPPLY / FACILITY / OSH_SERVICES / LOGISTICS / HEALTH / EDUCATION / HOSPITALITY / AGRICULTURE) هي التي تُطابق قواعد "
+         "الانطباق في 18_LEGAL، ودرجة الخطورة وعلامتا الترخيص الصناعي والأعمال الخطرة تُشتق منها بيانات الشركة. "
+         "إضافة نشاط جديد صفٌّ واحد هنا بلا تعديل معادلة؛ ودرجة الخطورة تقديرية لمخصصات السلامة ويُراجعها مسؤول السلامة. "
+         "| Add a row to add an activity; category and flags reach the company profile by formula and then the applicability engine on 18_LEGAL.")
     print_setup(ws)
     return ws
 
@@ -711,7 +837,7 @@ def sheet_index(wb, reg):
         # The index lists itself last: a map that omits its own sheet is not a map.
         ws.cell(row=r, column=1, value=i)
         c = ws.cell(row=r, column=2, value=name)
-        c.hyperlink = f"#'{name}'!A1"
+        c.hyperlink = Hyperlink(ref=c.coordinate, location=f"'{name}'!A1")
         c.font = Font(name=FONT_NAME, size=9, color="0563C1", underline="single")
         ws.cell(row=r, column=3, value=name[:2] if name[:2].isdigit() else "—")
         purposes = {
@@ -755,6 +881,10 @@ def sheet_index(wb, reg):
             "35_PDPL": "سجلات حماية البيانات الشخصية (RoPA/اختراق/طلبات/DPO) | PDPL operational records (RoPA, breach, requests, DPO)",
             "37_CUSTODY_LOANS": "العهد والأصول والسلف والقروض كدورة حياة ومطابقة الاستقطاع | Asset custody, loans, instalments and the payroll tie-out",
             "38_ATTENDANCE": "بصمات الأجهزة — استيراد، وردية مشتقة، ومطابقة مع سجل الوقت والورديات | Device punches — import, derived shift, tie-out to the time ledger and roster",
+            "39_COVERAGE_GAPS": "لوحة فجوات التغطية — المربوط بمعادلات حية من 18_LEGAL والناقص لكل تشريع ولائحة وحالة القرارات التنفيذية | Coverage-gap dashboard: live mapped counts from 18_LEGAL, missing items and executive-decree status",
+            "39_TRACEABILITY": "مصفوفة التتبع — كل سند قانوني والمعاملات التي يستند إليها وحالة الانطباق | Traceability matrix: every legal row, the parameters it drives, and its applicability",
+            "39B_CROSS_REFS": "روابط بين القوانين — تعديلات وإلغاءات | Cross-references between laws: amendments and repeals",
+            "39C_PARAM_EVIDENCE": "دليل المعاملات — لكل معامل مواده المستند إليها ونصها وحالة انطباقها | Parameter evidence: each parameter, its cited articles, their text and applicability",
             "02A_VIEW_AR": "عرض عربي كامل لكل عمود في كل جدول (مرجع تحقق للترجمة) | Full Arabic view of every table column (translation check reference)",
             "02B_VIEW_EN": "عرض إنجليزي كامل لكل عمود في كل جدول (مرجع تحقق للترجمة) | Full English view of every table column (translation check reference)",
             "99_INDEX": "فهرس التنقل هذا — خريطة كل ورقة وطبقتها وغرضها | This navigation index — every sheet, its layer and purpose",

@@ -104,15 +104,44 @@ def audit(path):
         for dv in ws.data_validations.dataValidation:
             if dv.type != "list" or not dv.formula1:
                 continue
-            m = re.match(r"^=?(?:'?([^'!]+)'?!)?(\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)$", dv.formula1)
+            # Allow a comma-separated list of ranges: one sheet may carry a
+            # validation over several blocks, and only the first range matched.
+            parts = [p.strip() for p in str(dv.formula1).split(",") if p.strip()]
+            m = re.match(r"^=?(?:'?([^'!]+)'?!)?(\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)$", parts[0])
             if not m:
                 continue
             target = m.group(1) or ws.title
-            try:
-                rng = wb[target][m.group(2)]
-                if not any(c.value not in (None, "") for row in rng.iter_rows() for c in row):
-                    found["empty_list_sources"].append(f"{ws.title} dv->{target}!{m.group(2)}")
-            except Exception:
+
+            def holds(rng):
+                """True when any cell in a range tuple or CellRange has data."""
+                for item in rng:
+                    if isinstance(item, tuple):
+                        for cell in item:
+                            if cell.value not in (None, ""):
+                                return True
+                    elif item.value not in (None, ""):
+                        return True
+                return False
+
+            if not holds(wb[target][m.group(2)]):
+                # Resolve a blank lead-in block by looking at the whole sheet: a
+                # validation that points at an empty block is a dead list, and
+                # the sheet must not be written with one.
+                found["empty_list_sources"].append(f"{ws.title} dv->{target}!{m.group(2)}")
+            # A validation is resolved when any of its ranges holds data, so a
+            # blank lead-in block must not hide a live list elsewhere.
+            resolved = False
+            for extra in parts:
+                em = re.match(r"^=?(?:'?([^'!]+)'?!)?(\$?[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d+)$", extra)
+                if not em:
+                    continue
+                try:
+                    if holds(wb[em.group(1) or ws.title][em.group(2)]):
+                        resolved = True
+                        break
+                except Exception:
+                    pass
+            if not resolved:
                 found["empty_list_sources"].append(f"{ws.title} dv->{dv.formula1}: UNRESOLVED")
     return wb, tables, found
 

@@ -1,0 +1,39 @@
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:250: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+/workspace/chats/5e10da673eaa4e7baaf1d577/src/build.py:261: DeprecationWarning: Call to deprecated function copy (Use copy(obj) or cell.obj = cell.obj + other).
+  c.alignment = c.alignment.copy(wrap_text=True)
+{
+  "version": "2026.1.37",
+  "built_utc": "2026-12-18T23:26:37Z",
+  "sheets": 43,
+  "tables": 80,
+  "validations": 39,
+  "conditional_formats": 76,
+  "defined_names": 671,
+  "formulas": 22097,
+  "bare_numeric_literals_engine": 0,
+  "bare_examples": [],
+  "has_vba": false,
+  "bytes": 886405,
+  "excel_package": {
+    "unique_strings": 8883,
+    "text_cells": 27017,
+    "empty_markers_removed": 1381
+  },
+  "pii_package": {
+    "unique_strings": 211,
+    "text_cells": 326,
+    "empty_markers_removed": 31
+  },
+  "protected_package": {
+    "unique_strings": 8883,
+    "text_cells": 27017,
+    "empty_markers_removed": 23059
+  },
+  "pii_extract": "EG_HRIS_v2026.1_PII.xlsx",
+  "protected_copy": "EG_HRIS_v2026.1_Protected.xlsx",
+  "protected_copy_cells": {
+    "formulas_locked": 22097,
+    "editable_cells": 60805
+  }
+}

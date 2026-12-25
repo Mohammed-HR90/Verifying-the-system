@@ -1,0 +1,42 @@
+name: Egypt HRIS verification gate
+
+on:
+  push:
+    branches: [main, "freebuff/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install openpyxl pytest
+
+      - name: Build workbook
+        run: python3 src/build.py
+
+      - name: Atomic audit
+        run: python3 src/audit_atomic.py out/EG_HRIS_v2026.1.xlsx out/audit_atomic_report.json
+
+      - name: Smoke tests
+        run: python3 tests/test_build_audit.py
+
+      - name: Arabic/English consistency check
+        run: python3 src/check_ar_en_consistency.py out/EG_HRIS_v2026.1.xlsx
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: out/audit_atomic_report.json
